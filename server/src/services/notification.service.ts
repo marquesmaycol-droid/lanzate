@@ -1,0 +1,85 @@
+/**
+ * Decoupled notification service for new creator and campaign leads.
+ * Reads optional WEBHOOK_URL (Make, n8n, Google Apps Script) and
+ * TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID from environment variables.
+ * Never throws so lead capture succeeds even if external channels fail.
+ */
+
+async function postWebhook(event: string, data: Record<string, any>): Promise<void> {
+  const webhookUrl = process.env.WEBHOOK_URL?.trim();
+  if (!webhookUrl) return;
+
+  try {
+    const res = await fetch(webhookUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        event,
+        timestamp: new Date().toISOString(),
+        data,
+      }),
+    });
+    if (!res.ok) {
+      console.warn(`[notificationService] Webhook responded with ${res.status}`);
+    }
+  } catch (err) {
+    console.warn('[notificationService] Failed to send webhook:', err);
+  }
+}
+
+async function sendTelegramMessage(text: string): Promise<void> {
+  const token = process.env.TELEGRAM_BOT_TOKEN?.trim();
+  const chatId = process.env.TELEGRAM_CHAT_ID?.trim();
+  if (!token || !chatId) return;
+
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        chat_id: chatId,
+        text,
+      }),
+    });
+    if (!res.ok) {
+      console.warn(`[notificationService] Telegram responded with ${res.status}`);
+    }
+  } catch (err) {
+    console.warn('[notificationService] Failed to send Telegram message:', err);
+  }
+}
+
+export const notificationService = {
+  notifyNewCreator(creator: Record<string, any>): void {
+    const platforms = Array.isArray(creator.platforms) ? creator.platforms.join(', ') : '-';
+    const message = [
+      'Nuevo Creador Registrado',
+      `Nombre: ${creator.name || '-'} (@${creator.handle || '-'})`,
+      `Region: ${creator.location || '-'} | Nicho: ${creator.specialty || '-'}`,
+      `Plataformas: ${platforms} | Seguidores: ${creator.followers || '-'}`,
+      `Tarifa: ${creator.priceRange || '-'}`,
+      `WhatsApp: ${creator.whatsapp || '-'} | Email: ${creator.email || '-'}`,
+    ].join('\n');
+
+    void postWebhook('creator.registered', creator);
+    void sendTelegramMessage(message);
+  },
+
+  notifyNewCampaign(campaign: Record<string, any>): void {
+    const platforms = Array.isArray(campaign.target_platforms)
+      ? campaign.target_platforms.join(', ')
+      : '-';
+    const message = [
+      'Nueva Solicitud de Campana',
+      `Negocio: ${campaign.brand_name || 'Sin nombre'} (${campaign.brand_social || '-'})`,
+      `Rubro: ${campaign.product_service || campaign.category || '-'} | Region: ${campaign.region || '-'}`,
+      `Objetivo: ${campaign.objective || '-'} | Presupuesto: S/ ${campaign.estimated_budget ?? '-'}`,
+      `Plataformas: ${platforms}`,
+      `WhatsApp: ${campaign.contact_whatsapp || '-'} | Email: ${campaign.contact_email || '-'}`,
+    ].join('\n');
+
+    void postWebhook('campaign.created', campaign);
+    void sendTelegramMessage(message);
+  },
+};
+
