@@ -1,8 +1,10 @@
 import fs from 'fs';
 import path from 'path';
 
-// @ts-ignore
-const dataPath = path.join(process.cwd(), 'b2b-data.json');
+// Use /tmp on Vercel serverless (read-only /var/task), local cwd otherwise
+const dataPath = process.env.VERCEL
+  ? path.join('/tmp', 'b2b-data.json')
+  : path.join(process.cwd(), 'b2b-data.json');
 
 let db = { users: [], profiles: [], campaigns: [], proposals: [], reviews: [] };
 
