@@ -185,11 +185,11 @@ export default function MatchResults() {
       {/* 1. Unified AppHeader */}
       <AppHeader
         showBack
-        breadcrumbs={[
-          { label: 'Inicio', to: '/' },
-          { label: campaign.category || 'Campaña' },
-          { label: 'Creadores recomendados' },
-        ]}
+        activeNav="explore"
+        onSelectNav={(nav) => {
+          if (nav === 'tracking') openWorkspaceTab('seguimiento', 'Seguimiento');
+          else if (nav === 'security') openWorkspaceTab('seguridad', 'Garantía');
+        }}
       />
 
       {/* 2. Marketplace Search Pill + 1-Tap Category Chips */}
@@ -525,32 +525,34 @@ export default function MatchResults() {
           </div>
         </div>
       )}
-      <DynamicDock
-        role={role}
-        items={[
-          {
-            id: 'home',
-            label: 'Inicio',
-            icon: 'home',
-            onClick: () => navigate('/'),
-          },
-          {
-            id: 'explore',
-            label: 'Creadores',
-            icon: 'explore',
-            active: true,
-            onClick: () => window.scrollTo({ top: 0, behavior: 'smooth' }),
-          },
-          {
-            id: 'tracking',
-            label: role === 'entrepreneur' ? 'Seguimiento' : 'Postulaciones',
-            icon: 'tracking',
-            onClick: () => openWorkspaceTab('seguimiento', 'Seguimiento'),
-          },
-        ]}
-        primaryLabel={role === 'entrepreneur' ? '+ Campaña' : 'Postular'}
-        onPrimaryClick={() => (role === 'entrepreneur' ? navigate('/create-campaign') : setIsFormOpen(true))}
-      />
+      <div className="md:hidden">
+        <DynamicDock
+          role={role}
+          items={[
+            {
+              id: 'home',
+              label: 'Inicio',
+              icon: 'home',
+              onClick: () => navigate('/'),
+            },
+            {
+              id: 'explore',
+              label: 'Creadores',
+              icon: 'explore',
+              active: true,
+              onClick: () => window.scrollTo({ top: 0, behavior: 'smooth' }),
+            },
+            {
+              id: 'tracking',
+              label: role === 'entrepreneur' ? 'Seguimiento' : 'Postulaciones',
+              icon: 'tracking',
+              onClick: () => openWorkspaceTab('seguimiento', 'Seguimiento'),
+            },
+          ]}
+          primaryLabel={role === 'entrepreneur' ? '+ Campaña' : 'Postular'}
+          onPrimaryClick={() => (role === 'entrepreneur' ? navigate('/create-campaign') : setIsFormOpen(true))}
+        />
+      </div>
     </div>
   );
 }

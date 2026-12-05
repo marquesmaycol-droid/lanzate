@@ -63,10 +63,18 @@ export default function Workspace() {
     <div className="min-h-screen bg-[#FAFBFD] flex flex-col font-sans text-[#1E1E24] pb-24">
       <AppHeader
         showBack
-        breadcrumbs={[
-          { label: 'Inicio', to: '/' },
-          { label: isEntrepreneur ? 'Explorar Creadores' : 'Oportunidades' },
-        ]}
+        activeNav={
+          activeTabId === 'seguimiento'
+            ? 'tracking'
+            : activeTabId === 'seguridad'
+              ? 'security'
+              : 'explore'
+        }
+        onSelectNav={(nav) => {
+          if (nav === 'explore') changeTab('search');
+          else if (nav === 'tracking') openManagementTab('seguimiento');
+          else openManagementTab('seguridad');
+        }}
       />
 
       {/* Only show secondary bar for opened creator profile tabs or filter trigger */}
@@ -148,34 +156,36 @@ export default function Workspace() {
         })}
       </div>
 
-      <DynamicDock
-        role={role}
-        items={[
-          {
-            id: 'search',
-            label: isEntrepreneur ? 'Explorar' : 'Oportunidades',
-            icon: 'explore',
-            active: activeTabId === 'search',
-            onClick: () => changeTab('search'),
-          },
-          {
-            id: 'seguimiento',
-            label: isEntrepreneur ? 'Seguimiento' : 'Postulaciones',
-            icon: 'tracking',
-            active: activeTabId === 'seguimiento',
-            onClick: () => openManagementTab('seguimiento'),
-          },
-          {
-            id: 'seguridad',
-            label: isEntrepreneur ? 'Garantía' : 'Pagos',
-            icon: 'security',
-            active: activeTabId === 'seguridad',
-            onClick: () => openManagementTab('seguridad'),
-          },
-        ]}
-        primaryLabel={isEntrepreneur ? '+ Campaña' : 'Mi Perfil'}
-        onPrimaryClick={() => (isEntrepreneur ? navigate('/create-campaign') : setIsFormOpen(true))}
-      />
+      <div className="md:hidden">
+        <DynamicDock
+          role={role}
+          items={[
+            {
+              id: 'search',
+              label: isEntrepreneur ? 'Explorar' : 'Ofertas',
+              icon: 'explore',
+              active: activeTabId === 'search',
+              onClick: () => changeTab('search'),
+            },
+            {
+              id: 'seguimiento',
+              label: isEntrepreneur ? 'Seguimiento' : 'Postular',
+              icon: 'tracking',
+              active: activeTabId === 'seguimiento',
+              onClick: () => openManagementTab('seguimiento'),
+            },
+            {
+              id: 'seguridad',
+              label: isEntrepreneur ? 'Garantía' : 'Pagos',
+              icon: 'security',
+              active: activeTabId === 'seguridad',
+              onClick: () => openManagementTab('seguridad'),
+            },
+          ]}
+          primaryLabel={isEntrepreneur ? '+ Campaña' : 'Perfil'}
+          onPrimaryClick={() => (isEntrepreneur ? navigate('/create-campaign') : setIsFormOpen(true))}
+        />
+      </div>
 
       {role === 'entrepreneur' ? (
         <CampaignForm isOpen={isFormOpen} onClose={() =>setIsFormOpen(false)} onComplete={setCampaignData} initialData={campaignData} />

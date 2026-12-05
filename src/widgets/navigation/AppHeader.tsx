@@ -7,8 +7,9 @@ import {
   MessageCircle,
   LayoutDashboard,
   Home,
-  Building2,
-  Video,
+  Compass,
+  Activity,
+  ShieldCheck,
 } from 'lucide-react';
 import BrandLogo from '@shared/ui/BrandLogo';
 import { useAppStore } from '@entities/store';
@@ -21,17 +22,21 @@ export interface BreadcrumbItem {
 interface AppHeaderProps {
   breadcrumbs?: BreadcrumbItem[];
   showBack?: boolean;
+  activeNav?: 'explore' | 'tracking' | 'security';
+  onSelectNav?: (nav: 'explore' | 'tracking' | 'security') => void;
   onOpenAdmin?: () => void;
 }
 
 /**
- * Clean internal topbar without duplicated action buttons.
- * Primary navigation lives in DynamicDock; secondary account/system actions
- * live inside the single Account dropdown.
+ * Self-explanatory internal topbar:
+ * Clear visible section tabs on desktop (Explorar, Seguimiento, Garantía)
+ * + clean Account dropdown for secondary actions.
  */
 export default function AppHeader({
   breadcrumbs,
   showBack = false,
+  activeNav,
+  onSelectNav,
   onOpenAdmin,
 }: AppHeaderProps) {
   const navigate = useNavigate();
@@ -61,13 +66,31 @@ export default function AppHeader({
     else setIsAdminOpen(true);
   };
 
+  const navItems: { id: 'explore' | 'tracking' | 'security'; label: string; icon: typeof Compass }[] = [
+    {
+      id: 'explore',
+      label: isEntrepreneur ? 'Explorar creadores' : 'Oportunidades',
+      icon: Compass,
+    },
+    {
+      id: 'tracking',
+      label: isEntrepreneur ? 'Seguimiento' : 'Mis postulaciones',
+      icon: Activity,
+    },
+    {
+      id: 'security',
+      label: isEntrepreneur ? 'Garantía' : 'Pagos seguros',
+      icon: ShieldCheck,
+    },
+  ];
+
   return (
     <header
       className={`sticky top-0 left-0 right-0 z-50 transition-all duration-200 bg-white/95 backdrop-blur-md border-b ${
         isScrolled ? 'border-[#E5E7EB] shadow-xs' : 'border-[#F1F1F4]'
       }`}
     >
-      <div className="container-custom h-15 flex items-center justify-between px-4 sm:px-6 gap-3">
+      <div className="container-custom h-16 flex items-center justify-between px-4 sm:px-6 gap-3">
         {/* Left: Back + BrandLogo + Breadcrumbs */}
         <div className="flex items-center gap-3 min-w-0">
           {showBack && (
@@ -85,7 +108,7 @@ export default function AppHeader({
             <BrandLogo size="sm" />
           </Link>
 
-          {breadcrumbs && breadcrumbs.length > 0 && (
+          {breadcrumbs && breadcrumbs.length > 0 && !onSelectNav && (
             <nav
               aria-label="Breadcrumb"
               className="hidden sm:flex items-center gap-1.5 text-xs text-[#71717A] pl-2.5 border-l border-[#E5E7EB] truncate"
@@ -106,7 +129,33 @@ export default function AppHeader({
           )}
         </div>
 
-        {/* Right: Single Unified Account Menu (no repeated nav buttons) */}
+        {/* Center: Clear Visible Navigation Tabs on Desktop */}
+        {onSelectNav && (
+          <nav className="hidden md:flex items-center gap-1 bg-[#F7F7F9] p-1 rounded-full border border-[#E5E7EB]">
+            {navItems.map((item) => {
+              const active = activeNav === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onSelectNav(item.id)}
+                  className={`px-4 py-1.5 rounded-full text-xs font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
+                    active
+                      ? isEntrepreneur
+                        ? 'bg-[#ED1E79] text-white shadow-xs'
+                        : 'bg-[#5C2483] text-white shadow-xs'
+                      : 'text-[#52525B] hover:text-[#1E1E24]'
+                  }`}
+                >
+                  <item.icon size={14} strokeWidth={1.9} />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+        )}
+
+        {/* Right: Single Account Dropdown */}
         <div className="relative shrink-0">
           <button
             type="button"
@@ -120,9 +169,7 @@ export default function AppHeader({
             >
               {isEntrepreneur ? 'N' : 'C'}
             </span>
-            <span className="text-xs font-bold text-[#1E1E24]">
-              {isEntrepreneur ? 'Negocios' : 'Creadores'}
-            </span>
+            <span className="text-xs font-bold text-[#1E1E24]">Cuenta</span>
             <ChevronDown size={14} className="text-[#52525B]" />
           </button>
 
@@ -131,22 +178,21 @@ export default function AppHeader({
               <div className="fixed inset-0 z-40" onClick={() => setMenuOpen(false)} />
               <div className="absolute right-0 mt-2 w-60 bg-white rounded-2xl border border-[#E5E7EB] shadow-xl z-50 py-2 text-left">
                 <div className="px-4 py-2 border-b border-[#F1F1F4]">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-[#71717A]">
-                    Cambiar vista
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-[#71717A] mb-1.5">
+                    Cambiar perfil
                   </p>
-                  <div className="mt-1.5 flex gap-1.5">
+                  <div className="flex gap-1.5">
                     <button
                       type="button"
                       onClick={() => {
                         setRole('entrepreneur');
                         setMenuOpen(false);
                       }}
-                      className={`flex-1 py-1.5 rounded-full text-[11px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer ${
+                      className={`flex-1 py-1.5 rounded-full text-[11px] font-bold cursor-pointer ${
                         isEntrepreneur ? 'bg-[#ED1E79] text-white' : 'bg-[#F7F7F9] text-[#52525B]'
                       }`}
                     >
-                      <Building2 size={12} />
-                      Negocios
+                      Negocio
                     </button>
                     <button
                       type="button"
@@ -154,12 +200,11 @@ export default function AppHeader({
                         setRole('influencer');
                         setMenuOpen(false);
                       }}
-                      className={`flex-1 py-1.5 rounded-full text-[11px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer ${
+                      className={`flex-1 py-1.5 rounded-full text-[11px] font-bold cursor-pointer ${
                         !isEntrepreneur ? 'bg-[#5C2483] text-white' : 'bg-[#F7F7F9] text-[#52525B]'
                       }`}
                     >
-                      <Video size={12} />
-                      Creadores
+                      Creador
                     </button>
                   </div>
                 </div>
