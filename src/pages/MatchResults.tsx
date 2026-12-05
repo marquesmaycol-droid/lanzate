@@ -190,7 +190,6 @@ export default function MatchResults() {
           { label: campaign.category || 'Campaña' },
           { label: 'Creadores recomendados' },
         ]}
-        onOpenManagementTab={(t) => openWorkspaceTab(t, t === 'seguimiento' ? 'Seguimiento' : 'Garantía')}
       />
 
       {/* 2. Marketplace Search Pill + 1-Tap Category Chips */}

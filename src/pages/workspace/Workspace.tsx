@@ -67,48 +67,54 @@ export default function Workspace() {
           { label: 'Inicio', to: '/' },
           { label: isEntrepreneur ? 'Explorar Creadores' : 'Oportunidades' },
         ]}
-        onOpenManagementTab={openManagementTab}
       />
 
-      {/* Contextual Sub-Tabs Bar */}
-      <div className="bg-white border-b border-[#E5E7EB] px-4 sm:px-6 py-2 flex items-center justify-between gap-3">
+      {/* Only show secondary bar for opened creator profile tabs or filter trigger */}
+      <div className="bg-white border-b border-[#E5E7EB] px-4 sm:px-6 py-2">
         <div className="container-custom w-full flex items-center justify-between gap-3">
-          <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none py-0.5">
-            {tabs.map((tab) => {
-              const isActive = tab.id === activeTabId;
-              return (
-                <div
-                  key={tab.id}
-                  onClick={() => changeTab(tab.id)}
-                  className={`group flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-full transition-colors cursor-pointer shrink-0 border ${
-                    isActive
-                      ? isEntrepreneur
+          <div className="flex items-center gap-2 overflow-x-auto scrollbar-none py-0.5">
+            {tabs
+              .filter((t) => !['search', 'seguimiento', 'seguridad'].includes(t.id))
+              .map((tab) => {
+                const isActive = tab.id === activeTabId;
+                return (
+                  <div
+                    key={tab.id}
+                    onClick={() => changeTab(tab.id)}
+                    className={`flex items-center gap-1.5 px-3 py-1 text-xs font-bold rounded-full cursor-pointer shrink-0 border ${
+                      isActive
                         ? 'bg-[#FDF2F7] text-[#ED1E79] border-[#ED1E79]/30'
-                        : 'bg-[#F5EFFA] text-[#5C2483] border-[#5C2483]/30'
-                      : 'bg-white text-[#52525B] border-[#E5E7EB] hover:text-[#1E1E24]'
-                  }`}
-                >
-                  <span className="truncate max-w-[140px]">{tab.title}</span>
-                  {tab.id !== 'search' && (
+                        : 'bg-white text-[#52525B] border-[#E5E7EB]'
+                    }`}
+                  >
+                    <span className="truncate max-w-[140px]">{tab.title}</span>
                     <button
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
                         removeTab(tab.id);
-                        if (activeTabId === tab.id) {
-                          const closedIndex = tabs.findIndex((t) => t.id === tab.id);
-                          const nextActiveTab = tabs[closedIndex - 1] || tabs[closedIndex + 1] || { id: 'search' };
-                          changeTab(nextActiveTab.id);
-                        }
+                        if (activeTabId === tab.id) changeTab('search');
                       }}
-                      className="ml-0.5 w-4 h-4 rounded-full flex items-center justify-center hover:bg-black/5"
+                      className="w-4 h-4 rounded-full flex items-center justify-center hover:bg-black/5"
                     >
                       <X size={11} />
                     </button>
-                  )}
-                </div>
-              );
-            })}
+                  </div>
+                );
+              })}
+            {tabs.filter((t) => !['search', 'seguimiento', 'seguridad'].includes(t.id)).length === 0 && (
+              <span className="text-xs font-semibold text-[#52525B]">
+                {activeTabId === 'search'
+                  ? isEntrepreneur
+                    ? 'Creadores disponibles para tu campaña'
+                    : 'Oportunidades activas para ti'
+                  : activeTabId === 'seguimiento'
+                    ? isEntrepreneur
+                      ? 'Seguimiento en vivo de tu campaña'
+                      : 'Estado de tus postulaciones'
+                    : 'Respaldo y pagos protegidos'}
+              </span>
+            )}
           </div>
 
           <button
@@ -117,7 +123,7 @@ export default function Workspace() {
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-[#E5E7EB] bg-white hover:bg-[#F7F7F9] text-xs font-bold text-[#1E1E24] shrink-0 cursor-pointer"
           >
             <SlidersHorizontal size={13} />
-            <span className="hidden sm:inline">Ajustar filtros</span>
+            <span>Filtros</span>
           </button>
         </div>
       </div>
