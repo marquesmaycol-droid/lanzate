@@ -77,28 +77,26 @@ export default function LandingPage() {
 
       <Footer onOpenAdmin={() => setIsAdminOpen(true)} />
 
-      {/* Mobile / Quick Role Dynamic Dock */}
-      <div className="sm:hidden">
+      {/* Mobile Role Switcher Dock (no duplicate Launch button) */}
+      <div className="lg:hidden">
         <DynamicDock
           role={role}
           items={[
             {
               id: 'business',
-              label: 'Negocios',
+              label: 'Soy Negocio',
               icon: 'business',
               active: role === 'entrepreneur',
               onClick: () => setRole('entrepreneur'),
             },
             {
               id: 'creator',
-              label: 'Creadores',
+              label: 'Soy Creador',
               icon: 'creator',
               active: role === 'influencer',
               onClick: () => setRole('influencer'),
             },
           ]}
-          primaryLabel={role === 'entrepreneur' ? 'Lanzar' : 'Postular'}
-          onPrimaryClick={handlePrimaryAction}
         />
       </div>
 

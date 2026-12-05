@@ -106,7 +106,7 @@ export default function Header({ role, setRole, onLaunchCampaign, onOpenAdmin }:
             <button
               type="button"
               onClick={onOpenAdmin}
-              className="hidden sm:inline-flex items-center gap-1.5 text-xs font-bold text-[#52525B] hover:text-[#1E1E24] px-2.5 py-2 cursor-pointer"
+              className="hidden lg:inline-flex items-center gap-1.5 text-xs font-bold text-[#52525B] hover:text-[#1E1E24] px-2.5 py-2 cursor-pointer"
             >
               <Lock size={13} />
               <span>Ingresar</span>
@@ -117,7 +117,7 @@ export default function Header({ role, setRole, onLaunchCampaign, onOpenAdmin }:
             variant={isEntrepreneur ? 'entrepreneur' : 'influencer'}
             size="sm"
             onClick={onLaunchCampaign}
-            className="hidden sm:inline-flex"
+            className="hidden lg:inline-flex"
           >
             <span>{isEntrepreneur ? 'Lanzar campaña' : 'Postularme'}</span>
             <ArrowRight size={14} strokeWidth={2} />
