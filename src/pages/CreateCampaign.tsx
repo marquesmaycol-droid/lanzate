@@ -16,7 +16,7 @@ export default function CreateCampaign() {
   const [searchParams] = useSearchParams();
   const initialBudgetParam = Number(searchParams.get('budget'));
   const initialBudget =
-    Number.isFinite(initialBudgetParam) && initialBudgetParam >= 400
+    Number.isFinite(initialBudgetParam) && initialBudgetParam >= 50
       ? initialBudgetParam
       : 1200;
 
