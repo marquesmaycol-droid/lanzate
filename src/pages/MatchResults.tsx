@@ -5,6 +5,9 @@ import { MatchResult, Campaign } from '@shared/types';
 import { RUBROS } from '../constants/rubros';
 import { REGIONS } from '../constants/regions';
 import CreatorCard from '../components/match/CreatorCard';
+import AppHeader from '@widgets/navigation/AppHeader';
+import DynamicDock from '@widgets/navigation/DynamicDock';
+import { Search, SlidersHorizontal, ArrowLeftRight } from 'lucide-react';
 
 export default function MatchResults() {
   const { id } = useParams();
@@ -174,93 +177,99 @@ export default function MatchResults() {
 
   const comparedCreators = matches.filter(m =>compared.has(m.profile.id));
 
-  return (
-    <div className="min-h-screen bg-[#FAFAFB] font-wizard flex flex-col relative pb-32">
-      {/* 1. Navbar */}
-      <header className="bg-white border-t-[3px] px-6 py-3 flex items-center justify-between shadow-sm sticky top-0 z-50"style={{ borderTopColor: '#EC4899', borderImage: 'linear-gradient(to right, #EC4899, #8B5CF6) 1' }}>
-        <div className="flex flex-col cursor-pointer"onClick={() =>navigate('/')}>
-          <span className="text-[#EC4899] font-black text-xl leading-none">lanzate</span>
-          <span className="text-[9px] font-bold text-gray-500 tracking-widest mt-1 uppercase">Workspace</span>
-        </div>
-        <div className="hidden md:flex">
-          <span className="px-4 py-1.5 border-2 border-gray-200 rounded-full text-[13px] font-bold text-gray-700 flex items-center gap-1.5 shadow-sm">
-             Recomendaciones
-          </span>
-        </div>
-        <div className="flex items-center gap-2">
-          <div className="relative hidden sm:block">
-            <button onClick={() =>setIsManagementDropdownOpen(!isManagementDropdownOpen)} className="px-4 py-1.5 border-2 border-[#1E1B4B] text-[#1E1B4B] rounded-full text-[13px] font-bold flex items-center gap-1.5 hover:bg-gray-50 transition-colors">
-               Mi Campaña ▾
-            </button>
-            {isManagementDropdownOpen && (
-              <>
-                <div className="fixed inset-0 z-40"onClick={() =>setIsManagementDropdownOpen(false)} />
-                <div className="absolute right-0 mt-2 w-56 bg-white border border-gray-200 rounded-xl shadow-xl z-50 py-1.5 animate-in fade-in slide-in-from-top-2 duration-200">
-                  <button type="button"onClick={() =>openWorkspaceTab('seguimiento', 'Seguimiento')} className="w-full text-left px-4 py-2.5 text-[12px] font-bold text-gray-700 hover:text-[#7C3AED] hover:bg-purple-50 flex items-center gap-2 transition">
-                    <span className="text-[14px]"></span><div><span className="block">Seguimiento en Vivo</span></div>
-                  </button>
-                  <button type="button"onClick={() =>openWorkspaceTab('seguridad', 'Seguridad')} className="w-full text-left px-4 py-2.5 text-[12px] font-bold text-gray-700 hover:text-blue-600 hover:bg-blue-50 flex items-center gap-2 transition">
-                    <span className="text-[14px]"></span><div><span className="block">Garantía y Seguridad</span></div>
-                  </button>
-                </div>
-              </>
-            )}
-          </div>
-          <button onClick={() =>setIsAdminOpen(true)} className="hidden sm:flex px-4 py-1.5 border-2 border-gray-200 text-gray-700 rounded-full text-[13px] font-bold items-center gap-1.5 hover:bg-gray-50 transition-colors">
-             Sesión
-          </button>
-          <button onClick={() =>setDrawerOpen(true)} className="px-3 py-1.5 text-gray-600 hover:text-[#1E1B4B] rounded-full text-[13px] font-bold flex items-center gap-1.5 transition-colors">
-             Ajustar Filtros
-          </button>
-          <button onClick={() =>navigate('/')} className="px-3 py-1.5 text-gray-600 hover:text-red-500 rounded-full text-[13px] font-bold flex items-center gap-1.5 transition-colors">
-             Salir
-          </button>
-        </div>
-      </header>
+  const role = useAppStore(s => s.role);
+  const setIsFormOpen = useAppStore(s => s.setIsFormOpen);
 
-      {/* 2. Sub-header */}
-      <div className="bg-white border-b border-gray-200 px-6 py-2.5 flex items-center justify-between sticky top-[57px] z-40 shadow-sm flex-wrap gap-4">
-        <div className="flex items-center gap-4 flex-1 w-full md:w-auto">
-          <div className="bg-[#F4F0FE] text-[#7C3AED] px-3 py-1.5 rounded-full text-[11px] font-bold tracking-wider flex items-center gap-1.5 shrink-0">
-             RECOMENDADOS
-          </div>
-          
-          <div className="flex items-center gap-2 sm:gap-4 bg-gray-50 rounded-full border border-gray-200 p-1 pl-4 flex-1 max-w-2xl min-w-[280px]">
-            <div className="flex flex-col flex-1 border-r border-gray-200 pr-2 sm:pr-4">
-              <label className="text-[9px] sm:text-[10px] font-bold text-gray-500 uppercase tracking-widest flex items-center gap-1 mb-0.5">DONDE</label>
-              <select 
-                className="bg-transparent text-[12px] sm:text-[13px] font-bold text-[#1E1B4B] outline-none cursor-pointer w-full"
+  return (
+    <div className="min-h-screen bg-[#FAFBFD] font-wizard flex flex-col relative pb-32">
+      {/* 1. Unified AppHeader */}
+      <AppHeader
+        showBack
+        breadcrumbs={[
+          { label: 'Inicio', to: '/' },
+          { label: campaign.category || 'Campaña' },
+          { label: 'Creadores recomendados' },
+        ]}
+        onOpenManagementTab={(t) => openWorkspaceTab(t, t === 'seguimiento' ? 'Seguimiento' : 'Garantía')}
+      />
+
+      {/* 2. Marketplace Search Pill + 1-Tap Category Chips */}
+      <div className="bg-white border-b border-[#E5E7EB] px-4 sm:px-6 py-3 sticky top-16 z-40 shadow-xs space-y-2.5">
+        <div className="container-custom flex items-center justify-between flex-wrap gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 bg-[#F7F7F9] rounded-full border border-[#E5E7EB] p-1 pl-4 flex-1 max-w-2xl min-w-[260px]">
+            <div className="flex flex-col flex-1 border-r border-[#E5E7EB] pr-2 sm:pr-4">
+              <label className="text-[9px] font-bold text-[#71717A] uppercase tracking-widest">Dónde</label>
+              <select
+                className="bg-transparent text-xs font-bold text-[#1E1E24] outline-none cursor-pointer w-full"
                 value={searchRegion}
-                onChange={e =>setSearchRegion(e.target.value)}
+                onChange={e => setSearchRegion(e.target.value)}
               >
                 {REGIONS.map(r => <option key={r} value={r}>{r}</option>)}
               </select>
             </div>
             <div className="flex flex-col flex-1 pr-2 sm:pr-4">
-              <label className="text-[9px] sm:text-[10px] font-bold text-gray-500 uppercase tracking-widest flex items-center gap-1 mb-0.5">RUBRO</label>
-              <select 
-                className="bg-transparent text-[12px] sm:text-[13px] font-bold text-[#1E1B4B] outline-none cursor-pointer w-full"
+              <label className="text-[9px] font-bold text-[#71717A] uppercase tracking-widest">Rubro</label>
+              <select
+                className="bg-transparent text-xs font-bold text-[#1E1E24] outline-none cursor-pointer w-full"
                 value={searchCategory}
-                onChange={e =>setSearchCategory(e.target.value)}
+                onChange={e => setSearchCategory(e.target.value)}
               >
                 {RUBROS.map(r => <option key={r} value={r}>{r}</option>)}
               </select>
             </div>
-            <button 
-              onClick={() =>fetchData(searchRegion, searchCategory)}
-              className="w-10 h-10 rounded-full bg-[#7C3AED] text-white flex items-center justify-center hover:bg-[#6D28D9] transition-colors shrink-0 shadow-md group"
+            <button
+              type="button"
+              aria-label="Buscar"
+              onClick={() => fetchData(searchRegion, searchCategory)}
+              className="w-9 h-9 rounded-full lanzate-gradient text-white flex items-center justify-center hover:opacity-95 transition-opacity shrink-0 cursor-pointer"
             >
-              <span className="group-hover:scale-110 transition-transform"></span>
+              <Search size={15} />
+            </button>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setCompareModalOpen(true)}
+              disabled={compared.size < 2}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-[#E5E7EB] text-xs font-bold text-[#1E1E24] hover:border-[#5C2483]/40 disabled:opacity-40 cursor-pointer"
+            >
+              <ArrowLeftRight size={13} />
+              <span>Comparar ({compared.size})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-[#E5E7EB] text-xs font-bold text-[#1E1E24] hover:bg-[#F7F7F9] cursor-pointer"
+            >
+              <SlidersHorizontal size={13} />
+              <span>Filtros</span>
             </button>
           </div>
         </div>
-        
-        <div className="hidden lg:flex items-center gap-4 text-gray-400">
-          <button onClick={() =>setCompareModalOpen(true)} disabled={compared.size < 2} className="flex items-center gap-1.5 font-bold text-[#1E1B4B] hover:text-[#7C3AED] transition-colors disabled:opacity-50 disabled:hover:text-[#1E1B4B]">
-             <span className="text-[13px]">({compared.size})</span>
-          </button>
-          <button onClick={() =>setDrawerOpen(true)} className="hover:text-[#1E1B4B] transition-colors cursor-pointer"></button>
-          <button onClick={() =>setDrawerOpen(true)} className="hover:text-[#1E1B4B] transition-colors cursor-pointer">≡</button>
+
+        {/* 1-Tap Category Chips */}
+        <div className="container-custom flex items-center gap-2 overflow-x-auto scrollbar-none pb-0.5">
+          {RUBROS.slice(0, 6).map((rubro) => {
+            const active = searchCategory === rubro;
+            return (
+              <button
+                key={rubro}
+                type="button"
+                onClick={() => {
+                  setSearchCategory(rubro);
+                  void fetchData(searchRegion, rubro);
+                }}
+                className={`px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap transition-colors cursor-pointer border ${
+                  active
+                    ? 'bg-[#ED1E79] text-white border-[#ED1E79]'
+                    : 'bg-white text-[#52525B] border-[#E5E7EB] hover:text-[#1E1E24]'
+                }`}
+              >
+                {rubro}
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -517,6 +526,32 @@ export default function MatchResults() {
           </div>
         </div>
       )}
+      <DynamicDock
+        role={role}
+        items={[
+          {
+            id: 'home',
+            label: 'Inicio',
+            icon: 'home',
+            onClick: () => navigate('/'),
+          },
+          {
+            id: 'explore',
+            label: 'Creadores',
+            icon: 'explore',
+            active: true,
+            onClick: () => window.scrollTo({ top: 0, behavior: 'smooth' }),
+          },
+          {
+            id: 'tracking',
+            label: role === 'entrepreneur' ? 'Seguimiento' : 'Postulaciones',
+            icon: 'tracking',
+            onClick: () => openWorkspaceTab('seguimiento', 'Seguimiento'),
+          },
+        ]}
+        primaryLabel={role === 'entrepreneur' ? '+ Campaña' : 'Postular'}
+        onPrimaryClick={() => (role === 'entrepreneur' ? navigate('/create-campaign') : setIsFormOpen(true))}
+      />
     </div>
   );
 }

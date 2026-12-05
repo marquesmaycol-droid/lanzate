@@ -1,10 +1,14 @@
 import React, { useState, useEffect } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
 import { useAppStore } from '@entities/store';
+import { ArrowLeft, X } from 'lucide-react';
+import DynamicDock from '@widgets/navigation/DynamicDock';
 
 export default function StandaloneInfluencerProfile({ influencerId: propInfluencerId, onClose }: { influencerId?: string, onClose?: () =>void }) {
   const { id } = useParams();
+  const navigate = useNavigate();
   const influencerId = propInfluencerId || id || '';
+  const role = useAppStore(s =>s.role);
   const campaignData = useAppStore(s =>s.campaignData);
   const [profile, setProfile] = useState<any>(null);
   const [matchScore, setMatchScore] = useState<number>(0);
@@ -107,9 +111,18 @@ export default function StandaloneInfluencerProfile({ influencerId: propInfluenc
             Disponible para campañas en {profile.location?.city} hoy
           </div>
           {onClose ? (
-            <button onClick={onClose} className="w-10 h-10 rounded-full border border-gray-200 flex items-center justify-center text-gray-500 hover:bg-gray-50 font-bold transition-colors cursor-pointer">✕</button>
+            <button onClick={onClose} aria-label="Cerrar perfil" className="w-10 h-10 rounded-full border border-gray-200 flex items-center justify-center text-gray-500 hover:bg-gray-50 font-bold transition-colors cursor-pointer">
+              <X size={18} />
+            </button>
           ) : (
-            <button onClick={() =>window.close()} className="w-10 h-10 rounded-full border border-gray-200 flex items-center justify-center text-gray-500 hover:bg-gray-50 font-bold transition-colors cursor-pointer">✕</button>
+            <button
+              onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/'))}
+              aria-label="Volver"
+              className="inline-flex items-center gap-1.5 px-4 h-10 rounded-full border border-gray-200 text-[#1E1E24] hover:bg-gray-50 text-xs font-bold transition-colors cursor-pointer"
+            >
+              <ArrowLeft size={15} />
+              <span>Volver</span>
+            </button>
           )}
         </div>
       </div>
@@ -135,7 +148,7 @@ export default function StandaloneInfluencerProfile({ influencerId: propInfluenc
             </p>
 
             <div className="bg-gray-50 rounded-2xl p-4 text-[13px] text-gray-500 font-medium italic text-left mb-6 border border-gray-100 leading-relaxed shadow-inner">
-              "Apasionado creador {profile.niches?.[0]?.toLowerCase() || 'de contenido'}. Especializado en recomendaciones locales y lugares ocultos en el ombligo del mundo. Conecta con un público amante de la verdad 🇵🇪."
+              "Apasionado creador {profile.niches?.[0]?.toLowerCase() || 'de contenido'}. Especializado en recomendaciones locales y lugares auténticos en Perú."
             </div>
 
             <div className="space-y-3 text-[12px] text-left">
@@ -390,6 +403,27 @@ export default function StandaloneInfluencerProfile({ influencerId: propInfluenc
           </div>
         </div>
       </div>
+      {!onClose && (
+        <DynamicDock
+          role={role}
+          items={[
+            {
+              id: 'back',
+              label: 'Volver',
+              icon: 'back',
+              onClick: () => (window.history.length > 1 ? navigate(-1) : navigate('/')),
+            },
+            {
+              id: 'home',
+              label: 'Inicio',
+              icon: 'home',
+              onClick: () => navigate('/'),
+            },
+          ]}
+          primaryLabel={role === 'entrepreneur' ? 'Lanzar campaña' : 'Postularme'}
+          onPrimaryClick={() => (role === 'entrepreneur' ? navigate('/create-campaign') : navigate('/'))}
+        />
+      )}
     </div>
   );
 }
