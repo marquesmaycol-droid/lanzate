@@ -46,14 +46,25 @@ export default function Header({ role, setRole, onLaunchCampaign, onOpenAdmin }:
       }`}
     >
       <div className="container-custom h-16 flex items-center justify-between px-4 sm:px-6 gap-4">
-        {/* Left: Brand Logo */}
-        <button
-          type="button"
-          onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-          className="cursor-pointer shrink-0 flex items-center"
-        >
-          <BrandLogo />
-        </button>
+        {/* Left: Brand Logo + Mobile Mode Indicator */}
+        <div className="flex items-center gap-2.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+            className="cursor-pointer flex items-center"
+          >
+            <BrandLogo />
+          </button>
+          <span
+            className={`lg:hidden px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${
+              isEntrepreneur
+                ? 'bg-[#FDF2F7] text-[#ED1E79]'
+                : 'bg-[#F5EFFA] text-[#5C2483]'
+            }`}
+          >
+            {isEntrepreneur ? 'Para Negocios' : 'Para Creadores'}
+          </span>
+        </div>
 
         {/* Center: Visible Navigation Links + Clear Role Switcher */}
         <div className="hidden lg:flex items-center gap-6">

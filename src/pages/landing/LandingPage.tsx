@@ -9,6 +9,7 @@ import HowItWorks from '@pages/landing/ui/HowItWorks';
 import Testimonials from '@pages/landing/ui/Testimonials';
 import CTA from '@pages/landing/ui/CTA';
 import Footer from '@widgets/footer/Footer';
+import DynamicDock from '@widgets/navigation/DynamicDock';
 
 const CampaignForm = lazy(() => import('@features/campaigns/CampaignForm'));
 const InfluencerRegisterForm = lazy(() => import('@features/influencers/InfluencerRegisterForm'));
@@ -75,6 +76,30 @@ export default function LandingPage() {
       </main>
 
       <Footer onOpenAdmin={() => setIsAdminOpen(true)} />
+
+      {/* Mobile Role Switcher Dock with clear prefix */}
+      <div className="lg:hidden">
+        <DynamicDock
+          role={role}
+          prefixLabel="¿Eres?"
+          items={[
+            {
+              id: 'business',
+              label: 'Negocio',
+              icon: 'business',
+              active: role === 'entrepreneur',
+              onClick: () => setRole('entrepreneur'),
+            },
+            {
+              id: 'creator',
+              label: 'Creador',
+              icon: 'creator',
+              active: role === 'influencer',
+              onClick: () => setRole('influencer'),
+            },
+          ]}
+        />
+      </div>
 
       <Suspense fallback={null}>
         {isFormOpen &&
