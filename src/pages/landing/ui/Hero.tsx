@@ -154,10 +154,10 @@ export default function Hero({ role, onLaunchCampaign, onExploreCreators }: Hero
                 )}
               </h1>
 
-              <p className="text-base text-[#52525B] max-w-xl leading-relaxed font-medium mb-7">
+              <p className="text-base text-[#52525B] max-w-lg leading-relaxed font-medium mb-7">
                 {isEntrepreneur
-                  ? 'Conectamos tu emprendimiento con microcreadores verificados de tu ciudad para generar alcance orgánico y clientes reales, sin agencias ni comisiones ocultas.'
-                  : 'Accede a campañas pagadas en tu región, colabora con negocios locales y construye tu portafolio con condiciones claras y respaldo directo.'}
+                  ? 'Creadores verificados de tu ciudad listos en 24h, sin agencias.'
+                  : 'Campañas pagadas en tu región con trato directo y pago seguro.'}
               </p>
             </motion.div>
 

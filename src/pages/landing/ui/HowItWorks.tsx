@@ -8,17 +8,17 @@ interface HowItWorksProps {
 }
 
 const entrepreneurSteps = [
-  { title: 'Define tu campaña', desc: 'Indica tu rubro, ciudad, objetivo y presupuesto en 2 minutos.' },
-  { title: 'Recibe selección', desc: 'Te enviamos perfiles curados de tu zona listos para grabar.' },
-  { title: 'Aprueba el video', desc: 'Revisas el guion y el contenido final antes de publicarlo.' },
-  { title: 'Atrae clientes', desc: 'Lanza tus videos en redes y genera nuevas consultas reales.' },
+  { title: '1. Pides', desc: 'En 2 minutos' },
+  { title: '2. Elegimos', desc: 'Creadores de tu zona' },
+  { title: '3. Apruebas', desc: 'Antes de publicar' },
+  { title: '4. Creces', desc: 'Más clientes reales' },
 ];
 
 const influencerSteps = [
-  { title: 'Registra tu perfil', desc: 'Comparte tus redes sociales, nicho, ciudad y tarifa base.' },
-  { title: 'Validación rápida', desc: 'Revisamos tu alcance y calidad de contenido orgánico.' },
-  { title: 'Recibe propuestas', desc: 'Te contactamos cuando una marca local encaje con tu perfil.' },
-  { title: 'Cobra seguro', desc: 'Recibe tu pago puntual al completar y entregar la campaña.' },
+  { title: '1. Te registras', desc: 'Sube tus redes' },
+  { title: '2. Validamos', desc: 'Tu alcance real' },
+  { title: '3. Grabas', desc: 'Para marcas locales' },
+  { title: '4. Cobras', desc: 'Pago puntual directo' },
 ];
 
 export default function HowItWorks({ role }: HowItWorksProps) {
@@ -28,29 +28,21 @@ export default function HowItWorks({ role }: HowItWorksProps) {
   return (
     <section id="how" className="section-padding bg-white overflow-hidden">
       <div className="container-custom">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-12">
-          <div>
-            <span
-              className={`text-[11px] font-bold uppercase tracking-[0.14em] block mb-1.5 ${
-                isEntrepreneur ? 'text-[#ED1E79]' : 'text-[#5C2483]'
-              }`}
-            >
-              Proceso en 4 pasos
-            </span>
-            <h2 className="text-2xl md:text-3xl font-black text-[#1E1E24] tracking-tight">
-              ¿Cómo funciona Lánzate?
-            </h2>
-          </div>
-          <p className="text-sm text-[#52525B] max-w-md font-medium">
-            {isEntrepreneur
-              ? 'Sin burocracia ni contratos eternos: pasa de la idea a tus videos en días.'
-              : 'Regístrate una sola vez y accede a colaboraciones con marcas de tu ciudad.'}
-          </p>
+        <div className="text-center mb-10">
+          <span
+            className={`text-[11px] font-bold uppercase tracking-[0.14em] block mb-1.5 ${
+              isEntrepreneur ? 'text-[#ED1E79]' : 'text-[#5C2483]'
+            }`}
+          >
+            En 4 pasos
+          </span>
+          <h2 className="text-2xl md:text-3xl font-black text-[#1E1E24] tracking-tight">
+            ¿Cómo funciona?
+          </h2>
         </div>
 
         {/* Animated 2D Flow Timeline */}
         <div className="relative">
-          {/* Base connector line + animated traveling pulse */}
           <div className="hidden md:block absolute top-14 left-20 right-20 h-[2px] bg-[#E5E7EB] overflow-hidden rounded-full">
             <motion.div
               className="h-full w-32 lanzate-gradient rounded-full"
@@ -59,10 +51,10 @@ export default function HowItWorks({ role }: HowItWorksProps) {
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-8 relative z-10">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-8 relative z-10">
             {steps.map((step, i) => (
-              <div key={`${role}-${i}`} className="flex flex-col items-center text-center group px-2">
-                <div className="relative mb-5 transition-transform duration-200 group-hover:-translate-y-1">
+              <div key={`${role}-${i}`} className="flex flex-col items-center text-center group">
+                <div className="relative mb-4 transition-transform duration-200 group-hover:-translate-y-1">
                   <Step2DVisual stepIndex={i} isEntrepreneur={isEntrepreneur} />
                   <span
                     className={`absolute -top-1 -right-1 w-7 h-7 rounded-full text-white text-xs font-black flex items-center justify-center shadow-md tabular-nums ${
@@ -72,8 +64,8 @@ export default function HowItWorks({ role }: HowItWorksProps) {
                     {i + 1}
                   </span>
                 </div>
-                <h3 className="text-base font-extrabold text-[#1E1E24] mb-1.5">{step.title}</h3>
-                <p className="text-xs text-[#52525B] leading-relaxed max-w-[230px]">{step.desc}</p>
+                <h3 className="text-base font-extrabold text-[#1E1E24]">{step.title}</h3>
+                <p className="text-xs font-semibold text-[#52525B] mt-0.5">{step.desc}</p>
               </div>
             ))}
           </div>
