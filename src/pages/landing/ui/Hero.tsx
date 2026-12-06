@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import Button from '@shared/ui/Button';
-import { ArrowRight, MapPin, Heart, Eye, Play, CheckCircle2 } from 'lucide-react';
+import { ArrowRight, MapPin, Heart, Eye, Play, CheckCircle2, Building2, Video } from 'lucide-react';
 import { UserRole } from '@entities/store';
 
 interface HeroProps {
@@ -83,7 +83,7 @@ const CREATOR_STORIES = [
   },
 ];
 
-export default function Hero({ role, onLaunchCampaign, onExploreCreators }: HeroProps) {
+export default function Hero({ role, setRole, onLaunchCampaign, onExploreCreators }: HeroProps) {
   const isEntrepreneur = role === 'entrepreneur';
   const stories = isEntrepreneur ? ENTREPRENEUR_STORIES : CREATOR_STORIES;
   const [activeIndex, setActiveIndex] = useState(0);
@@ -123,15 +123,45 @@ export default function Hero({ role, onLaunchCampaign, onExploreCreators }: Hero
         <div className="grid lg:grid-cols-12 gap-10 lg:gap-12 items-center">
           {/* Left: Balanced Persuasive Copy & CTA */}
           <div className="lg:col-span-7 text-left">
+            {/* N1: Clear Role Selector visible immediately on both mobile & desktop */}
+            {setRole && (
+              <div className="inline-flex bg-[#F7F7F9] p-1 rounded-full border border-[#E5E7EB] mb-5">
+                <button
+                  type="button"
+                  onClick={() => setRole('entrepreneur')}
+                  className={`px-4 py-2 rounded-full text-xs font-extrabold transition-all flex items-center gap-1.5 cursor-pointer ${
+                    isEntrepreneur
+                      ? 'bg-[#ED1E79] text-white shadow-sm'
+                      : 'text-[#52525B] hover:text-[#1E1E24]'
+                  }`}
+                >
+                  <Building2 size={14} />
+                  <span>Tengo un negocio</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRole('influencer')}
+                  className={`px-4 py-2 rounded-full text-xs font-extrabold transition-all flex items-center gap-1.5 cursor-pointer ${
+                    !isEntrepreneur
+                      ? 'bg-[#5C2483] text-white shadow-sm'
+                      : 'text-[#52525B] hover:text-[#1E1E24]'
+                  }`}
+                >
+                  <Video size={14} />
+                  <span>Hago videos</span>
+                </button>
+              </div>
+            )}
+
             <div
-              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold mb-5 ${
+              className={`ml-0 sm:ml-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold mb-5 ${
                 isEntrepreneur
                   ? 'bg-[#FDF2F7] text-[#ED1E79]'
                   : 'bg-[#F5EFFA] text-[#5C2483]'
               }`}
             >
               <MapPin size={13} strokeWidth={2.2} />
-              <span>Lima, Cusco, Arequipa y todo el Perú</span>
+              <span>Todo el Perú</span>
             </div>
 
             <motion.div
