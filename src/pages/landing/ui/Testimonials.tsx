@@ -28,21 +28,21 @@ const entrepreneurTestimonials = [
 
 const influencerTestimonials = [
   {
-    content: 'Marcas serias y comunicación directa desde el día uno.',
+    content: 'Negocios serios y comunicación directa desde el día uno.',
     author: 'Fabrizio T.',
-    role: 'Lifestyle · Lima',
+    role: 'Vida diaria · Lima',
     image: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&q=80&w=200',
   },
   {
-    content: 'Pagan a tiempo y valoran el contenido auténtico.',
+    content: 'Pagan a tiempo y respetan mi forma de grabar.',
     author: 'Ximena R.',
     role: 'Viajes · Cusco',
     image: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=200',
   },
   {
-    content: 'Cerré 3 campañas seguidas en mi propia ciudad.',
+    content: 'Hice 3 videos seguidos para tiendas de mi propia ciudad.',
     author: 'Mateo S.',
-    role: 'Tech · Trujillo',
+    role: 'Tecnología · Trujillo',
     image: 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&q=80&w=200',
   },
 ];

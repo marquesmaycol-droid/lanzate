@@ -159,17 +159,17 @@ export default function ValueProp({ role }: ValuePropProps) {
                 </span>
               </div>
               <div className="flex items-center justify-between bg-[#F9FAFB] px-3 py-2 rounded-xl text-xs font-bold text-[#1E1E24]">
-                <span>{isEntrepreneur ? 'Mensajes nuevos' : 'Tu portafolio'}</span>
+                <span>{isEntrepreneur ? 'Mensajes nuevos' : 'Tu experiencia'}</span>
                 <span className="text-[#5C2483] font-extrabold">
-                  {isEntrepreneur ? '+112 DMs' : 'Crece'}
+                  {isEntrepreneur ? '+112 mensajes' : 'Crece'}
                 </span>
               </div>
             </div>
 
             <p className="text-[11px] font-semibold text-[#52525B]">
               {isEntrepreneur
-                ? 'Videos auténticos que sí convierten.'
-                : 'Cobras seguro al entregar tu Reel.'}
+                ? 'Videos reales que atraen clientes.'
+                : 'Cobras seguro al entregar tu video.'}
             </p>
           </motion.div>
         </div>
@@ -180,45 +180,45 @@ export default function ValueProp({ role }: ValuePropProps) {
             ? [
                 {
                   icon: Sparkles,
-                  title: 'Cero búsqueda a ciegas',
-                  desc: 'Olvídate de escribir a 50 perfiles por DM: filtramos creadores reales de tu ciudad.',
+                  title: 'No busques uno por uno',
+                  desc: 'Olvídate de escribir a 50 personas por mensaje: nosotros buscamos a los mejores de tu ciudad.',
                 },
                 {
                   icon: Clock,
-                  title: 'Propuesta lista en 24h',
-                  desc: 'Envías tu objetivo en 2 minutos y recibes opciones listas para elegir.',
+                  title: 'Opciones listas en 24h',
+                  desc: 'Nos cuentas qué vendes en 2 minutos y al día siguiente ya tienes opciones para elegir.',
                 },
                 {
                   icon: ShieldCheck,
-                  title: 'Control y aprobación',
-                  desc: 'Revisas y apruebas el enfoque del video antes de que salga publicado.',
+                  title: 'Tú apruebas todo',
+                  desc: 'Revisas la idea y el video antes de que se publique en redes sociales.',
                 },
                 {
                   icon: CheckCircle2,
-                  title: 'Sin costos de agencia',
-                  desc: 'Pagas por videos reales que generan confianza y clientes en tu local.',
+                  title: 'Sin precios de agencia',
+                  desc: 'Pagas directo por los videos que necesitas para atraer clientes a tu negocio.',
                 },
               ]
             : [
                 {
                   icon: Sparkles,
-                  title: 'Sin millones de seguidores',
-                  desc: 'Las marcas locales valoran tu cercanía y autenticidad en tu propia ciudad.',
+                  title: 'No necesitas ser famoso',
+                  desc: 'Los negocios locales buscan personas reales y cercanas de su propia ciudad.',
                 },
                 {
                   icon: Clock,
-                  title: 'Campañas directo a ti',
-                  desc: 'No pierdas tiempo buscando clientes: te avisamos apenas encaje una marca.',
+                  title: 'Los trabajos llegan a ti',
+                  desc: 'No pierdas tiempo buscando clientes: te avisamos apenas un negocio quiera un video tuyo.',
                 },
                 {
                   icon: ShieldCheck,
                   title: 'Pagos claros y seguros',
-                  desc: 'Acuerdos definidos desde el inicio y pago puntual al entregar tu video.',
+                  desc: 'Sabes cuánto vas a ganar desde el inicio y cobras puntual al entregar tu video.',
                 },
                 {
                   icon: CheckCircle2,
-                  title: 'Libertad creativa',
-                  desc: 'Grabas con tu propio estilo mientras haces crecer tu portafolio profesional.',
+                  title: 'Graba a tu manera',
+                  desc: 'Muestra los productos con tu propio estilo mientras ganas dinero extra.',
                 },
               ]
           ).map((pillar) => (

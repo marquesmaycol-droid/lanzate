@@ -8,17 +8,17 @@ interface HowItWorksProps {
 }
 
 const entrepreneurSteps = [
-  { title: '1. Cuéntanos tu meta', desc: 'Eliges rubro, ciudad y presupuesto en 2 min' },
-  { title: '2. Curamos talento', desc: 'Perfiles verificados listos en 24 horas' },
-  { title: '3. Apruebas tranquilo', desc: 'Revisas el contenido antes de publicar' },
-  { title: '4. Atraes clientes', desc: 'Videos reales que impulsan tus ventas' },
+  { title: '1. Cuéntanos qué vendes', desc: 'Eliges tu rubro, ciudad y presupuesto en 2 min' },
+  { title: '2. Elegimos por ti', desc: 'Te enviamos personas reales listas en 24 horas' },
+  { title: '3. Apruebas el video', desc: 'Lo revisas antes de que salga publicado' },
+  { title: '4. Llegan clientes', desc: 'Más personas conocen y visitan tu negocio' },
 ];
 
 const influencerSteps = [
-  { title: '1. Crea tu perfil', desc: 'Sube tus redes, nicho, ciudad y tarifa' },
-  { title: '2. Validamos alcance', desc: 'Verificamos tu comunidad orgánica real' },
-  { title: '3. Grabas con marcas', desc: 'Propuestas locales alineadas a tu estilo' },
-  { title: '4. Cobras seguro', desc: 'Pago puntual al entregar tu contenido' },
+  { title: '1. Crea tu perfil', desc: 'Pones tus redes, ciudad y cuánto cobras' },
+  { title: '2. Revisamos tu cuenta', desc: 'Confirmamos que tus seguidores sean reales' },
+  { title: '3. Grabas videos', desc: 'Para negocios locales con tu propio estilo' },
+  { title: '4. Cobras seguro', desc: 'Recibes tu pago puntual al entregar' },
 ];
 
 export default function HowItWorks({ role }: HowItWorksProps) {
