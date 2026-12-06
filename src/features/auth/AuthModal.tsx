@@ -1,0 +1,401 @@
+import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { motion, AnimatePresence } from 'motion/react';
+import {
+  X,
+  Building2,
+  Video,
+  Phone,
+  AtSign,
+  ArrowRight,
+  CheckCircle2,
+  Clock,
+  ShieldCheck,
+  Sparkles,
+  Lock,
+} from 'lucide-react';
+import { UserRole } from '@entities/store';
+import BrandLogo from '@shared/ui/BrandLogo';
+
+interface AuthModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onRegisterCreator: () => void;
+  onRegisterPyme: () => void;
+  setRole: (role: UserRole) => void;
+}
+
+function normalizePhone(val?: string): string {
+  return (val || '').replace(/\D/g, '').slice(-9);
+}
+
+export default function AuthModal({
+  isOpen,
+  onClose,
+  onRegisterCreator,
+  onRegisterPyme,
+  setRole,
+}: AuthModalProps) {
+  const navigate = useNavigate();
+  const [tab, setTab] = useState<'entrepreneur' | 'influencer'>('entrepreneur');
+  const [whatsapp, setWhatsapp] = useState('');
+  const [handle, setHandle] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [foundCampaigns, setFoundCampaigns] = useState<any[] | null>(null);
+  const [foundCreator, setFoundCreator] = useState<any | null>(null);
+
+  if (!isOpen) return null;
+
+  const isEntrepreneur = tab === 'entrepreneur';
+
+  const handleSwitchTab = (next: 'entrepreneur' | 'influencer') => {
+    setTab(next);
+    setRole(next);
+    setError(null);
+    setFoundCampaigns(null);
+    setFoundCreator(null);
+  };
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setLoading(true);
+
+    try {
+      if (isEntrepreneur) {
+        const phoneKey = normalizePhone(whatsapp);
+        if (phoneKey.length < 6) {
+          setError('Ingresa tu número de WhatsApp para buscar tus campañas.');
+          setLoading(false);
+          return;
+        }
+        const res = await fetch('/api/campaigns');
+        const json = await res.json();
+        const list = Array.isArray(json?.data) ? json.data : [];
+        const matches = list.filter(
+          (c: any) => normalizePhone(c.contact_whatsapp) === phoneKey
+        );
+        if (matches.length === 0) {
+          setError('No encontramos campañas con ese WhatsApp todavía.');
+          setFoundCampaigns(null);
+        } else {
+          setFoundCampaigns(matches);
+        }
+      } else {
+        const cleanHandle = handle.replace(/^@/, '').trim().toLowerCase();
+        const phoneKey = normalizePhone(whatsapp);
+        if (!cleanHandle && phoneKey.length < 6) {
+          setError('Ingresa tu @usuario o WhatsApp para encontrar tu perfil.');
+          setLoading(false);
+          return;
+        }
+        const res = await fetch('/api/creators');
+        const json = await res.json();
+        const list = Array.isArray(json?.data) ? json.data : [];
+        const match = list.find(
+          (cr: any) =>
+            (cleanHandle && String(cr.handle || '').toLowerCase() === cleanHandle) ||
+            (phoneKey.length >= 6 && normalizePhone(cr.whatsapp) === phoneKey)
+        );
+        if (!match) {
+          setError('No encontramos un perfil con esos datos todavía.');
+          setFoundCreator(null);
+        } else {
+          setFoundCreator(match);
+        }
+      }
+    } catch {
+      setError('No pudimos conectar con el servidor. Intenta nuevamente.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-[130] bg-black/55 backdrop-blur-xs flex items-center justify-center p-4">
+      <AnimatePresence>
+        <motion.div
+          initial={{ scale: 0.96, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          exit={{ scale: 0.96, opacity: 0 }}
+          className="bg-white rounded-[32px] max-w-3xl w-full overflow-hidden shadow-2xl border border-[#E5E7EB] grid md:grid-cols-12"
+        >
+          {/* Left: Clean Login Form */}
+          <div className="md:col-span-7 p-6 sm:p-8 flex flex-col justify-between">
+            <div>
+              <div className="flex items-center justify-between mb-6">
+                <BrandLogo size="sm" />
+                <button
+                  type="button"
+                  onClick={onClose}
+                  aria-label="Cerrar"
+                  className="w-9 h-9 rounded-full border border-[#E5E7EB] flex items-center justify-center text-[#52525B] hover:text-[#1E1E24] hover:bg-[#F7F7F9] cursor-pointer"
+                >
+                  <X size={17} />
+                </button>
+              </div>
+
+              <h2 className="text-2xl font-black text-[#1E1E24] tracking-tight mb-1">
+                Ingresa a tu cuenta
+              </h2>
+              <p className="text-xs text-[#52525B] mb-5">
+                Consulta el estado de tus campañas o perfil sin contraseñas complicadas.
+              </p>
+
+              {/* Role Tabs */}
+              <div className="flex bg-[#F7F7F9] p-1 rounded-full border border-[#E5E7EB] mb-6">
+                <button
+                  type="button"
+                  onClick={() => handleSwitchTab('entrepreneur')}
+                  className={`flex-1 py-2 rounded-full text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                    isEntrepreneur ? 'bg-[#ED1E79] text-white shadow-xs' : 'text-[#52525B]'
+                  }`}
+                >
+                  <Building2 size={14} />
+                  <span>Soy Negocio</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSwitchTab('influencer')}
+                  className={`flex-1 py-2 rounded-full text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                    !isEntrepreneur ? 'bg-[#5C2483] text-white shadow-xs' : 'text-[#52525B]'
+                  }`}
+                >
+                  <Video size={14} />
+                  <span>Soy Creador</span>
+                </button>
+              </div>
+
+              {/* Found State: Entrepreneur Campaigns */}
+              {foundCampaigns ? (
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2 text-xs font-bold text-emerald-700 bg-emerald-50 px-3 py-2 rounded-xl">
+                    <CheckCircle2 size={15} />
+                    <span>Encontramos {foundCampaigns.length} solicitud(es) registradas</span>
+                  </div>
+                  <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
+                    {foundCampaigns.map((camp) => (
+                      <div
+                        key={camp.id}
+                        className="p-3.5 rounded-2xl border border-[#E5E7EB] bg-[#F9FAFB] flex items-center justify-between gap-3"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-xs font-extrabold text-[#1E1E24] truncate">
+                            {camp.brand_name || camp.title}
+                          </p>
+                          <p className="text-[11px] text-[#52525B]">
+                            {camp.product_service || camp.category} · {camp.region} · S/ {camp.estimated_budget}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onClose();
+                            navigate(`/campaign/${camp.id}/match`);
+                          }}
+                          className="px-3 py-1.5 rounded-full bg-[#ED1E79] text-white text-[11px] font-bold shrink-0 cursor-pointer"
+                        >
+                          Ver creadores
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setFoundCampaigns(null)}
+                    className="text-xs font-bold text-[#52525B] hover:text-[#1E1E24] cursor-pointer"
+                  >
+                    Buscar con otro número
+                  </button>
+                </div>
+              ) : foundCreator ? (
+                /* Found State: Creator Profile */
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2 text-xs font-bold text-emerald-700 bg-emerald-50 px-3 py-2 rounded-xl">
+                    <CheckCircle2 size={15} />
+                    <span>¡Hola, {foundCreator.name}! Tu perfil está activo</span>
+                  </div>
+                  <div className="p-4 rounded-2xl border border-[#E5E7EB] bg-[#F9FAFB] space-y-1">
+                    <p className="text-sm font-extrabold text-[#1E1E24]">@{foundCreator.handle}</p>
+                    <p className="text-xs text-[#52525B]">
+                      {foundCreator.specialty} · {foundCreator.location}
+                    </p>
+                    <p className="text-xs font-bold text-[#5C2483]">
+                      Tarifa: {foundCreator.priceRange || `S/ ${foundCreator.priceMin || 150}`}
+                    </p>
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        navigate(`/creator/${foundCreator.id}`);
+                      }}
+                      className="flex-1 py-2.5 rounded-full bg-[#5C2483] text-white text-xs font-bold cursor-pointer"
+                    >
+                      Ver mi perfil público
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setFoundCreator(null)}
+                      className="px-4 py-2.5 rounded-full border border-[#E5E7EB] text-xs font-bold text-[#52525B] cursor-pointer"
+                    >
+                      Cambiar
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                /* Login Form */
+                <form onSubmit={handleLogin} className="space-y-4">
+                  {!isEntrepreneur && (
+                    <div>
+                      <label className="block text-xs font-bold text-[#1E1E24] mb-1.5">
+                        Tu usuario de Instagram o TikTok
+                      </label>
+                      <div className="relative">
+                        <AtSign
+                          size={16}
+                          className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#71717A]"
+                        />
+                        <input
+                          type="text"
+                          value={handle}
+                          onChange={(e) => setHandle(e.target.value)}
+                          placeholder="camilafoodie"
+                          className="w-full pl-10 pr-4 py-3 rounded-2xl border border-[#E5E7EB] bg-[#F9FAFB] text-sm text-[#1E1E24] focus:outline-none focus:ring-2 focus:ring-[#5C2483]/20 focus:border-[#5C2483]"
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  <div>
+                    <label className="block text-xs font-bold text-[#1E1E24] mb-1.5">
+                      {isEntrepreneur ? 'WhatsApp con el que registraste tu campaña' : 'Tu WhatsApp (opcional si pusiste usuario)'}
+                    </label>
+                    <div className="relative">
+                      <Phone
+                        size={16}
+                        className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#71717A]"
+                      />
+                      <input
+                        type="tel"
+                        value={whatsapp}
+                        onChange={(e) => setWhatsapp(e.target.value)}
+                        placeholder="+51 984 123 456"
+                        className={`w-full pl-10 pr-4 py-3 rounded-2xl border border-[#E5E7EB] bg-[#F9FAFB] text-sm text-[#1E1E24] focus:outline-none focus:ring-2 ${
+                          isEntrepreneur
+                            ? 'focus:ring-[#ED1E79]/20 focus:border-[#ED1E79]'
+                            : 'focus:ring-[#5C2483]/20 focus:border-[#5C2483]'
+                        }`}
+                      />
+                    </div>
+                  </div>
+
+                  {error && (
+                    <div className="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-semibold space-y-2">
+                      <p>{error}</p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onClose();
+                          if (isEntrepreneur) onRegisterPyme();
+                          else onRegisterCreator();
+                        }}
+                        className={`font-extrabold underline cursor-pointer ${
+                          isEntrepreneur ? 'text-[#ED1E79]' : 'text-[#5C2483]'
+                        }`}
+                      >
+                        {isEntrepreneur
+                          ? 'Crear mi primera campaña ahora →'
+                          : 'Registrar mi perfil gratis ahora →'}
+                      </button>
+                    </div>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className={`w-full py-3.5 rounded-full text-white text-sm font-bold flex items-center justify-center gap-2 transition-opacity hover:opacity-95 disabled:opacity-50 cursor-pointer ${
+                      isEntrepreneur ? 'bg-[#ED1E79]' : 'bg-[#5C2483]'
+                    }`}
+                  >
+                    <span>{loading ? 'Buscando...' : 'Ingresar'}</span>
+                    <ArrowRight size={16} />
+                  </button>
+                </form>
+              )}
+            </div>
+
+            {/* Footer Links */}
+            <div className="mt-6 pt-4 border-t border-[#F1F1F4] flex flex-wrap items-center justify-between gap-2 text-xs">
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  if (isEntrepreneur) onRegisterPyme();
+                  else onRegisterCreator();
+                }}
+                className={`font-bold hover:underline cursor-pointer ${
+                  isEntrepreneur ? 'text-[#ED1E79]' : 'text-[#5C2483]'
+                }`}
+              >
+                {isEntrepreneur ? '¿Primera vez? Lanza tu campaña' : '¿Nuevo creador? Regístrate gratis'}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  navigate('/admin');
+                }}
+                className="inline-flex items-center gap-1 text-[#71717A] hover:text-[#1E1E24] font-semibold cursor-pointer"
+              >
+                <Lock size={12} />
+                <span>Equipo Lánzate</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Right: Visual Role Card */}
+          <div
+            className={`hidden md:flex md:col-span-5 p-8 text-white flex-col justify-between relative overflow-hidden ${
+              isEntrepreneur ? 'bg-[#ED1E79]' : 'bg-[#5C2483]'
+            }`}
+          >
+            <div className="relative z-10">
+              <span className="inline-block px-3 py-1 rounded-full bg-white/15 text-[10px] font-extrabold uppercase tracking-wider mb-4">
+                {isEntrepreneur ? 'Para Emprendimientos' : 'Para Creadores'}
+              </span>
+              <h3 className="text-2xl font-black text-white leading-tight mb-3">
+                {isEntrepreneur
+                  ? 'Conecta con creadores reales de tu ciudad'
+                  : 'Monetiza tu talento con marcas locales'}
+              </h3>
+              <p className="text-xs text-white/85 leading-relaxed">
+                {isEntrepreneur
+                  ? 'Recibe perfiles seleccionados en menos de 24 horas directo a tu WhatsApp.'
+                  : 'Accede a campañas pagadas cerca de ti sin intermediarios ni contratos largos.'}
+              </p>
+            </div>
+
+            <div className="relative z-10 space-y-3 pt-6 border-t border-white/20 text-xs font-semibold">
+              <div className="flex items-center gap-2.5">
+                <Sparkles size={15} />
+                <span>{isEntrepreneur ? 'Creadores pre-filtrados' : 'Campañas semanales'}</span>
+              </div>
+              <div className="flex items-center gap-2.5">
+                <Clock size={15} />
+                <span>{isEntrepreneur ? 'Propuesta en menos de 24h' : 'Respuesta rápida por WhatsApp'}</span>
+              </div>
+              <div className="flex items-center gap-2.5">
+                <ShieldCheck size={15} />
+                <span>{isEntrepreneur ? 'Revisión antes de publicar' : 'Pagos directos y claros'}</span>
+              </div>
+            </div>
+          </div>
+        </motion.div>
+      </AnimatePresence>
+    </div>
+  );
+}

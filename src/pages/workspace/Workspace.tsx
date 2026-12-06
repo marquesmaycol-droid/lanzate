@@ -11,7 +11,7 @@ import SecuritySystem from '@features/admin/SecuritySystem';
 import StandaloneInfluencerProfile from '@pages/influencerProfile/StandaloneInfluencerProfile';
 import CampaignForm from '@features/campaigns/CampaignForm';
 import InfluencerRegisterForm from '@features/influencers/InfluencerRegisterForm';
-import AdminConsole from '@features/admin/AdminConsole';
+import AuthModal from '@features/auth/AuthModal';
 
 export default function Workspace() {
   const navigate = useNavigate();
@@ -192,7 +192,7 @@ export default function Workspace() {
       ) : (
         <InfluencerRegisterForm isOpen={isFormOpen} onClose={() =>setIsFormOpen(false)} />
       )}
-      <AdminConsole isOpen={isAdminOpen} onClose={() =>setIsAdminOpen(false)} onRegisterCreator={() => { setIsAdminOpen(false); setRole('influencer'); setIsFormOpen(true); }} onRegisterPyme={() => { setIsAdminOpen(false); setRole('entrepreneur'); setIsFormOpen(true); }} setRole={setRole} />
+      <AuthModal isOpen={isAdminOpen} onClose={() =>setIsAdminOpen(false)} onRegisterCreator={() => { setIsAdminOpen(false); setRole('influencer'); setIsFormOpen(true); }} onRegisterPyme={() => { setIsAdminOpen(false); setRole('entrepreneur'); navigate('/create-campaign'); }} setRole={setRole} />
     </div>
   );
 }

@@ -13,7 +13,7 @@ import DynamicDock from '@widgets/navigation/DynamicDock';
 
 const CampaignForm = lazy(() => import('@features/campaigns/CampaignForm'));
 const InfluencerRegisterForm = lazy(() => import('@features/influencers/InfluencerRegisterForm'));
-const AdminConsole = lazy(() => import('@features/admin/AdminConsole'));
+const AuthModal = lazy(() => import('@features/auth/AuthModal'));
 
 export default function LandingPage() {
   const navigate = useNavigate();
@@ -113,7 +113,7 @@ export default function LandingPage() {
             <InfluencerRegisterForm isOpen={isFormOpen} onClose={() => setIsFormOpen(false)} />
           ))}
         {isAdminOpen && (
-          <AdminConsole
+          <AuthModal
             isOpen={isAdminOpen}
             onClose={() => setIsAdminOpen(false)}
             onRegisterCreator={() => {
@@ -124,7 +124,7 @@ export default function LandingPage() {
             onRegisterPyme={() => {
               setIsAdminOpen(false);
               setRole('entrepreneur');
-              setIsFormOpen(true);
+              navigate('/create-campaign');
             }}
             setRole={setRole}
           />
