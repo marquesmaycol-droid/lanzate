@@ -77,22 +77,21 @@ export default function LandingPage() {
 
       <Footer onOpenAdmin={() => setIsAdminOpen(true)} />
 
-      {/* Mobile Role Switcher Dock with clear prefix */}
+      {/* Mobile Role Switcher Dock (no duplicate Launch button) */}
       <div className="lg:hidden">
         <DynamicDock
           role={role}
-          prefixLabel="¿Eres?"
           items={[
             {
               id: 'business',
-              label: 'Negocio',
+              label: 'Soy Negocio',
               icon: 'business',
               active: role === 'entrepreneur',
               onClick: () => setRole('entrepreneur'),
             },
             {
               id: 'creator',
-              label: 'Creador',
+              label: 'Soy Creador',
               icon: 'creator',
               active: role === 'influencer',
               onClick: () => setRole('influencer'),

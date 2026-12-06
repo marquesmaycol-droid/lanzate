@@ -13,7 +13,6 @@ export interface DockItem {
 interface DynamicDockProps {
   role: UserRole;
   items: DockItem[];
-  prefixLabel?: string;
   primaryLabel?: string;
   onPrimaryClick?: () => void;
 }
@@ -36,7 +35,6 @@ const ICONS = {
 export default function DynamicDock({
   role,
   items,
-  prefixLabel,
   primaryLabel,
   onPrimaryClick,
 }: DynamicDockProps) {
@@ -45,11 +43,6 @@ export default function DynamicDock({
   return (
     <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 w-max max-w-[calc(100vw-24px)]">
       <div className="flex items-center gap-1 p-1.5 rounded-full bg-[#1E1E24]/92 backdrop-blur-md text-white shadow-2xl shadow-black/25 border border-white/10">
-        {prefixLabel && (
-          <span className="text-[11px] font-bold text-zinc-300 pl-2.5 pr-1 whitespace-nowrap">
-            {prefixLabel}
-          </span>
-        )}
         {items.map((item) => {
           const Icon = ICONS[item.icon];
           return (
