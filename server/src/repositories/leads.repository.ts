@@ -39,70 +39,230 @@ export interface CampaignLeadInput {
   brand_id?: string;
 }
 
+function getSupabaseConfig(): { url: string; key: string } | null {
+  const url = process.env.SUPABASE_URL?.trim() || process.env.VITE_SUPABASE_URL?.trim();
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  if (!url || !key) return null;
+  return { url: url.replace(/\/+$/, ''), key };
+}
+
+async function supabaseFetch<T = any>(
+  path: string,
+  options: RequestInit = {}
+): Promise<T> {
+  const cfg = getSupabaseConfig();
+  if (!cfg) throw new Error('Supabase is not configured');
+
+  const res = await fetch(`${cfg.url}/rest/v1/${path}`, {
+    ...options,
+    headers: {
+      apikey: cfg.key,
+      Authorization: `Bearer ${cfg.key}`,
+      'Content-Type': 'application/json',
+      ...(options.headers || {}),
+    },
+  });
+
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(`Supabase REST error ${res.status}: ${errText}`);
+  }
+
+  const text = await res.text();
+  return (text ? JSON.parse(text) : null) as T;
+}
+
+function fromCreatorRow(row: any): any {
+  return {
+    id: row.id,
+    name: row.name,
+    handle: row.handle,
+    email: row.email,
+    whatsapp: row.whatsapp,
+    location: row.location,
+    specialty: row.specialty,
+    platforms: Array.isArray(row.platforms) ? row.platforms : [],
+    followers: row.followers,
+    followersNum: row.followers_num,
+    priceRange: row.price_range,
+    priceMin: row.price_min,
+    priceMax: row.price_max,
+    leadStatus: row.lead_status,
+    createdAt: row.created_at,
+  };
+}
+
+function fromCampaignRow(row: any): any {
+  return {
+    id: row.id,
+    title: row.title,
+    brand_name: row.brand_name,
+    brand_social: row.brand_social,
+    product_service: row.product_service,
+    category: row.category,
+    region: row.region,
+    objective: row.objective,
+    target_platforms: Array.isArray(row.target_platforms) ? row.target_platforms : [],
+    estimated_budget: row.estimated_budget,
+    contact_whatsapp: row.contact_whatsapp,
+    contact_email: row.contact_email,
+    notes: row.notes,
+    leadStatus: row.lead_status,
+    createdAt: row.created_at,
+  };
+}
+
 /**
  * Repository abstracting lead & profile persistence.
- * Currently backed by memoryDB (b2b-data.json); swap this module
- * when migrating to Supabase/PostgreSQL without touching controllers.
+ * Uses Supabase REST API when SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY are set;
+ * falls back to local memoryDB (b2b-data.json) otherwise.
  */
 export const leadsRepository = {
-  listCreators(): any[] {
+  async listCreators(): Promise<any[]> {
+    if (getSupabaseConfig()) {
+      const rows = await supabaseFetch<any[]>(
+        'creator_leads?select=*&order=created_at.desc'
+      );
+      return Array.isArray(rows) ? rows.map(fromCreatorRow) : [];
+    }
+
     const db = memoryDB.get();
     return Array.isArray(db.profiles) ? db.profiles : [];
   },
 
-  getCreatorById(id: string): any | undefined {
-    return this.listCreators().find((p: any) => p.id === id);
+  async getCreatorById(id: string): Promise<any | undefined> {
+    if (getSupabaseConfig()) {
+      const rows = await supabaseFetch<any[]>(
+        `creator_leads?id=eq.${encodeURIComponent(id)}&select=*&limit=1`
+      );
+      return rows?.[0] ? fromCreatorRow(rows[0]) : undefined;
+    }
+
+    const db = memoryDB.get();
+    return (Array.isArray(db.profiles) ? db.profiles : []).find((p: any) => p.id === id);
   },
 
-  saveCreator(input: CreatorLeadInput): any {
+  async saveCreator(input: CreatorLeadInput): Promise<any> {
+    const now = new Date().toISOString();
+    const id = input.id || uuidv4();
+
+    if (getSupabaseConfig()) {
+      const rowPayload = {
+        id,
+        name: input.name,
+        handle: input.handle,
+        email: input.email || null,
+        whatsapp: input.whatsapp || null,
+        location: input.location,
+        specialty: input.specialty,
+        platforms: input.platforms || [],
+        followers: input.followers || null,
+        followers_num: input.followersNum ?? null,
+        price_range: input.priceRange || null,
+        price_min: input.priceMin ?? null,
+        price_max: input.priceMax ?? null,
+        lead_status: 'pending_manual',
+        created_at: now,
+      };
+
+      const inserted = await supabaseFetch<any[]>('creator_leads', {
+        method: 'POST',
+        headers: { Prefer: 'return=representation' },
+        body: JSON.stringify(rowPayload),
+      });
+      return inserted?.[0] ? fromCreatorRow(inserted[0]) : { ...input, id, createdAt: now };
+    }
+
     const db = memoryDB.get();
     if (!Array.isArray(db.profiles)) db.profiles = [];
-
-    const now = new Date().toISOString();
     const record = {
       ...input,
-      id: input.id || uuidv4(),
+      id,
       leadStatus: 'pending_manual',
       source: 'web_form',
       createdAt: now,
     };
-
     db.profiles.unshift(record);
     memoryDB.save();
     return record;
   },
 
-  listCampaigns(): any[] {
+  async listCampaigns(): Promise<any[]> {
+    if (getSupabaseConfig()) {
+      const rows = await supabaseFetch<any[]>(
+        'campaign_leads?select=*&order=created_at.desc'
+      );
+      return Array.isArray(rows) ? rows.map(fromCampaignRow) : [];
+    }
+
     const db = memoryDB.get();
     return Array.isArray(db.campaigns) ? db.campaigns : [];
   },
 
-  getCampaignById(id: string): any | undefined {
-    return this.listCampaigns().find((c: any) => c.id === id);
+  async getCampaignById(id: string): Promise<any | undefined> {
+    if (getSupabaseConfig()) {
+      const rows = await supabaseFetch<any[]>(
+        `campaign_leads?id=eq.${encodeURIComponent(id)}&select=*&limit=1`
+      );
+      return rows?.[0] ? fromCampaignRow(rows[0]) : undefined;
+    }
+
+    const db = memoryDB.get();
+    return (Array.isArray(db.campaigns) ? db.campaigns : []).find((c: any) => c.id === id);
   },
 
-  saveCampaign(input: CampaignLeadInput): any {
+  async saveCampaign(input: CampaignLeadInput): Promise<any> {
+    const now = new Date().toISOString();
+    const id = uuidv4();
+
+    if (getSupabaseConfig()) {
+      const rowPayload = {
+        id,
+        title: input.title,
+        brand_name: input.brand_name || null,
+        brand_social: input.brand_social || null,
+        product_service: input.product_service,
+        category: input.category,
+        region: input.region,
+        objective: input.objective,
+        target_platforms: input.target_platforms || [],
+        estimated_budget: input.estimated_budget,
+        contact_whatsapp: input.contact_whatsapp || null,
+        contact_email: input.contact_email || null,
+        notes: input.notes || null,
+        lead_status: 'pending_manual',
+        created_at: now,
+      };
+
+      const inserted = await supabaseFetch<any[]>('campaign_leads', {
+        method: 'POST',
+        headers: { Prefer: 'return=representation' },
+        body: JSON.stringify(rowPayload),
+      });
+      return inserted?.[0] ? fromCampaignRow(inserted[0]) : { ...input, id, createdAt: now };
+    }
+
     const db = memoryDB.get();
     if (!Array.isArray(db.campaigns)) db.campaigns = [];
-
     const record = {
       ...input,
-      id: uuidv4(),
+      id,
       brand_id: input.brand_id || 'lead_public_user',
       status: 'open',
       leadStatus: 'pending_manual',
       source: 'web_wizard',
-      createdAt: new Date().toISOString(),
+      createdAt: now,
     };
-
     db.campaigns.unshift(record);
     memoryDB.save();
     return record;
   },
 
-  getAllLeads() {
-    const creators = this.listCreators();
-    const campaigns = this.listCampaigns();
+  async getAllLeads() {
+    const [creators, campaigns] = await Promise.all([
+      this.listCreators(),
+      this.listCampaigns(),
+    ]);
     return {
       creators,
       campaigns,
@@ -113,4 +273,3 @@ export const leadsRepository = {
     };
   },
 };
-
