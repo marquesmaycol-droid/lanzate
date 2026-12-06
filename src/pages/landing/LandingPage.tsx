@@ -4,7 +4,6 @@ import { useAppStore } from '@entities/store';
 import Header from '@widgets/header/Header';
 import Hero from '@pages/landing/ui/Hero';
 import ValueProp from '@pages/landing/ui/ValueProp';
-import ImpactEstimator from '@pages/landing/ui/ImpactEstimator';
 import HowItWorks from '@pages/landing/ui/HowItWorks';
 import Testimonials from '@pages/landing/ui/Testimonials';
 import CTA from '@pages/landing/ui/CTA';
@@ -63,14 +62,6 @@ export default function LandingPage() {
           onExploreCreators={handleExploreCreators}
         />
         <ValueProp role={role} />
-        <ImpactEstimator
-          role={role}
-          onLaunchWithBudget={(budget) =>
-            role === 'entrepreneur'
-              ? navigate(`/create-campaign?budget=${budget}`)
-              : setIsFormOpen(true)
-          }
-        />
         <HowItWorks role={role} setRole={setRole} />
         <Testimonials role={role} />
         <CTA role={role} onLaunchCampaign={handlePrimaryAction} />
@@ -80,7 +71,7 @@ export default function LandingPage() {
 
       <BackToTop role={role} />
 
-      {/* Mobile Role Switcher Dock (no duplicate Launch button) */}
+      {/* Mobile Role Switcher Dock */}
       <div className="lg:hidden">
         <DynamicDock
           role={role}
