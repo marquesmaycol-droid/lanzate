@@ -132,24 +132,68 @@ export default function ValueProp({ role }: ValuePropProps) {
           </motion.div>
         </div>
 
-        {/* 3 Ultra-short visual pills */}
-        <div className="flex flex-wrap items-center justify-center gap-3">
-          {[
-            { icon: Sparkles, label: isEntrepreneur ? 'Perfiles verificados' : 'Marcas reales' },
-            { icon: Clock, label: 'Propuesta en 24h' },
-            { icon: ShieldCheck, label: 'Trato directo y seguro' },
-            { icon: CheckCircle2, label: 'Sin agencias caras' },
-          ].map((pill) => (
-            <span
-              key={pill.label}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white border border-[#E5E7EB] text-xs font-bold text-[#1E1E24] shadow-2xs"
+        {/* 4 Clear Value Pillars (Visual + Complete Value) */}
+        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {(isEntrepreneur
+            ? [
+                {
+                  icon: Sparkles,
+                  title: 'Cero búsqueda a ciegas',
+                  desc: 'Olvídate de escribir a 50 perfiles por DM: filtramos creadores reales de tu ciudad.',
+                },
+                {
+                  icon: Clock,
+                  title: 'Propuesta lista en 24h',
+                  desc: 'Envías tu objetivo en 2 minutos y recibes opciones listas para elegir.',
+                },
+                {
+                  icon: ShieldCheck,
+                  title: 'Control y aprobación',
+                  desc: 'Revisas y apruebas el enfoque del video antes de que salga publicado.',
+                },
+                {
+                  icon: CheckCircle2,
+                  title: 'Sin costos de agencia',
+                  desc: 'Pagas por videos reales que generan confianza y clientes en tu local.',
+                },
+              ]
+            : [
+                {
+                  icon: Sparkles,
+                  title: 'Sin millones de seguidores',
+                  desc: 'Las marcas locales valoran tu cercanía y autenticidad en tu propia ciudad.',
+                },
+                {
+                  icon: Clock,
+                  title: 'Campañas directo a ti',
+                  desc: 'No pierdas tiempo buscando clientes: te avisamos apenas encaje una marca.',
+                },
+                {
+                  icon: ShieldCheck,
+                  title: 'Pagos claros y seguros',
+                  desc: 'Acuerdos definidos desde el inicio y pago puntual al entregar tu video.',
+                },
+                {
+                  icon: CheckCircle2,
+                  title: 'Libertad creativa',
+                  desc: 'Grabas con tu propio estilo mientras haces crecer tu portafolio profesional.',
+                },
+              ]
+          ).map((pillar) => (
+            <div
+              key={pillar.title}
+              className="bg-white p-5 rounded-[24px] border border-[#E5E7EB] shadow-2xs flex flex-col gap-2.5 text-left"
             >
-              <pill.icon
-                size={14}
-                className={isEntrepreneur ? 'text-[#ED1E79]' : 'text-[#5C2483]'}
-              />
-              <span>{pill.label}</span>
-            </span>
+              <div
+                className={`w-9 h-9 rounded-full flex items-center justify-center text-white ${
+                  isEntrepreneur ? 'bg-[#ED1E79]' : 'bg-[#5C2483]'
+                }`}
+              >
+                <pillar.icon size={17} strokeWidth={2} />
+              </div>
+              <h3 className="text-sm font-extrabold text-[#1E1E24]">{pillar.title}</h3>
+              <p className="text-xs text-[#52525B] leading-relaxed">{pillar.desc}</p>
+            </div>
           ))}
         </div>
       </div>

@@ -8,17 +8,17 @@ interface HowItWorksProps {
 }
 
 const entrepreneurSteps = [
-  { title: '1. Pides', desc: 'En 2 minutos' },
-  { title: '2. Elegimos', desc: 'Creadores de tu zona' },
-  { title: '3. Apruebas', desc: 'Antes de publicar' },
-  { title: '4. Creces', desc: 'Más clientes reales' },
+  { title: '1. Cuéntanos tu meta', desc: 'Eliges rubro, ciudad y presupuesto en 2 min' },
+  { title: '2. Curamos talento', desc: 'Perfiles verificados listos en 24 horas' },
+  { title: '3. Apruebas tranquilo', desc: 'Revisas el contenido antes de publicar' },
+  { title: '4. Atraes clientes', desc: 'Videos reales que impulsan tus ventas' },
 ];
 
 const influencerSteps = [
-  { title: '1. Te registras', desc: 'Sube tus redes' },
-  { title: '2. Validamos', desc: 'Tu alcance real' },
-  { title: '3. Grabas', desc: 'Para marcas locales' },
-  { title: '4. Cobras', desc: 'Pago puntual directo' },
+  { title: '1. Crea tu perfil', desc: 'Sube tus redes, nicho, ciudad y tarifa' },
+  { title: '2. Validamos alcance', desc: 'Verificamos tu comunidad orgánica real' },
+  { title: '3. Grabas con marcas', desc: 'Propuestas locales alineadas a tu estilo' },
+  { title: '4. Cobras seguro', desc: 'Pago puntual al entregar tu contenido' },
 ];
 
 export default function HowItWorks({ role }: HowItWorksProps) {
