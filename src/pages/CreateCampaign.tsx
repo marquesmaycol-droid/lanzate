@@ -10,6 +10,7 @@ import ObjectiveCard from '../components/campaigns/wizard/ObjectiveCard';
 import CtaButton from '../components/campaigns/wizard/CtaButton';
 import PlatformChip from '../components/campaigns/wizard/PlatformChip';
 import BudgetSlider from '../components/campaigns/wizard/BudgetSlider';
+import GoogleSignInButton from '@shared/ui/GoogleSignInButton';
 
 export default function CreateCampaign() {
   const navigate = useNavigate();
@@ -219,6 +220,8 @@ export default function CreateCampaign() {
       </div>
 
       <div className="space-y-4 font-wizard flex-1">
+        <GoogleSignInButton label="Autocompletar con Google" />
+
         <div>
           <FieldLabel text="5. NOMBRE DE TU EMPRENDIMIENTO *" />
           <div className="relative mt-1">
@@ -250,14 +253,16 @@ export default function CreateCampaign() {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <FieldLabel text="7. WHATSAPP DE CONTACTO *" />
-            <div className="relative mt-1">
-              <Phone size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#6B7280]" />
+            <div className="flex items-center mt-1 rounded-2xl border border-[#E5E7EB] bg-[#F9FAFB] focus-within:ring-2 focus-within:ring-[#ED1E79]/20 focus-within:border-[#ED1E79] overflow-hidden">
+              <span className="px-3 py-3.5 text-xs font-extrabold text-[#52525B] bg-[#F1F1F4] border-r border-[#E5E7EB]">
+                +51
+              </span>
               <input
                 type="tel"
                 value={contactWhatsapp}
                 onChange={(e) => setContactWhatsapp(e.target.value)}
-                placeholder="Ej. +51 984 123 456"
-                className="w-full pl-11 pr-4 py-3.5 rounded-2xl border border-[#E5E7EB] bg-[#F9FAFB] text-[#1E1B4B] text-sm focus:outline-none focus:ring-2 focus:ring-[#5B21B6]/20 focus:border-[#5B21B6]"
+                placeholder="984 123 456"
+                className="w-full px-3 py-3.5 bg-transparent text-[#1E1E24] text-sm focus:outline-none"
               />
             </div>
           </div>

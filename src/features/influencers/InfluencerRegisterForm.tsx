@@ -4,13 +4,14 @@ import {
   X,
   ArrowRight,
   User,
-  Phone,
   Mail,
   CheckCircle2,
   MapPin,
   AtSign,
+  ShieldCheck,
 } from 'lucide-react';
 import Button from '@shared/ui/Button';
+import GoogleSignInButton from '@shared/ui/GoogleSignInButton';
 
 interface InfluencerRegisterFormProps {
   isOpen: boolean;
@@ -46,11 +47,8 @@ const PRICE_TIERS = [
   { label: 'S/ 500+', value: 500 },
 ];
 
-const PRESET_AVATARS = [
-  'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&q=80&w=300',
-  'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=300',
-  'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=300',
-];
+const PRESET_AVATAR =
+  'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=300';
 
 export default function InfluencerRegisterForm({
   isOpen,
@@ -88,7 +86,7 @@ export default function InfluencerRegisterForm({
   const validateStep2 = () => {
     const next: Record<string, string> = {};
     if (!formData.whatsapp.trim() || formData.whatsapp.replace(/\D/g, '').length < 7) {
-      next.whatsapp = 'Ingresa un número de WhatsApp válido.';
+      next.whatsapp = 'Ingresa un número de WhatsApp válido (9 dígitos).';
     }
     setErrors(next);
     return Object.keys(next).length === 0;
@@ -105,6 +103,8 @@ export default function InfluencerRegisterForm({
     setSaving(true);
 
     const cleanHandle = formData.handle.replace(/^@/, '').toLowerCase().trim();
+    const digits = formData.whatsapp.replace(/\D/g, '');
+    const fullWhatsapp = digits.startsWith('51') ? `+${digits}` : `+51${digits}`;
     const followersFormatted =
       formData.followersCount >= 1000
         ? `${(formData.followersCount / 1000).toFixed(0)}K`
@@ -116,7 +116,7 @@ export default function InfluencerRegisterForm({
       name: formData.name.trim(),
       handle: cleanHandle,
       email: formData.email.trim(),
-      whatsapp: formData.whatsapp.trim(),
+      whatsapp: fullWhatsapp,
       location: formData.location,
       rating: 4.9,
       campaigns: 0,
@@ -133,7 +133,7 @@ export default function InfluencerRegisterForm({
       followersNum: Number(formData.followersCount),
       specialty: formData.specialty,
       platforms: [formData.platform],
-      image: PRESET_AVATARS[0],
+      image: PRESET_AVATAR,
       thumbnails: [],
       isVerifiedUser: true,
     };
@@ -168,6 +168,9 @@ export default function InfluencerRegisterForm({
     if (onRegisterSuccess) onRegisterSuccess();
   };
 
+  const previewHandle = formData.handle.replace(/^@/, '').trim() || 'tuusuario';
+  const previewFollowers = `${Math.round(formData.followersCount / 1000)}K`;
+
   return (
     <div className="fixed inset-0 z-[120] bg-black/55 backdrop-blur-xs flex items-center justify-center p-4">
       <AnimatePresence mode="wait">
@@ -177,265 +180,324 @@ export default function InfluencerRegisterForm({
             initial={{ scale: 0.96, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             exit={{ scale: 0.96, opacity: 0 }}
-            className="bg-white rounded-[32px] max-w-xl w-full max-h-[90vh] overflow-hidden shadow-2xl border border-[#E5E7EB] flex flex-col"
+            className="bg-white rounded-[32px] max-w-4xl w-full max-h-[92vh] overflow-hidden shadow-2xl border border-[#E5E7EB] grid md:grid-cols-12"
           >
-            {/* Header */}
-            <div className="px-6 py-5 border-b border-[#F1F1F4] flex items-center justify-between">
-              <div>
-                <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#F5EFFA] text-[#5C2483] text-[10px] font-extrabold uppercase tracking-wider mb-1">
-                  Paso {step} de 2 · Creadores
-                </span>
-                <h3 className="text-lg font-black text-[#1E1E24]">
-                  {step === 1 ? 'Cuéntanos sobre tu perfil' : 'Tu tarifa y contacto'}
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="Cerrar"
-                className="w-9 h-9 rounded-full border border-[#E5E7EB] flex items-center justify-center text-[#52525B] hover:text-[#1E1E24] hover:bg-[#F7F7F9] cursor-pointer"
-              >
-                <X size={17} />
-              </button>
-            </div>
-
-            {/* Progress Bar */}
-            <div className="w-full h-1 bg-[#F1F1F4]">
-              <div
-                className="h-full bg-[#5C2483] transition-all duration-300"
-                style={{ width: step === 1 ? '50%' : '100%' }}
-              />
-            </div>
-
-            {/* Body */}
-            <div className="p-6 overflow-y-auto space-y-5 text-left">
-              {step === 1 ? (
-                <>
-                  <div>
-                    <label className="block text-xs font-bold text-[#1E1E24] mb-1.5">
-                      Tu nombre o nombre artístico *
-                    </label>
-                    <div className="relative">
-                      <User size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#71717A]" />
-                      <input
-                        type="text"
-                        value={formData.name}
-                        onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                        placeholder="Ej. Camila Santos"
-                        className="w-full pl-10 pr-4 py-3 rounded-2xl border border-[#E5E7EB] bg-[#F9FAFB] text-sm text-[#1E1E24] focus:outline-none focus:ring-2 focus:ring-[#5C2483]/20 focus:border-[#5C2483]"
-                      />
-                    </div>
-                    {errors.name && <p className="text-xs text-rose-600 font-semibold mt-1">{errors.name}</p>}
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-[#1E1E24] mb-2">
-                      Red principal donde grabas
-                    </label>
-                    <div className="grid grid-cols-3 gap-2">
-                      {PLATFORMS.map((plat) => {
-                        const active = formData.platform === plat;
-                        return (
-                          <button
-                            key={plat}
-                            type="button"
-                            onClick={() => setFormData({ ...formData, platform: plat })}
-                            className={`py-2.5 rounded-2xl text-xs font-bold border transition-all cursor-pointer ${
-                              active
-                                ? 'bg-[#5C2483] text-white border-[#5C2483] shadow-xs'
-                                : 'bg-white text-[#52525B] border-[#E5E7EB] hover:border-[#5C2483]/40'
-                            }`}
-                          >
-                            {plat}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-xs font-bold text-[#1E1E24] mb-1.5">
-                        Tu @usuario *
-                      </label>
-                      <div className="relative">
-                        <AtSign size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#71717A]" />
-                        <input
-                          type="text"
-                          value={formData.handle}
-                          onChange={(e) => setFormData({ ...formData, handle: e.target.value })}
-                          placeholder="camilafoodie"
-                          className="w-full pl-10 pr-4 py-3 rounded-2xl border border-[#E5E7EB] bg-[#F9FAFB] text-sm text-[#1E1E24] focus:outline-none focus:ring-2 focus:ring-[#5C2483]/20 focus:border-[#5C2483]"
-                        />
-                      </div>
-                      {errors.handle && <p className="text-xs text-rose-600 font-semibold mt-1">{errors.handle}</p>}
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold text-[#1E1E24] mb-1.5">
-                        Ciudad
-                      </label>
-                      <div className="relative">
-                        <MapPin size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#71717A]" />
-                        <select
-                          value={formData.location}
-                          onChange={(e) => setFormData({ ...formData, location: e.target.value })}
-                          className="w-full pl-10 pr-4 py-3 rounded-2xl border border-[#E5E7EB] bg-[#F9FAFB] text-sm text-[#1E1E24] focus:outline-none focus:ring-2 focus:ring-[#5C2483]/20 focus:border-[#5C2483]"
-                        >
-                          {REGIONS.map((r) => (
-                            <option key={r} value={r}>
-                              {r}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-[#1E1E24] mb-2">
-                      Tu temática principal
-                    </label>
-                    <div className="flex flex-wrap gap-2">
-                      {SPECIALTIES.map((spec) => {
-                        const active = formData.specialty === spec;
-                        return (
-                          <button
-                            key={spec}
-                            type="button"
-                            onClick={() => setFormData({ ...formData, specialty: spec })}
-                            className={`px-3.5 py-1.5 rounded-full text-xs font-bold border transition-colors cursor-pointer ${
-                              active
-                                ? 'bg-[#5C2483] text-white border-[#5C2483]'
-                                : 'bg-white text-[#52525B] border-[#E5E7EB] hover:text-[#1E1E24]'
-                            }`}
-                          >
-                            {spec}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div>
-                    <label className="block text-xs font-bold text-[#1E1E24] mb-2">
-                      Seguidores aproximados
-                    </label>
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                      {FOLLOWER_TIERS.map((tier) => {
-                        const active = formData.followersCount === tier.count;
-                        return (
-                          <button
-                            key={tier.label}
-                            type="button"
-                            onClick={() => setFormData({ ...formData, followersCount: tier.count })}
-                            className={`py-2.5 rounded-2xl text-xs font-bold border transition-all cursor-pointer ${
-                              active
-                                ? 'bg-[#5C2483] text-white border-[#5C2483]'
-                                : 'bg-white text-[#52525B] border-[#E5E7EB] hover:border-[#5C2483]/40'
-                            }`}
-                          >
-                            {tier.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-[#1E1E24] mb-2">
-                      Tarifa referencial por video
-                    </label>
-                    <div className="flex flex-wrap gap-2">
-                      {PRICE_TIERS.map((pt) => {
-                        const active = formData.priceMin === pt.value;
-                        return (
-                          <button
-                            key={pt.value}
-                            type="button"
-                            onClick={() => setFormData({ ...formData, priceMin: pt.value })}
-                            className={`px-4 py-2 rounded-2xl text-xs font-extrabold border transition-all cursor-pointer tabular-nums ${
-                              active
-                                ? 'bg-[#5C2483] text-white border-[#5C2483]'
-                                : 'bg-white text-[#1E1E24] border-[#E5E7EB] hover:border-[#5C2483]/40'
-                            }`}
-                          >
-                            {pt.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-xs font-bold text-[#1E1E24] mb-1.5">
-                        WhatsApp de contacto *
-                      </label>
-                      <div className="relative">
-                        <Phone size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#71717A]" />
-                        <input
-                          type="tel"
-                          value={formData.whatsapp}
-                          onChange={(e) => setFormData({ ...formData, whatsapp: e.target.value })}
-                          placeholder="+51 984 123 456"
-                          className="w-full pl-10 pr-4 py-3 rounded-2xl border border-[#E5E7EB] bg-[#F9FAFB] text-sm text-[#1E1E24] focus:outline-none focus:ring-2 focus:ring-[#5C2483]/20 focus:border-[#5C2483]"
-                        />
-                      </div>
-                      {errors.whatsapp && <p className="text-xs text-rose-600 font-semibold mt-1">{errors.whatsapp}</p>}
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold text-[#1E1E24] mb-1.5">
-                        Correo (opcional)
-                      </label>
-                      <div className="relative">
-                        <Mail size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#71717A]" />
-                        <input
-                          type="email"
-                          value={formData.email}
-                          onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                          placeholder="tu@correo.com"
-                          className="w-full pl-10 pr-4 py-3 rounded-2xl border border-[#E5E7EB] bg-[#F9FAFB] text-sm text-[#1E1E24] focus:outline-none focus:ring-2 focus:ring-[#5C2483]/20 focus:border-[#5C2483]"
-                        />
-                      </div>
-                    </div>
-                  </div>
-                </>
-              )}
-            </div>
-
-            {/* Footer Actions */}
-            <div className="px-6 py-4 border-t border-[#F1F1F4] flex items-center justify-between gap-3">
-              {step === 2 ? (
+            {/* Left: Form */}
+            <div className="md:col-span-7 flex flex-col max-h-[92vh]">
+              <div className="px-6 py-5 border-b border-[#F1F1F4] flex items-center justify-between shrink-0">
+                <div>
+                  <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#F5EFFA] text-[#5C2483] text-[10px] font-extrabold uppercase tracking-wider mb-1">
+                    Paso {step} de 2 · Registro de Creador
+                  </span>
+                  <h3 className="text-lg font-black text-[#1E1E24]">
+                    {step === 1 ? 'Crea tu perfil en Lánzate' : 'Tu tarifa y WhatsApp'}
+                  </h3>
+                </div>
                 <button
                   type="button"
-                  onClick={() => setStep(1)}
-                  className="text-xs font-bold text-[#52525B] hover:text-[#1E1E24] px-3 py-2 cursor-pointer"
+                  onClick={onClose}
+                  aria-label="Cerrar"
+                  className="w-9 h-9 rounded-full border border-[#E5E7EB] flex items-center justify-center text-[#52525B] hover:text-[#1E1E24] hover:bg-[#F7F7F9] cursor-pointer"
                 >
-                  ← Volver
+                  <X size={17} />
                 </button>
-              ) : (
-                <span />
-              )}
+              </div>
 
-              {step === 1 ? (
-                <Button variant="influencer" size="md" onClick={handleNext}>
-                  <span>Continuar</span>
-                  <ArrowRight size={15} />
-                </Button>
-              ) : (
-                <Button variant="influencer" size="md" disabled={saving} onClick={handleSubmit}>
-                  <span>{saving ? 'Guardando...' : 'Completar registro'}</span>
-                  <ArrowRight size={15} />
-                </Button>
-              )}
+              <div className="w-full h-1 bg-[#F1F1F4] shrink-0">
+                <div
+                  className="h-full bg-[#5C2483] transition-all duration-300"
+                  style={{ width: step === 1 ? '50%' : '100%' }}
+                />
+              </div>
+
+              <div className="p-6 overflow-y-auto space-y-5 text-left flex-1">
+                {step === 1 ? (
+                  <>
+                    <GoogleSignInButton label="Completar rápido con Google" />
+
+                    <div className="flex items-center gap-3 text-[11px] font-semibold text-[#71717A]">
+                      <div className="flex-1 h-[1px] bg-[#E5E7EB]" />
+                      <span>o ingresa tus datos</span>
+                      <div className="flex-1 h-[1px] bg-[#E5E7EB]" />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-[#1E1E24] mb-1.5">
+                        Tu nombre o nombre artístico *
+                      </label>
+                      <div className="relative">
+                        <User size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#71717A]" />
+                        <input
+                          type="text"
+                          value={formData.name}
+                          onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                          placeholder="Ej. Camila Santos"
+                          className="w-full pl-10 pr-4 py-3 rounded-2xl border border-[#E5E7EB] bg-[#F9FAFB] text-sm text-[#1E1E24] focus:outline-none focus:ring-2 focus:ring-[#5C2483]/20 focus:border-[#5C2483]"
+                        />
+                      </div>
+                      {errors.name && <p className="text-xs text-rose-600 font-semibold mt-1">{errors.name}</p>}
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-[#1E1E24] mb-2">
+                        Red principal donde grabas
+                      </label>
+                      <div className="grid grid-cols-3 gap-2">
+                        {PLATFORMS.map((plat) => {
+                          const active = formData.platform === plat;
+                          return (
+                            <button
+                              key={plat}
+                              type="button"
+                              onClick={() => setFormData({ ...formData, platform: plat })}
+                              className={`py-2.5 rounded-2xl text-xs font-bold border transition-all cursor-pointer ${
+                                active
+                                  ? 'bg-[#5C2483] text-white border-[#5C2483] shadow-xs'
+                                  : 'bg-white text-[#52525B] border-[#E5E7EB] hover:border-[#5C2483]/40'
+                              }`}
+                            >
+                              {plat}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-xs font-bold text-[#1E1E24] mb-1.5">
+                          Tu @usuario *
+                        </label>
+                        <div className="relative">
+                          <AtSign size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#71717A]" />
+                          <input
+                            type="text"
+                            value={formData.handle}
+                            onChange={(e) => setFormData({ ...formData, handle: e.target.value })}
+                            placeholder="camilafoodie"
+                            className="w-full pl-10 pr-4 py-3 rounded-2xl border border-[#E5E7EB] bg-[#F9FAFB] text-sm text-[#1E1E24] focus:outline-none focus:ring-2 focus:ring-[#5C2483]/20 focus:border-[#5C2483]"
+                          />
+                        </div>
+                        {errors.handle && <p className="text-xs text-rose-600 font-semibold mt-1">{errors.handle}</p>}
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-bold text-[#1E1E24] mb-1.5">
+                          Ciudad
+                        </label>
+                        <div className="relative">
+                          <MapPin size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#71717A]" />
+                          <select
+                            value={formData.location}
+                            onChange={(e) => setFormData({ ...formData, location: e.target.value })}
+                            className="w-full pl-10 pr-4 py-3 rounded-2xl border border-[#E5E7EB] bg-[#F9FAFB] text-sm text-[#1E1E24] focus:outline-none focus:ring-2 focus:ring-[#5C2483]/20 focus:border-[#5C2483]"
+                          >
+                            {REGIONS.map((r) => (
+                              <option key={r} value={r}>
+                                {r}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-[#1E1E24] mb-2">
+                        Tu temática principal
+                      </label>
+                      <div className="flex flex-wrap gap-2">
+                        {SPECIALTIES.map((spec) => {
+                          const active = formData.specialty === spec;
+                          return (
+                            <button
+                              key={spec}
+                              type="button"
+                              onClick={() => setFormData({ ...formData, specialty: spec })}
+                              className={`px-3.5 py-1.5 rounded-full text-xs font-bold border transition-colors cursor-pointer ${
+                                active
+                                  ? 'bg-[#5C2483] text-white border-[#5C2483]'
+                                  : 'bg-white text-[#52525B] border-[#E5E7EB] hover:text-[#1E1E24]'
+                              }`}
+                            >
+                              {spec}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div>
+                      <label className="block text-xs font-bold text-[#1E1E24] mb-2">
+                        Seguidores aproximados
+                      </label>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        {FOLLOWER_TIERS.map((tier) => {
+                          const active = formData.followersCount === tier.count;
+                          return (
+                            <button
+                              key={tier.label}
+                              type="button"
+                              onClick={() => setFormData({ ...formData, followersCount: tier.count })}
+                              className={`py-2.5 rounded-2xl text-xs font-bold border transition-all cursor-pointer ${
+                                active
+                                  ? 'bg-[#5C2483] text-white border-[#5C2483]'
+                                  : 'bg-white text-[#52525B] border-[#E5E7EB] hover:border-[#5C2483]/40'
+                              }`}
+                            >
+                              {tier.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-[#1E1E24] mb-2">
+                        Tarifa referencial por video
+                      </label>
+                      <div className="flex flex-wrap gap-2">
+                        {PRICE_TIERS.map((pt) => {
+                          const active = formData.priceMin === pt.value;
+                          return (
+                            <button
+                              key={pt.value}
+                              type="button"
+                              onClick={() => setFormData({ ...formData, priceMin: pt.value })}
+                              className={`px-4 py-2 rounded-2xl text-xs font-extrabold border transition-all cursor-pointer tabular-nums ${
+                                active
+                                  ? 'bg-[#5C2483] text-white border-[#5C2483]'
+                                  : 'bg-white text-[#1E1E24] border-[#E5E7EB] hover:border-[#5C2483]/40'
+                              }`}
+                            >
+                              {pt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-xs font-bold text-[#1E1E24] mb-1.5">
+                          WhatsApp de contacto *
+                        </label>
+                        <div className="flex items-center rounded-2xl border border-[#E5E7EB] bg-[#F9FAFB] focus-within:ring-2 focus-within:ring-[#5C2483]/20 focus-within:border-[#5C2483] overflow-hidden">
+                          <span className="px-3 py-3 text-xs font-extrabold text-[#52525B] bg-[#F1F1F4] border-r border-[#E5E7EB]">
+                            +51
+                          </span>
+                          <input
+                            type="tel"
+                            value={formData.whatsapp}
+                            onChange={(e) => setFormData({ ...formData, whatsapp: e.target.value })}
+                            placeholder="984 123 456"
+                            className="w-full px-3 py-3 bg-transparent text-sm text-[#1E1E24] focus:outline-none"
+                          />
+                        </div>
+                        {errors.whatsapp && <p className="text-xs text-rose-600 font-semibold mt-1">{errors.whatsapp}</p>}
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-bold text-[#1E1E24] mb-1.5">
+                          Correo (opcional)
+                        </label>
+                        <div className="relative">
+                          <Mail size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#71717A]" />
+                          <input
+                            type="email"
+                            value={formData.email}
+                            onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                            placeholder="tu@correo.com"
+                            className="w-full pl-10 pr-4 py-3 rounded-2xl border border-[#E5E7EB] bg-[#F9FAFB] text-sm text-[#1E1E24] focus:outline-none focus:ring-2 focus:ring-[#5C2483]/20 focus:border-[#5C2483]"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
+
+              <div className="px-6 py-4 border-t border-[#F1F1F4] flex items-center justify-between gap-3 shrink-0">
+                {step === 2 ? (
+                  <button
+                    type="button"
+                    onClick={() => setStep(1)}
+                    className="text-xs font-bold text-[#52525B] hover:text-[#1E1E24] px-3 py-2 cursor-pointer"
+                  >
+                    ← Volver
+                  </button>
+                ) : (
+                  <span />
+                )}
+
+                {step === 1 ? (
+                  <Button variant="influencer" size="md" onClick={handleNext}>
+                    <span>Continuar</span>
+                    <ArrowRight size={15} />
+                  </Button>
+                ) : (
+                  <Button variant="influencer" size="md" disabled={saving} onClick={handleSubmit}>
+                    <span>{saving ? 'Guardando...' : 'Completar registro'}</span>
+                    <ArrowRight size={15} />
+                  </Button>
+                )}
+              </div>
+            </div>
+
+            {/* Right: Live Creator Card Preview */}
+            <div className="hidden md:flex md:col-span-5 bg-[#5C2483] text-white p-7 flex-col justify-between">
+              <div>
+                <span className="inline-block px-3 py-1 rounded-full bg-white/15 text-[10px] font-extrabold uppercase tracking-wider mb-4">
+                  Vista previa de tu perfil
+                </span>
+                <div className="bg-white text-[#1E1E24] rounded-3xl p-5 shadow-xl space-y-4">
+                  <div className="flex items-center gap-3">
+                    <img
+                      src={PRESET_AVATAR}
+                      alt="Preview"
+                      className="w-12 h-12 rounded-full object-cover border-2 border-[#5C2483]"
+                    />
+                    <div className="min-w-0">
+                      <p className="text-sm font-black truncate">
+                        {formData.name.trim() || 'Tu Nombre'}
+                      </p>
+                      <p className="text-xs font-bold text-[#5C2483] truncate">
+                        @{previewHandle} · {formData.platform}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap gap-1.5">
+                    <span className="px-2.5 py-1 rounded-full bg-[#F5EFFA] text-[#5C2483] text-[10px] font-bold">
+                      {formData.specialty}
+                    </span>
+                    <span className="px-2.5 py-1 rounded-full bg-[#F7F7F9] text-[#52525B] text-[10px] font-bold">
+                      {formData.location}
+                    </span>
+                  </div>
+
+                  <div className="pt-3 border-t border-[#F1F1F4] flex items-center justify-between text-xs">
+                    <div>
+                      <span className="text-[10px] text-[#71717A] block">Alcance</span>
+                      <span className="font-extrabold">{previewFollowers} seg.</span>
+                    </div>
+                    <div className="text-right">
+                      <span className="text-[10px] text-[#71717A] block">Tarifa base</span>
+                      <span className="font-extrabold text-[#5C2483]">S/ {formData.priceMin}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="pt-6 border-t border-white/20 flex items-center gap-2 text-xs text-white/90 font-semibold">
+                <ShieldCheck size={16} className="shrink-0" />
+                <span>Tu contacto solo se usa para enviarte campañas reales de marcas.</span>
+              </div>
             </div>
           </motion.div>
         ) : (
-          /* Instant Confirmation + 3-Step Visual Tracker */
           <motion.div
             key="done"
             initial={{ scale: 0.96, opacity: 0 }}
@@ -449,7 +511,7 @@ export default function InfluencerRegisterForm({
               ¡Bienvenido, {formData.name}!
             </h3>
             <p className="text-sm text-[#52525B] mb-6">
-              Tu perfil <strong>@{formData.handle.replace(/^@/, '')}</strong> en <strong>{formData.location}</strong> ya está guardado.
+              Tu perfil <strong>@{previewHandle}</strong> en <strong>{formData.location}</strong> ya está guardado.
             </p>
 
             <div className="bg-[#F9FAFB] border border-[#E5E7EB] rounded-2xl p-4 mb-6 text-left space-y-3">

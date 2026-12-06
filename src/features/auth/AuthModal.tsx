@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { UserRole } from '@entities/store';
 import BrandLogo from '@shared/ui/BrandLogo';
+import GoogleSignInButton from '@shared/ui/GoogleSignInButton';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -248,6 +249,13 @@ export default function AuthModal({
               ) : (
                 /* Login Form */
                 <form onSubmit={handleLogin} className="space-y-4">
+                  <GoogleSignInButton />
+
+                  <div className="flex items-center gap-3 text-[11px] font-semibold text-[#71717A]">
+                    <div className="flex-1 h-[1px] bg-[#E5E7EB]" />
+                    <span>o ingresa con tus datos</span>
+                    <div className="flex-1 h-[1px] bg-[#E5E7EB]" />
+                  </div>
                   {!isEntrepreneur && (
                     <div>
                       <label className="block text-xs font-bold text-[#1E1E24] mb-1.5">
