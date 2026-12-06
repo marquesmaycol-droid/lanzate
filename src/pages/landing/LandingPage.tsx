@@ -10,6 +10,7 @@ import Testimonials from '@pages/landing/ui/Testimonials';
 import CTA from '@pages/landing/ui/CTA';
 import Footer from '@widgets/footer/Footer';
 import DynamicDock from '@widgets/navigation/DynamicDock';
+import BackToTop from '@shared/ui/BackToTop';
 
 const CampaignForm = lazy(() => import('@features/campaigns/CampaignForm'));
 const InfluencerRegisterForm = lazy(() => import('@features/influencers/InfluencerRegisterForm'));
@@ -76,6 +77,8 @@ export default function LandingPage() {
       </main>
 
       <Footer onOpenAdmin={() => setIsAdminOpen(true)} />
+
+      <BackToTop role={role} />
 
       {/* Mobile Role Switcher Dock (no duplicate Launch button) */}
       <div className="lg:hidden">
