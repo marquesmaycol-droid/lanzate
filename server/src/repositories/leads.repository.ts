@@ -53,12 +53,19 @@ async function supabaseFetch<T = any>(
   const cfg = getSupabaseConfig();
   if (!cfg) throw new Error('Supabase is not configured');
 
+  const headers: Record<string, string> = {
+    apikey: cfg.key,
+    'Content-Type': 'application/json',
+  };
+  // Legacy JWT keys (eyJ...) also require Authorization: Bearer; new sb_secret_ keys use apikey only
+  if (!cfg.key.startsWith('sb_')) {
+    headers.Authorization = `Bearer ${cfg.key}`;
+  }
+
   const res = await fetch(`${cfg.url}/rest/v1/${path}`, {
     ...options,
     headers: {
-      apikey: cfg.key,
-      Authorization: `Bearer ${cfg.key}`,
-      'Content-Type': 'application/json',
+      ...headers,
       ...(options.headers || {}),
     },
   });
