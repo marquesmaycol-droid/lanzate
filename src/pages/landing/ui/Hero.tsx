@@ -243,7 +243,7 @@ export default function Hero({ role, onLaunchCampaign, onExploreCreators }: Hero
                 key={`badge-${current.id}`}
                 initial={{ opacity: 0, scale: 0.9 }}
                 animate={{ opacity: 1, scale: 1 }}
-                className={`absolute -right-3 sm:-right-6 top-12 z-20 px-3.5 py-2 rounded-full text-white text-xs font-extrabold shadow-lg ${
+                className={`absolute right-2 sm:-right-5 top-12 z-20 px-3 sm:px-3.5 py-2 rounded-full text-white text-xs font-extrabold shadow-lg ${
                   isEntrepreneur ? 'bg-[#ED1E79]' : 'bg-[#5C2483]'
                 }`}
               >
@@ -254,7 +254,7 @@ export default function Hero({ role, onLaunchCampaign, onExploreCreators }: Hero
                 key={`metric-${current.id}`}
                 initial={{ opacity: 0, scale: 0.9 }}
                 animate={{ opacity: 1, scale: 1 }}
-                className="absolute -left-3 sm:-left-6 bottom-20 z-20 px-3.5 py-2 rounded-full bg-white border border-[#E5E7EB] text-[#1E1E24] text-xs font-extrabold shadow-lg inline-flex items-center gap-1.5 tabular-nums"
+                className="absolute left-2 sm:-left-5 bottom-20 z-20 px-3 sm:px-3.5 py-2 rounded-full bg-white border border-[#E5E7EB] text-[#1E1E24] text-xs font-extrabold shadow-lg inline-flex items-center gap-1.5 tabular-nums"
               >
                 <Eye size={14} className={isEntrepreneur ? 'text-[#ED1E79]' : 'text-[#5C2483]'} />
                 <span>{current.metric}</span>
@@ -332,7 +332,7 @@ export default function Hero({ role, onLaunchCampaign, onExploreCreators }: Hero
                         type="button"
                         onClick={() => setLikedIds((p) => ({ ...p, [current.id]: !p[current.id] }))}
                         aria-label="Me gusta"
-                        className="w-9 h-9 rounded-full bg-white/20 backdrop-blur-xs flex items-center justify-center hover:bg-white/30 transition-colors cursor-pointer"
+                        className="w-11 h-11 md:w-9 md:h-9 rounded-full bg-white/20 backdrop-blur-xs flex items-center justify-center hover:bg-white/30 transition-colors cursor-pointer"
                       >
                         <Heart
                           size={16}

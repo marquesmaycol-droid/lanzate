@@ -31,33 +31,36 @@ export default function Footer({ onOpenAdmin }: FooterProps) {
           </div>
 
           <div>
-            <h4 className="font-bold text-xs uppercase tracking-wider text-[#1E1E24] mb-3">Acceso</h4>
+            <h4 className="font-bold text-xs uppercase tracking-wider text-[#1E1E24] mb-3">Contacto</h4>
             <div className="flex flex-col gap-2.5 text-xs text-[#52525B]">
               <a href={BRAND_CONFIG.whatsappUrl} target="_blank" rel="noreferrer" className="hover:text-[#1E1E24] transition-colors font-semibold">
                 WhatsApp ({BRAND_CONFIG.whatsappDisplay})
               </a>
-              <Link to="/admin" className="hover:text-[#5C2483] font-semibold transition-colors inline-flex items-center gap-1.5">
-                <Lock size={12} strokeWidth={1.75} />
-                <span>Panel de leads</span>
-              </Link>
-              {onOpenAdmin && (
-                <button
-                  type="button"
-                  onClick={onOpenAdmin}
-                  className="text-left text-xs text-[#5C2483] font-bold hover:underline cursor-pointer"
-                >
-                  Consola B2B
-                </button>
-              )}
+              <a href="#about-section" className="hover:text-[#1E1E24] transition-colors">
+                Cómo protegemos tu pago
+              </a>
             </div>
           </div>
         </div>
 
         <div className="pt-6 border-t border-[#E5E7EB] flex flex-col sm:flex-row justify-between items-center gap-3 text-xs text-[#71717A]">
           <p>© {new Date().getFullYear()} Lánzate Perú. Todos los derechos reservados.</p>
-          <div className="flex gap-5">
-            <a href="#" className="hover:text-[#1E1E24]">Términos</a>
-            <a href="#" className="hover:text-[#1E1E24]">Privacidad</a>
+          <div className="flex items-center gap-5">
+            <a href="#about-section" className="hover:text-[#1E1E24]">Términos</a>
+            <a href="#about-section" className="hover:text-[#1E1E24]">Privacidad</a>
+            <Link to="/admin" className="hover:text-[#5C2483] transition-colors inline-flex items-center gap-1">
+              <Lock size={11} strokeWidth={1.75} />
+              <span>Equipo</span>
+            </Link>
+            {onOpenAdmin && (
+              <button
+                type="button"
+                onClick={onOpenAdmin}
+                className="text-xs text-[#71717A] hover:text-[#5C2483] transition-colors cursor-pointer"
+              >
+                Ingresar
+              </button>
+            )}
           </div>
         </div>
       </div>

@@ -99,7 +99,7 @@ export default function AppHeader({
               type="button"
               onClick={handleBack}
               aria-label="Volver"
-              className="w-8 h-8 rounded-full border border-[#E5E7EB] flex items-center justify-center text-[#1E1E24] hover:bg-[#F7F7F9] transition-colors cursor-pointer shrink-0"
+              className="w-11 h-11 md:w-9 md:h-9 rounded-full border border-[#E5E7EB] flex items-center justify-center text-[#1E1E24] hover:bg-[#F7F7F9] transition-colors cursor-pointer shrink-0"
             >
               <ChevronLeft size={16} />
             </button>

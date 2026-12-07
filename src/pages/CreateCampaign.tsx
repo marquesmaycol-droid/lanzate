@@ -107,13 +107,13 @@ export default function CreateCampaign() {
   };
 
   const renderStep1 = () => (
-    <div className="animate-in fade-in slide-in-from-right-8 duration-300">
+    <div className="animate-in fade-in slide-in-from-right-8 duration-300 font-sans">
       <div className="mb-8">
-        <h1 className="text-[32px] font-wizard font-extrabold text-[#1E1B4B] leading-tight mb-2 tracking-tight">Tu Negocio</h1>
-        <p className="text-[14px] text-[#6B7280] font-wizard">Responde unas preguntas rápidas y te armamos tu campaña ideal.</p>
+        <h1 className="text-[30px] sm:text-[32px] font-black text-[#1E1E24] leading-tight mb-2 tracking-tight">Tu Negocio</h1>
+        <p className="text-[14px] text-[#52525B]">Responde unas preguntas rápidas y te armamos tu campaña ideal.</p>
       </div>
 
-      <div className="space-y-6 font-wizard">
+      <div className="space-y-6">
         <div>
           <FieldLabel text="1. ¿QUÉ PRODUCTO O SERVICIO DESEAS PROMOCIONAR?" />
           <SelectField 
@@ -150,12 +150,12 @@ export default function CreateCampaign() {
               selected={objective === 'leads'} onClick={() => setObjective('leads')}
             />
             <ObjectiveCard 
-              icon={<Camera size={20} />} iconBgColor="#FDF2F8" iconColor="#F43F5E"
+              icon={<Camera size={20} />} iconBgColor="#FDF2F7" iconColor="#ED1E79"
               title="MATERIAL VISUAL" description="Fotos y videos Pro para tus redes sociales"
               selected={objective === 'content'} onClick={() => setObjective('content')}
             />
             <ObjectiveCard 
-              icon={<Store size={20} />} iconBgColor="#F5F3FF" iconColor="#7C3AED"
+              icon={<Store size={20} />} iconBgColor="#F5EFFA" iconColor="#5C2483"
               title="VISITAS AL LOCAL" description="Llenar tu local con clientes de la zona"
               selected={objective === 'local'} onClick={() => setObjective('local')}
             />
@@ -163,20 +163,20 @@ export default function CreateCampaign() {
         </div>
       </div>
 
-      <div className="mt-8 font-wizard">
+      <div className="mt-8">
         <CtaButton text="Continuar" onClick={handleNext} disabled={!isStep1Valid} />
       </div>
     </div>
   );
 
   const renderStep2 = () => (
-    <div className="animate-in fade-in slide-in-from-right-8 duration-300 flex flex-col h-full">
+    <div className="animate-in fade-in slide-in-from-right-8 duration-300 flex flex-col h-full font-sans">
       <div className="mb-8">
-        <h1 className="text-[32px] font-wizard font-extrabold text-[#1E1B4B] leading-tight mb-2 tracking-tight">Estrategia y Presupuesto</h1>
-        <p className="text-[14px] text-[#6B7280] font-wizard">Define cómo quieres brillar y cuánto invertir.</p>
+        <h1 className="text-[30px] sm:text-[32px] font-black text-[#1E1E24] leading-tight mb-2 tracking-tight">Estrategia y Presupuesto</h1>
+        <p className="text-[14px] text-[#52525B]">Define cómo quieres brillar y cuánto invertir.</p>
       </div>
 
-      <div className="space-y-8 font-wizard flex-1">
+      <div className="space-y-8 flex-1">
         <div>
           <FieldLabel text="4. REDES SOCIALES" />
           <div className="flex flex-wrap gap-2 mt-2">
@@ -196,15 +196,16 @@ export default function CreateCampaign() {
         </div>
       </div>
 
-      <div className="mt-8 font-wizard flex flex-col gap-4">
+      <div className="mt-8 flex flex-col gap-3">
         <CtaButton 
           text="Continuar" 
           onClick={handleNext} 
           disabled={!isStep2Valid} 
         />
         <button 
+          type="button"
           onClick={handleBack} 
-          className="mx-auto text-[12px] font-bold text-[#6B7280] hover:text-[#1E1B4B] tracking-wider uppercase transition-colors py-2"
+          className="mx-auto min-h-[44px] px-4 text-xs font-bold text-[#52525B] hover:text-[#1E1E24] tracking-wider uppercase transition-colors cursor-pointer"
         >
           Volver
         </button>
@@ -213,25 +214,25 @@ export default function CreateCampaign() {
   );
 
   const renderStep3 = () => (
-    <div className="animate-in fade-in slide-in-from-right-8 duration-300 flex flex-col h-full">
+    <div className="animate-in fade-in slide-in-from-right-8 duration-300 flex flex-col h-full font-sans">
       <div className="mb-6">
-        <h1 className="text-[30px] font-wizard font-extrabold text-[#1E1B4B] leading-tight mb-2 tracking-tight">¿A dónde te enviamos tu propuesta?</h1>
-        <p className="text-[14px] text-[#6B7280] font-wizard">Seleccionamos manualmente a los mejores creadores para tu rubro y presupuesto.</p>
+        <h1 className="text-[28px] sm:text-[30px] font-black text-[#1E1E24] leading-tight mb-2 tracking-tight">¿A dónde te enviamos tu propuesta?</h1>
+        <p className="text-[14px] text-[#52525B]">Seleccionamos manualmente a los mejores creadores para tu rubro y presupuesto.</p>
       </div>
 
-      <div className="space-y-4 font-wizard flex-1">
+      <div className="space-y-4 flex-1">
         <GoogleSignInButton label="Autocompletar con Google" />
 
         <div>
           <FieldLabel text="5. NOMBRE DE TU EMPRENDIMIENTO *" />
           <div className="relative mt-1">
-            <Building2 size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#6B7280]" />
+            <Building2 size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#52525B]" />
             <input
               type="text"
               value={brandName}
               onChange={(e) => setBrandName(e.target.value)}
               placeholder="Ej. Café Andino Cusco"
-              className="w-full pl-11 pr-4 py-3.5 rounded-2xl border border-[#E5E7EB] bg-[#F9FAFB] text-[#1E1B4B] text-sm focus:outline-none focus:ring-2 focus:ring-[#5B21B6]/20 focus:border-[#5B21B6]"
+              className="w-full pl-11 pr-4 py-3.5 rounded-2xl border border-[#E5E7EB] bg-[#F7F7F9] text-[#1E1E24] text-sm focus:outline-none focus:ring-2 focus:ring-[#5C2483]/20 focus:border-[#5C2483]"
             />
           </div>
         </div>
@@ -239,13 +240,13 @@ export default function CreateCampaign() {
         <div>
           <FieldLabel text="6. INSTAGRAM O WEB (OPCIONAL)" />
           <div className="relative mt-1">
-            <Globe size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#6B7280]" />
+            <Globe size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#52525B]" />
             <input
               type="text"
               value={brandSocial}
               onChange={(e) => setBrandSocial(e.target.value)}
               placeholder="Ej. @cafeandino.pe o https://..."
-              className="w-full pl-11 pr-4 py-3.5 rounded-2xl border border-[#E5E7EB] bg-[#F9FAFB] text-[#1E1B4B] text-sm focus:outline-none focus:ring-2 focus:ring-[#5B21B6]/20 focus:border-[#5B21B6]"
+              className="w-full pl-11 pr-4 py-3.5 rounded-2xl border border-[#E5E7EB] bg-[#F7F7F9] text-[#1E1E24] text-sm focus:outline-none focus:ring-2 focus:ring-[#5C2483]/20 focus:border-[#5C2483]"
             />
           </div>
         </div>
@@ -253,7 +254,7 @@ export default function CreateCampaign() {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <FieldLabel text="7. WHATSAPP DE CONTACTO *" />
-            <div className="flex items-center mt-1 rounded-2xl border border-[#E5E7EB] bg-[#F9FAFB] focus-within:ring-2 focus-within:ring-[#ED1E79]/20 focus-within:border-[#ED1E79] overflow-hidden">
+            <div className="flex items-center mt-1 rounded-2xl border border-[#E5E7EB] bg-[#F7F7F9] focus-within:ring-2 focus-within:ring-[#ED1E79]/20 focus-within:border-[#ED1E79] overflow-hidden">
               <span className="px-3 py-3.5 text-xs font-extrabold text-[#52525B] bg-[#F1F1F4] border-r border-[#E5E7EB]">
                 +51
               </span>
@@ -270,13 +271,13 @@ export default function CreateCampaign() {
           <div>
             <FieldLabel text="8. CORREO (OPCIONAL)" />
             <div className="relative mt-1">
-              <Mail size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#6B7280]" />
+              <Mail size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#52525B]" />
               <input
                 type="email"
                 value={contactEmail}
                 onChange={(e) => setContactEmail(e.target.value)}
                 placeholder="hola@tunegocio.com"
-                className="w-full pl-11 pr-4 py-3.5 rounded-2xl border border-[#E5E7EB] bg-[#F9FAFB] text-[#1E1B4B] text-sm focus:outline-none focus:ring-2 focus:ring-[#5B21B6]/20 focus:border-[#5B21B6]"
+                className="w-full pl-11 pr-4 py-3.5 rounded-2xl border border-[#E5E7EB] bg-[#F7F7F9] text-[#1E1E24] text-sm focus:outline-none focus:ring-2 focus:ring-[#5C2483]/20 focus:border-[#5C2483]"
               />
             </div>
           </div>
@@ -289,7 +290,7 @@ export default function CreateCampaign() {
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             placeholder="Cuéntanos brevemente qué producto lanzas o si prefieres canje/pago..."
-            className="w-full mt-1 px-4 py-3 rounded-2xl border border-[#E5E7EB] bg-[#F9FAFB] text-[#1E1B4B] text-sm focus:outline-none focus:ring-2 focus:ring-[#5B21B6]/20 focus:border-[#5B21B6]"
+            className="w-full mt-1 px-4 py-3 rounded-2xl border border-[#E5E7EB] bg-[#F7F7F9] text-[#1E1E24] text-sm focus:outline-none focus:ring-2 focus:ring-[#5C2483]/20 focus:border-[#5C2483]"
           />
         </div>
 
@@ -298,15 +299,16 @@ export default function CreateCampaign() {
         )}
       </div>
 
-      <div className="mt-6 font-wizard flex flex-col gap-3">
+      <div className="mt-6 flex flex-col gap-3">
         <CtaButton 
           text={loading ? "Enviando solicitud..." : "Enviar Solicitud de Campaña"} 
           onClick={handleSubmit} 
           disabled={!isStep3Valid || loading} 
         />
         <button 
+          type="button"
           onClick={handleBack} 
-          className="mx-auto text-[12px] font-bold text-[#6B7280] hover:text-[#1E1B4B] tracking-wider uppercase transition-colors py-2"
+          className="mx-auto min-h-[44px] px-4 text-xs font-bold text-[#52525B] hover:text-[#1E1E24] tracking-wider uppercase transition-colors cursor-pointer"
         >
           Volver
         </button>
@@ -315,7 +317,7 @@ export default function CreateCampaign() {
   );
 
   const renderConfirmation = () => (
-    <div className="animate-in fade-in zoom-in-95 duration-300 flex flex-col items-center justify-center text-center py-6 font-wizard">
+    <div className="animate-in fade-in zoom-in-95 duration-300 flex flex-col items-center justify-center text-center py-6 font-sans">
       <div className="w-16 h-16 rounded-full bg-[#FDF2F7] text-[#ED1E79] flex items-center justify-center mb-4">
         <CheckCircle2 size={34} />
       </div>

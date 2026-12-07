@@ -1,5 +1,4 @@
 import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
 import { Building2, Video, ArrowRight, Lock, Menu, X } from 'lucide-react';
 import Button from '@shared/ui/Button';
 import BrandLogo from '@shared/ui/BrandLogo';
@@ -143,35 +142,28 @@ export default function Header({ role, setRole, onLaunchCampaign, onOpenAdmin }:
                 key={sec.id}
                 type="button"
                 onClick={() => scrollToSection(sec.id)}
-                className="w-full text-left py-2 text-sm font-bold text-[#1E1E24] hover:text-[#ED1E79]"
+                className="w-full text-left min-h-[44px] py-2 text-sm font-bold text-[#1E1E24] hover:text-[#ED1E79] cursor-pointer"
               >
                 {sec.label}
               </button>
             ))}
           </div>
 
-          <div className="pt-3 border-t border-[#F1F1F4] flex items-center justify-between gap-3">
-            {onOpenAdmin && (
+          {onOpenAdmin && (
+            <div className="pt-3 border-t border-[#F1F1F4]">
               <button
                 type="button"
                 onClick={() => {
                   setMobileOpen(false);
                   onOpenAdmin();
                 }}
-                className="text-xs font-bold text-[#52525B] hover:text-[#1E1E24] inline-flex items-center gap-1.5"
+                className="min-h-[44px] text-xs font-bold text-[#52525B] hover:text-[#1E1E24] inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Lock size={13} />
-                <span>Ingresar</span>
+                <span>Ingresar a mi cuenta</span>
               </button>
-            )}
-            <Link
-              to="/admin"
-              onClick={() => setMobileOpen(false)}
-              className="text-xs font-bold text-[#5C2483] hover:underline"
-            >
-              Panel de leads
-            </Link>
-          </div>
+            </div>
+          )}
         </div>
       )}
     </header>
