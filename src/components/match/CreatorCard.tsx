@@ -14,13 +14,21 @@ interface CreatorCardProps {
 }
 
 export default function CreatorCard({ match, igvEnabled, isFavorite, onToggleFavorite, isCompared, onToggleCompare, canCompareMore, onViewProfile }: CreatorCardProps) {
-  const p = match.profile;
-  const mainPlatform = p.social_accounts[0];
-  const basePrice = p.price_per_publication || 150;
+  const p = match.profile as any;
+  const mainPlatform = p.social_accounts?.[0] ?? {
+    platform: p.platforms?.[0] || 'Instagram',
+    handle: p.handle || 'creador',
+    followers: p.followersNum || 0,
+  };
+  const basePrice = p.price_per_publication || p.priceMin || 150;
   const finalPrice = igvEnabled ? Math.round(basePrice * 1.18) : basePrice;
 
   const [currentPhoto, setCurrentPhoto] = useState(0);
-  const photos = p.photos && p.photos.length >0 ? p.photos : ['https://images.unsplash.com/photo-1524250502761-1ac6f2e30d43?q=80&w=200&auto=format&fit=crop'];
+  const photos = p.photos && p.photos.length > 0
+    ? p.photos
+    : p.image
+      ? [p.image]
+      : ['https://images.unsplash.com/photo-1524250502761-1ac6f2e30d43?q=80&w=200&auto=format&fit=crop'];
 
   const formatNumber = (num: number) => {
     if (num >= 1000000) return (num / 1000000).toFixed(1) + 'M';
@@ -29,17 +37,17 @@ export default function CreatorCard({ match, igvEnabled, isFavorite, onToggleFav
   };
 
   const getMatchColor = (score: number) => {
-    if (score >= 90) return 'text-[#7C3AED] bg-purple-50 border-purple-100';
+    if (score >= 90) return 'text-[#5C2483] bg-[#F5EFFA] border-[#5C2483]/20';
     if (score >= 75) return 'text-[#10B981] bg-emerald-50 border-emerald-100';
-    return 'text-gray-600 bg-gray-50 border-gray-200';
+    return 'text-[#52525B] bg-gray-50 border-gray-200';
   };
 
   const isTopCreator = p.verified || p.rating >= 4.8;
 
   return (
-    <div className="bg-white rounded-[20px] shadow-sm hover:shadow-lg transition-all border border-gray-100 flex flex-col overflow-hidden group">
-      {/* PHOTO CAROUSEL (3:4 aspect ratio approx) */}
-      <div className="relative w-full pb-[133%] bg-gray-100 overflow-hidden">
+    <div className="bg-white rounded-[20px] shadow-sm hover:shadow-lg transition-all border border-[#E5E7EB] flex flex-col overflow-hidden group">
+      {/* PHOTO CAROUSEL (3:4 aspect ratio) */}
+      <div className="relative w-full aspect-[3/4] bg-gray-100 overflow-hidden">
         <img 
           src={photos[currentPhoto]} 
           alt={p.headline} 
@@ -57,7 +65,7 @@ export default function CreatorCard({ match, igvEnabled, isFavorite, onToggleFav
                FAVORITO
             </span>
           ) : isTopCreator ? (
-            <span className="bg-white/90 backdrop-blur-sm text-[#1E1B4B] text-[10px] font-bold px-2.5 py-1 rounded-md uppercase tracking-wider shadow-sm flex items-center gap-1">
+            <span className="bg-white/95 backdrop-blur-sm text-[#1E1E24] text-[10px] font-bold px-2.5 py-1 rounded-md uppercase tracking-wider shadow-sm flex items-center gap-1">
                TOP CREADOR
             </span>
           ) : null}

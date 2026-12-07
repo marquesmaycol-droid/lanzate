@@ -87,6 +87,18 @@ export default function AdminLeads() {
     );
   }, [data, search]);
 
+  if (adminKey && loading && !data) {
+    return (
+      <div className="min-h-screen bg-[#FAFBFD] p-4 sm:p-8">
+        <div className="max-w-6xl mx-auto space-y-6">
+          <div className="h-24 rounded-3xl bg-gray-200/70 animate-pulse" />
+          <div className="h-12 w-72 rounded-2xl bg-gray-200/60 animate-pulse" />
+          <div className="h-72 rounded-3xl bg-gray-200/70 animate-pulse" />
+        </div>
+      </div>
+    );
+  }
+
   if (!adminKey || !data) {
     return (
       <div className="min-h-screen bg-[#FAFBFD] flex items-center justify-center p-4">
