@@ -48,6 +48,7 @@ export default function AuthModal({
   const [error, setError] = useState<string | null>(null);
   const [foundCampaigns, setFoundCampaigns] = useState<any[] | null>(null);
   const [foundCreator, setFoundCreator] = useState<any | null>(null);
+  const [googleWelcome, setGoogleWelcome] = useState<{ name: string; email: string } | null>(null);
   const lastLookupRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -64,6 +65,7 @@ export default function AuthModal({
 
       setLoading(true);
       setError(null);
+      setGoogleWelcome(null);
       try {
         if (tab === 'entrepreneur') {
           const res = await fetch('/api/campaigns');
@@ -82,7 +84,7 @@ export default function AuthModal({
             });
             setFoundCampaigns(matches);
           } else {
-            setError(`Conectado con ${user.email}. Aún no tienes campañas registradas con este correo.`);
+            setGoogleWelcome({ name: user.name, email: user.email });
           }
         } else {
           const res = await fetch('/api/creators');
@@ -95,7 +97,7 @@ export default function AuthModal({
             setCreatorAccount(match);
             setFoundCreator(match);
           } else {
-            setError(`Conectado con ${user.email}. Aún no tienes perfil de creador con este correo.`);
+            setGoogleWelcome({ name: user.name, email: user.email });
           }
         }
       } catch {
@@ -104,7 +106,7 @@ export default function AuthModal({
         setLoading(false);
       }
     },
-    [tab]
+    [tab, setBusinessAccount, setCreatorAccount]
   );
 
   useEffect(() => {
@@ -345,6 +347,40 @@ export default function AuthModal({
                 /* Login Form */
                 <form onSubmit={handleLogin} className="space-y-4">
                   <GoogleSignInButton intent="auth-modal" onSuccess={handleGoogleLoginLookup} />
+
+                  {googleWelcome && (
+                    <div
+                      className={`p-3.5 rounded-2xl border space-y-2 ${
+                        isEntrepreneur
+                          ? 'bg-[#FDF2F7] border-[#ED1E79]/25'
+                          : 'bg-[#F5EFFA] border-[#5C2483]/25'
+                      }`}
+                    >
+                      <p className="text-xs font-extrabold text-[#1E1E24]">
+                        ¡Hola, {googleWelcome.name}! Tu cuenta Google ya está conectada.
+                      </p>
+                      <p className="text-[11px] text-[#52525B]">
+                        {isEntrepreneur
+                          ? `Aún no tienes campañas con ${googleWelcome.email}.`
+                          : `Aún no tienes perfil de creador con ${googleWelcome.email}.`}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onClose();
+                          if (isEntrepreneur) onRegisterPyme();
+                          else onRegisterCreator();
+                        }}
+                        className={`w-full min-h-[40px] py-2 rounded-full text-white text-xs font-bold cursor-pointer ${
+                          isEntrepreneur ? 'bg-[#ED1E79]' : 'bg-[#5C2483]'
+                        }`}
+                      >
+                        {isEntrepreneur
+                          ? 'Lanzar mi primera campaña →'
+                          : 'Completar mi perfil gratis →'}
+                      </button>
+                    </div>
+                  )}
 
                   <div className="flex items-center gap-3 text-[11px] font-semibold text-[#71717A]">
                     <div className="flex-1 h-[1px] bg-[#E5E7EB]" />

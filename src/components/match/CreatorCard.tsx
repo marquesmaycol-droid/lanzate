@@ -146,7 +146,8 @@ export default function CreatorCard({
       {/* BODY */}
       <div className="p-4 flex flex-col flex-1">
         <h3 className="text-[15px] font-bold text-[#1E1E24] mb-1 truncate leading-tight">
-          {p.niches?.[0] || 'Creador'} en {p.location?.city || 'Perú'}
+          {p.niches?.[0] || p.specialty || 'Creador'} en{' '}
+          {typeof p.location === 'string' ? p.location : p.location?.city || 'Perú'}
         </h3>
 
         <div className="flex items-center justify-between mb-2">

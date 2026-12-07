@@ -1,6 +1,6 @@
 import Button from '@shared/ui/Button';
 import { ArrowRight, MessageCircle } from 'lucide-react';
-import { UserRole } from '@entities/store';
+import { UserRole, useAppStore } from '@entities/store';
 import { BRAND_CONFIG } from '@shared/config/brand';
 
 interface CTAProps {
@@ -9,6 +9,7 @@ interface CTAProps {
 }
 
 export default function CTA({ role, onLaunchCampaign }: CTAProps) {
+  const creatorAccount = useAppStore((s) => s.creatorAccount);
   return (
     <section className="section-padding bg-white">
       <div className="container-custom">
@@ -33,7 +34,13 @@ export default function CTA({ role, onLaunchCampaign }: CTAProps) {
                 className="bg-white text-[#1E1E24] border-transparent hover:bg-zinc-100 shadow-md"
                 onClick={onLaunchCampaign}
               >
-                <span>{role === 'entrepreneur' ? 'Lanzar campaña' : 'Registrarme gratis'}</span>
+                <span>
+                  {role === 'entrepreneur'
+                    ? 'Lanzar campaña'
+                    : creatorAccount
+                      ? 'Ir a mi Panel'
+                      : 'Registrarme gratis'}
+                </span>
                 <ArrowRight size={16} strokeWidth={2.2} />
               </Button>
               <a

@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import Button from '@shared/ui/Button';
 import { ArrowRight, MapPin, Heart, Eye, Play, CheckCircle2 } from 'lucide-react';
-import { UserRole } from '@entities/store';
+import { UserRole, useAppStore } from '@entities/store';
 
 interface HeroProps {
   role: UserRole;
@@ -84,6 +84,7 @@ const CREATOR_STORIES = [
 ];
 
 export default function Hero({ role, onLaunchCampaign, onExploreCreators }: HeroProps) {
+  const creatorAccount = useAppStore((s) => s.creatorAccount);
   const isEntrepreneur = role === 'entrepreneur';
   const stories = isEntrepreneur ? ENTREPRENEUR_STORIES : CREATOR_STORIES;
   const [activeIndex, setActiveIndex] = useState(0);
@@ -163,7 +164,13 @@ export default function Hero({ role, onLaunchCampaign, onExploreCreators }: Hero
 
             <div className="flex flex-wrap items-center gap-3 mb-8">
               <Button variant="primary" size="lg" onClick={onLaunchCampaign}>
-                <span>{isEntrepreneur ? 'Lanzar mi campaña' : 'Registrar mi perfil gratis'}</span>
+                <span>
+                  {isEntrepreneur
+                    ? 'Lanzar mi campaña'
+                    : creatorAccount
+                      ? 'Entrar a mi Panel de Creador'
+                      : 'Registrar mi perfil gratis'}
+                </span>
                 <ArrowRight size={16} strokeWidth={2.2} />
               </Button>
 

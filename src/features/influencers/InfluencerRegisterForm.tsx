@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import {
@@ -13,12 +13,13 @@ import {
 } from 'lucide-react';
 import Button from '@shared/ui/Button';
 import GoogleSignInButton from '@shared/ui/GoogleSignInButton';
-import { useAppStore } from '@entities/store';
+import { CreatorAccount, useAppStore } from '@entities/store';
 
 interface InfluencerRegisterFormProps {
   isOpen: boolean;
   onClose: () => void;
   onRegisterSuccess?: () => void;
+  initialCreator?: CreatorAccount | null;
 }
 
 const REGIONS = ['Lima', 'Cusco', 'Arequipa', 'Trujillo', 'Piura', 'Chiclayo', 'Iquitos', 'Huancayo'];
@@ -56,12 +57,16 @@ export default function InfluencerRegisterForm({
   isOpen,
   onClose,
   onRegisterSuccess,
+  initialCreator,
 }: InfluencerRegisterFormProps) {
   const navigate = useNavigate();
   const setCreatorAccount = useAppStore((s) => s.setCreatorAccount);
+  const isEditMode = Boolean(initialCreator?.id);
   const [step, setStep] = useState(1);
   const [saving, setSaving] = useState(false);
   const [isDone, setIsDone] = useState(false);
+  const [duplicateCreator, setDuplicateCreator] = useState<any | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const [formData, setFormData] = useState({
     name: '',
@@ -76,6 +81,39 @@ export default function InfluencerRegisterForm({
   });
 
   const [errors, setErrors] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setDuplicateCreator(null);
+    setSubmitError(null);
+    if (initialCreator) {
+      setFormData({
+        name: initialCreator.name || '',
+        platform: initialCreator.platforms?.[0] || 'TikTok',
+        handle: initialCreator.handle || '',
+        location: initialCreator.location || 'Lima',
+        specialty: initialCreator.specialty || 'Gastronomía',
+        followersCount: initialCreator.followersNum || 10000,
+        priceMin: initialCreator.priceMin || 150,
+        whatsapp: (initialCreator.whatsapp || '').replace(/^\+?51/, '').trim(),
+        email: initialCreator.email || '',
+      });
+    }
+  }, [isOpen, initialCreator]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [isOpen, onClose]);
 
   const handleGoogleAutofill = useCallback((user: { name: string; email: string }) => {
     setFormData((prev) => ({
@@ -113,6 +151,8 @@ export default function InfluencerRegisterForm({
   const handleSubmit = async () => {
     if (!validateStep2()) return;
     setSaving(true);
+    setDuplicateCreator(null);
+    setSubmitError(null);
 
     const cleanHandle = formData.handle.replace(/^@/, '').toLowerCase().trim();
     const digits = formData.whatsapp.replace(/\D/g, '');
@@ -124,7 +164,7 @@ export default function InfluencerRegisterForm({
     const priceMax = Math.round(formData.priceMin * 1.3);
 
     const newCreatorProfile = {
-      id: `new-${Date.now()}`,
+      id: initialCreator?.id || `new-${Date.now()}`,
       name: formData.name.trim(),
       handle: cleanHandle,
       email: formData.email.trim(),
@@ -150,29 +190,48 @@ export default function InfluencerRegisterForm({
       isVerifiedUser: true,
     };
 
-    try {
-      const existing = localStorage.getItem('lanzate_registered_influencers');
-      const list = existing ? JSON.parse(existing) : [];
-      list.unshift(newCreatorProfile);
-      localStorage.setItem('lanzate_registered_influencers', JSON.stringify(list));
-    } catch {
-      // Ignore storage errors
-    }
-
     let savedCreator = newCreatorProfile;
     try {
-      const res = await fetch('/api/register-creator', {
-        method: 'POST',
+      const endpoint = isEditMode
+        ? `/api/creators/${encodeURIComponent(initialCreator!.id)}`
+        : '/api/register-creator';
+      const method = isEditMode ? 'PUT' : 'POST';
+
+      const res = await fetch(endpoint, {
+        method,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ creator: newCreatorProfile }),
       });
       const json = await res.json();
-      if (json?.success && json?.data) {
+
+      if (res.status === 409 && json?.code === 'DUPLICATE_CREATOR' && json?.data) {
+        setDuplicateCreator(json.data);
+        setSaving(false);
+        return;
+      }
+
+      if (!res.ok || !json?.success) {
+        setSubmitError(json?.error || 'No pudimos guardar tu perfil. Intenta nuevamente.');
+        setSaving(false);
+        return;
+      }
+
+      if (json?.data) {
         savedCreator = { ...newCreatorProfile, ...json.data };
       }
-    } catch (err) {
-      console.error('Failed to persist creator:', err);
-    } finally {
+
+      try {
+        const existing = localStorage.getItem('lanzate_registered_influencers');
+        const list = existing ? JSON.parse(existing) : [];
+        const filtered = Array.isArray(list)
+          ? list.filter((c: any) => c.id !== savedCreator.id)
+          : [];
+        filtered.unshift(savedCreator);
+        localStorage.setItem('lanzate_registered_influencers', JSON.stringify(filtered));
+      } catch {
+        // Ignore storage errors
+      }
+
       setCreatorAccount({
         id: savedCreator.id,
         name: savedCreator.name,
@@ -189,6 +248,10 @@ export default function InfluencerRegisterForm({
       });
       setSaving(false);
       setIsDone(true);
+    } catch (err) {
+      console.error('Failed to persist creator:', err);
+      setSubmitError('Error de conexión. Intenta nuevamente en unos segundos.');
+      setSaving(false);
     }
   };
 
@@ -454,6 +517,34 @@ export default function InfluencerRegisterForm({
                         </div>
                       </div>
                     </div>
+
+                    {duplicateCreator && (
+                      <div className="p-4 rounded-2xl bg-[#F5EFFA] border border-[#5C2483]/25 space-y-2.5">
+                        <p className="text-xs font-extrabold text-[#1E1E24]">
+                          ¡Ya tienes una cuenta registrada (@{duplicateCreator.handle})!
+                        </p>
+                        <p className="text-[11px] text-[#52525B]">
+                          No necesitas crear otro perfil. Entra directo a tu panel con tu cuenta existente.
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCreatorAccount(duplicateCreator);
+                            setDuplicateCreator(null);
+                            onClose();
+                            navigate('/creador');
+                          }}
+                          className="w-full min-h-[44px] py-2.5 rounded-full bg-[#5C2483] text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                        >
+                          <span>Entrar a mi Panel de Creador</span>
+                          <ArrowRight size={14} />
+                        </button>
+                      </div>
+                    )}
+
+                    {submitError && (
+                      <p className="text-xs font-semibold text-rose-600">{submitError}</p>
+                    )}
                   </>
                 )}
               </div>
@@ -478,7 +569,13 @@ export default function InfluencerRegisterForm({
                   </Button>
                 ) : (
                   <Button variant="influencer" size="md" disabled={saving} onClick={handleSubmit}>
-                    <span>{saving ? 'Guardando...' : 'Completar registro'}</span>
+                    <span>
+                      {saving
+                        ? 'Guardando...'
+                        : isEditMode
+                          ? 'Guardar cambios'
+                          : 'Completar registro'}
+                    </span>
                     <ArrowRight size={15} />
                   </Button>
                 )}

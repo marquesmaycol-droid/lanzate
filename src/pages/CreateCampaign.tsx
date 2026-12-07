@@ -15,6 +15,7 @@ import { useAppStore } from '@entities/store';
 
 export default function CreateCampaign() {
   const navigate = useNavigate();
+  const businessAccount = useAppStore((s) => s.businessAccount);
   const setBusinessAccount = useAppStore((s) => s.setBusinessAccount);
   const [searchParams] = useSearchParams();
   const initialBudgetParam = Number(searchParams.get('budget'));
@@ -36,10 +37,12 @@ export default function CreateCampaign() {
   const [budget, setBudget] = useState<number>(initialBudget);
 
   // STEP 3 STATE (Contacto para gestión manual / Concierge MVP)
-  const [brandName, setBrandName] = useState('');
+  const [brandName, setBrandName] = useState(businessAccount?.brandName || '');
   const [brandSocial, setBrandSocial] = useState('');
-  const [contactWhatsapp, setContactWhatsapp] = useState('');
-  const [contactEmail, setContactEmail] = useState('');
+  const [contactWhatsapp, setContactWhatsapp] = useState(
+    (businessAccount?.whatsapp || '').replace(/^\+?51/, '').trim()
+  );
+  const [contactEmail, setContactEmail] = useState(businessAccount?.email || '');
   const [notes, setNotes] = useState('');
   const [submittedCampaignId, setSubmittedCampaignId] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);

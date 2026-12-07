@@ -48,10 +48,45 @@ export default function StandaloneInfluencerProfile({ influencerId: propInfluenc
           } catch (e) {}
         }
 
-        // 3. Set profile or mock if we still have nothing
+        // 3. Set normalized profile or mock if we still have nothing
         if (foundProfile) {
-          setProfile(foundProfile);
-          setMatchScore(foundScore || 0);
+          const normalizedProfile = {
+            ...foundProfile,
+            headline:
+              foundProfile.headline ||
+              foundProfile.name ||
+              `@${foundProfile.handle || 'creador'}`,
+            niches:
+              Array.isArray(foundProfile.niches) && foundProfile.niches.length > 0
+                ? foundProfile.niches
+                : [foundProfile.specialty || 'Creador local'],
+            location:
+              typeof foundProfile.location === 'object' && foundProfile.location !== null
+                ? foundProfile.location
+                : {
+                    city: foundProfile.location || 'Perú',
+                    region: foundProfile.location || 'Perú',
+                  },
+            rating: foundProfile.rating || 4.9,
+            campaigns_completed:
+              foundProfile.campaigns_completed ?? foundProfile.campaigns ?? 0,
+            price_per_publication:
+              foundProfile.price_per_publication || foundProfile.priceMin || 150,
+            social_accounts:
+              Array.isArray(foundProfile.social_accounts) &&
+              foundProfile.social_accounts.length > 0
+                ? foundProfile.social_accounts
+                : [
+                    {
+                      platform: foundProfile.platforms?.[0] || 'TikTok',
+                      handle: foundProfile.handle || 'creador',
+                      followers: Number(foundProfile.followersNum || 10000),
+                      engagement_rate: Number(foundProfile.engagement || 4.8),
+                    },
+                  ],
+          };
+          setProfile(normalizedProfile);
+          setMatchScore(foundScore || 95);
         } else {
           // Ultimate mock data if nothing worked
           setProfile({

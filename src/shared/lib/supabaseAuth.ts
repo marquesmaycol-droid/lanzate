@@ -6,7 +6,12 @@ export interface GoogleAuthUser {
   accessToken: string;
 }
 
-export type OAuthIntent = 'creator-register' | 'create-campaign' | 'auth-modal';
+export type OAuthIntent =
+  | 'creator-register'
+  | 'create-campaign'
+  | 'auth-modal'
+  | 'business-portal'
+  | 'creator-portal';
 
 interface StoredOAuthIntent {
   intent: OAuthIntent;

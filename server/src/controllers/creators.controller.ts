@@ -34,10 +34,44 @@ export const registerCreator = async (req: Request, res: Response, next: NextFun
       });
     }
 
+    const existing = await leadsRepository.findDuplicateCreator({
+      handle: payload.handle,
+      whatsapp: payload.whatsapp,
+      email: payload.email,
+    });
+
+    if (existing) {
+      return res.status(409).json({
+        success: false,
+        code: 'DUPLICATE_CREATOR',
+        error: 'Ya existe un perfil registrado con ese @usuario, WhatsApp o correo.',
+        data: existing,
+      });
+    }
+
     const saved = await leadsRepository.saveCreator(payload);
     notificationService.notifyNewCreator(saved);
 
     res.status(201).json({ success: true, data: saved });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const updateCreator = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const payload = req.body?.creator ?? req.body;
+    const id = req.params.id;
+    if (!id || !payload) {
+      return res.status(400).json({ success: false, error: 'Datos inválidos para actualizar.' });
+    }
+
+    const updated = await leadsRepository.updateCreator(id, payload);
+    if (!updated) {
+      return res.status(404).json({ success: false, error: 'Creador no encontrado.' });
+    }
+
+    res.json({ success: true, data: updated });
   } catch (err) {
     next(err);
   }

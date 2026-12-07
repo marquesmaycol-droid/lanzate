@@ -124,6 +124,10 @@ function fromCampaignRow(row: any): any {
  * Uses Supabase REST API when SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY are set;
  * falls back to local memoryDB (b2b-data.json) otherwise.
  */
+function normalizePhone9(val?: string): string {
+  return (val || '').replace(/\D/g, '').slice(-9);
+}
+
 export const leadsRepository = {
   async listCreators(): Promise<any[]> {
     if (getSupabaseConfig()) {
@@ -147,6 +151,65 @@ export const leadsRepository = {
 
     const db = memoryDB.get();
     return (Array.isArray(db.profiles) ? db.profiles : []).find((p: any) => p.id === id);
+  },
+
+  async findDuplicateCreator(input: {
+    handle?: string;
+    whatsapp?: string;
+    email?: string;
+    excludeId?: string;
+  }): Promise<any | undefined> {
+    const all = await this.listCreators();
+    const handleKey = (input.handle || '').replace(/^@/, '').trim().toLowerCase();
+    const phoneKey = normalizePhone9(input.whatsapp);
+    const emailKey = (input.email || '').trim().toLowerCase();
+
+    return all.find((c: any) => {
+      if (input.excludeId && c.id === input.excludeId) return false;
+      const cHandle = String(c.handle || '').replace(/^@/, '').trim().toLowerCase();
+      const cPhone = normalizePhone9(c.whatsapp);
+      const cEmail = String(c.email || '').trim().toLowerCase();
+      if (handleKey && cHandle && cHandle === handleKey) return true;
+      if (phoneKey.length >= 7 && cPhone.length >= 7 && cPhone === phoneKey) return true;
+      if (emailKey && cEmail && cEmail === emailKey) return true;
+      return false;
+    });
+  },
+
+  async updateCreator(id: string, input: Partial<CreatorLeadInput>): Promise<any | undefined> {
+    if (getSupabaseConfig()) {
+      const updatePayload: Record<string, any> = {};
+      if (input.name !== undefined) updatePayload.name = input.name;
+      if (input.handle !== undefined) updatePayload.handle = input.handle;
+      if (input.email !== undefined) updatePayload.email = input.email || null;
+      if (input.whatsapp !== undefined) updatePayload.whatsapp = input.whatsapp || null;
+      if (input.location !== undefined) updatePayload.location = input.location;
+      if (input.specialty !== undefined) updatePayload.specialty = input.specialty;
+      if (input.platforms !== undefined) updatePayload.platforms = input.platforms;
+      if (input.followers !== undefined) updatePayload.followers = input.followers || null;
+      if (input.followersNum !== undefined) updatePayload.followers_num = input.followersNum;
+      if (input.priceRange !== undefined) updatePayload.price_range = input.priceRange || null;
+      if (input.priceMin !== undefined) updatePayload.price_min = input.priceMin;
+      if (input.priceMax !== undefined) updatePayload.price_max = input.priceMax;
+
+      const updated = await supabaseFetch<any[]>(
+        `creator_leads?id=eq.${encodeURIComponent(id)}`,
+        {
+          method: 'PATCH',
+          headers: { Prefer: 'return=representation' },
+          body: JSON.stringify(updatePayload),
+        }
+      );
+      return updated?.[0] ? fromCreatorRow(updated[0]) : undefined;
+    }
+
+    const db = memoryDB.get();
+    if (!Array.isArray(db.profiles)) return undefined;
+    const idx = db.profiles.findIndex((p: any) => p.id === id);
+    if (idx === -1) return undefined;
+    db.profiles[idx] = { ...db.profiles[idx], ...input, id };
+    memoryDB.save();
+    return db.profiles[idx];
   },
 
   async saveCreator(input: CreatorLeadInput): Promise<any> {

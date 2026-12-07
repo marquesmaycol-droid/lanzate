@@ -145,7 +145,13 @@ export default function Header({ role, setRole, onLaunchCampaign, onOpenAdmin }:
             onClick={onLaunchCampaign}
             className="hidden lg:inline-flex"
           >
-            <span>{isEntrepreneur ? 'Lanzar campaña' : 'Postularme'}</span>
+            <span>
+              {isEntrepreneur
+                ? 'Lanzar campaña'
+                : creatorAccount
+                  ? 'Ir a Oportunidades'
+                  : 'Postularme'}
+            </span>
             <ArrowRight size={14} strokeWidth={2} />
           </Button>
 

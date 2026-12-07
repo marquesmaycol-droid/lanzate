@@ -54,6 +54,7 @@ export default function BusinessPortal() {
   const [loginWhatsapp, setLoginWhatsapp] = useState('');
   const [loginError, setLoginError] = useState<string | null>(null);
   const [checkingLogin, setCheckingLogin] = useState(false);
+  const [googleWelcome, setGoogleWelcome] = useState<{ name: string; email: string } | null>(null);
 
   useEffect(() => {
     if (!businessAccount) return;
@@ -165,7 +166,7 @@ export default function BusinessPortal() {
 
           <div className="space-y-4">
             <GoogleSignInButton
-              intent="auth-modal"
+              intent="business-portal"
               label="Entrar con Google"
               onSuccess={async (user) => {
                 try {
@@ -183,12 +184,32 @@ export default function BusinessPortal() {
                       email: user.email,
                       latestCampaignId: match.id,
                     });
+                  } else {
+                    setGoogleWelcome({ name: user.name, email: user.email });
                   }
                 } catch {
-                  // Ignore lookup error
+                  setLoginError('No pudimos consultar tus campañas. Intenta con tu WhatsApp.');
                 }
               }}
             />
+
+            {googleWelcome && (
+              <div className="p-3.5 rounded-2xl bg-[#FDF2F7] border border-[#ED1E79]/25 space-y-2">
+                <p className="text-xs font-extrabold text-[#1E1E24]">
+                  ¡Hola, {googleWelcome.name}!
+                </p>
+                <p className="text-[11px] text-[#52525B]">
+                  Aún no encontramos campañas con <strong>{googleWelcome.email}</strong>. Crea tu primera campaña en 2 minutos o busca abajo con tu WhatsApp.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => navigate('/create-campaign')}
+                  className="w-full min-h-[40px] py-2 rounded-full bg-[#ED1E79] text-white text-xs font-bold cursor-pointer"
+                >
+                  Crear mi primera campaña ahora
+                </button>
+              </div>
+            )}
 
             <form onSubmit={handleQuickLogin} className="space-y-3">
               <label className="block text-xs font-bold text-[#1E1E24]">

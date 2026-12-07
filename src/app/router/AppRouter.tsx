@@ -34,6 +34,12 @@ function OAuthCallbackHandler() {
         } else if (res.intent === 'create-campaign') {
           setRole('entrepreneur');
           navigate('/create-campaign');
+        } else if (res.intent === 'business-portal') {
+          setRole('entrepreneur');
+          navigate('/negocio');
+        } else if (res.intent === 'creator-portal') {
+          setRole('influencer');
+          navigate('/creador');
         } else if (res.intent === 'auth-modal') {
           if (res.role) setRole(res.role);
           setIsAdminOpen(true);
@@ -50,6 +56,12 @@ function OAuthCallbackHandler() {
         } else if (res.intent === 'create-campaign') {
           setRole('entrepreneur');
           navigate('/create-campaign');
+        } else if (res.intent === 'business-portal') {
+          setRole('entrepreneur');
+          navigate('/negocio');
+        } else if (res.intent === 'creator-portal') {
+          setRole('influencer');
+          navigate('/creador');
         } else if (res.intent === 'auth-modal') {
           if (res.role) setRole(res.role);
           setIsAdminOpen(true);

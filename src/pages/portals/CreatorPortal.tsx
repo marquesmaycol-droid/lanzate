@@ -69,6 +69,7 @@ export default function CreatorPortal() {
   const [loginWhatsapp, setLoginWhatsapp] = useState('');
   const [loginError, setLoginError] = useState<string | null>(null);
   const [checkingLogin, setCheckingLogin] = useState(false);
+  const [googleWelcome, setGoogleWelcome] = useState<{ name: string; email: string } | null>(null);
 
   useEffect(() => {
     if (!creatorAccount) return;
@@ -206,7 +207,7 @@ export default function CreatorPortal() {
 
           <div className="space-y-4">
             <GoogleSignInButton
-              intent="auth-modal"
+              intent="creator-portal"
               label="Entrar con Google"
               onSuccess={async (user) => {
                 try {
@@ -219,12 +220,32 @@ export default function CreatorPortal() {
                   );
                   if (match) {
                     setCreatorAccount(match);
+                  } else {
+                    setGoogleWelcome({ name: user.name, email: user.email });
                   }
                 } catch {
-                  // Ignore lookup error
+                  setLoginError('No pudimos consultar tu perfil. Intenta con tu @usuario o WhatsApp.');
                 }
               }}
             />
+
+            {googleWelcome && (
+              <div className="p-3.5 rounded-2xl bg-[#F5EFFA] border border-[#5C2483]/25 space-y-2">
+                <p className="text-xs font-extrabold text-[#1E1E24]">
+                  ¡Hola, {googleWelcome.name}!
+                </p>
+                <p className="text-[11px] text-[#52525B]">
+                  Aún no tienes perfil creado con <strong>{googleWelcome.email}</strong>. Regístrate en 1 minuto (tu nombre y correo ya quedan listos).
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setIsRegisterOpen(true)}
+                  className="w-full min-h-[40px] py-2 rounded-full bg-[#5C2483] text-white text-xs font-bold cursor-pointer"
+                >
+                  Completar mi perfil gratis
+                </button>
+              </div>
+            )}
 
             <form onSubmit={handleQuickLogin} className="space-y-3">
               <div>
@@ -653,6 +674,7 @@ export default function CreatorPortal() {
       <InfluencerRegisterForm
         isOpen={isRegisterOpen}
         onClose={() => setIsRegisterOpen(false)}
+        initialCreator={creatorAccount}
       />
 
       {/* Mobile Bottom Dock */}

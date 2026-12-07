@@ -26,11 +26,14 @@ export default function LandingPage() {
     setIsAdminOpen,
     campaignData,
     setCampaignData,
+    creatorAccount,
   } = useAppStore();
 
   const handlePrimaryAction = () => {
     if (role === 'entrepreneur') {
       navigate('/create-campaign');
+    } else if (creatorAccount) {
+      navigate('/creador');
     } else {
       setIsFormOpen(true);
     }
