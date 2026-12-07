@@ -1,13 +1,13 @@
 import { Request, Response, NextFunction } from 'express';
 import { AuthRequest } from '../middleware/auth.middleware.js';
-import { leadsRepository } from '../repositories/leads.repository.js';
+import { leadsRepository, sanitizeCampaignPublic, sanitizeCreatorPublic } from '../repositories/leads.repository.js';
 import { notificationService } from '../services/notification.service.js';
 import { getMatchesForCampaign } from '../services/matchingEngine.js';
 
 export const getAllCampaigns = async (_req: Request, res: Response, next: NextFunction) => {
   try {
     const data = await leadsRepository.listCampaigns();
-    res.json({ success: true, data });
+    res.json({ success: true, data: data.map(sanitizeCampaignPublic) });
   } catch (err) {
     next(err);
   }
@@ -17,7 +17,7 @@ export const getCampaignById = async (req: Request, res: Response, next: NextFun
   try {
     const campaign = await leadsRepository.getCampaignById(req.params.id);
     if (!campaign) return res.status(404).json({ success: false, error: 'Campaña no encontrada' });
-    res.json({ success: true, data: campaign });
+    res.json({ success: true, data: sanitizeCampaignPublic(campaign) });
   } catch (err) {
     next(err);
   }
@@ -54,7 +54,7 @@ export const getCampaignMatches = async (req: Request, res: Response, next: Next
     const mergedCampaign = { ...campaign, ...queryOverrides };
 
     const allProfiles = await leadsRepository.listCreators();
-    const matches = getMatchesForCampaign(mergedCampaign, allProfiles);
+    const matches = getMatchesForCampaign(mergedCampaign, allProfiles.map(sanitizeCreatorPublic));
 
     res.json({ success: true, data: matches });
   } catch (err) {

@@ -15,6 +15,7 @@ import {
   Building2,
   ExternalLink,
   Video,
+  MessageSquare,
 } from 'lucide-react';
 import { useAppStore } from '@entities/store';
 import PortalHeader, { PortalTabItem } from '@widgets/navigation/PortalHeader';
@@ -24,6 +25,23 @@ import BrandLogo from '@shared/ui/BrandLogo';
 import { BRAND_CONFIG } from '@shared/config/brand';
 
 type BusinessTab = 'campanas' | 'explorar' | 'pagos';
+
+interface CollaborationItem {
+  id: string;
+  campaignId: string;
+  campaignTitle: string;
+  brandName: string;
+  creatorId: string;
+  creatorName: string;
+  creatorHandle: string;
+  creatorSpecialty?: string;
+  creatorLocation?: string;
+  agreedPrice: number;
+  status: 'applied' | 'selected' | 'submitted' | 'changes_requested' | 'approved';
+  escrowStatus: 'pending' | 'reserved' | 'released';
+  videoUrl?: string;
+  feedbackNote?: string;
+}
 
 function normalizePhone(val?: string): string {
   return (val || '').replace(/\D/g, '').slice(-9);
@@ -51,7 +69,11 @@ export default function BusinessPortal() {
   const [activeTab, setActiveTab] = useState<BusinessTab>(initialTab);
   const [campaigns, setCampaigns] = useState<any[]>([]);
   const [creators, setCreators] = useState<any[]>([]);
+  const [collaborations, setCollaborations] = useState<CollaborationItem[]>([]);
   const [loading, setLoading] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [feedbackInputs, setFeedbackInputs] = useState<Record<string, string>>({});
+  const [actionNotice, setActionNotice] = useState<string | null>(null);
 
   // Quick inline login when entering /negocio directly without session
   const [loginWhatsapp, setLoginWhatsapp] = useState('');
@@ -70,24 +92,40 @@ export default function BusinessPortal() {
     setLoading(true);
 
     Promise.all([
-      fetch('/api/campaigns').then((r) => r.json()).catch(() => ({ data: [] })),
+      fetch('/api/auth/lookup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          role: 'entrepreneur',
+          whatsapp: businessAccount.whatsapp,
+          email: businessAccount.email,
+          campaignId: businessAccount.latestCampaignId,
+        }),
+      })
+        .then((r) => r.json())
+        .catch(() => ({ data: [] })),
       fetch('/api/creators').then((r) => r.json()).catch(() => ({ data: [] })),
     ])
-      .then(([campJson, creatorJson]) => {
+      .then(async ([campJson, creatorJson]) => {
         if (!active) return;
-        const allCamps = Array.isArray(campJson?.data) ? campJson.data : [];
-        const phoneKey = normalizePhone(businessAccount.whatsapp);
-        const emailKey = (businessAccount.email || '').trim().toLowerCase();
-
-        const mine = allCamps.filter((c: any) => {
-          if (businessAccount.latestCampaignId && c.id === businessAccount.latestCampaignId) return true;
-          if (phoneKey.length >= 6 && normalizePhone(c.contact_whatsapp) === phoneKey) return true;
-          if (emailKey && String(c.contact_email || '').trim().toLowerCase() === emailKey) return true;
-          return false;
-        });
-
+        const mine = Array.isArray(campJson?.data) ? campJson.data : [];
         setCampaigns(mine);
         setCreators(Array.isArray(creatorJson?.data) ? creatorJson.data : []);
+
+        const ids = mine.map((c: any) => c.id).filter(Boolean);
+        if (ids.length > 0) {
+          try {
+            const colRes = await fetch(
+              `/api/collaborations?campaignIds=${encodeURIComponent(ids.join(','))}`
+            );
+            const colJson = await colRes.json();
+            if (active && colJson?.success && Array.isArray(colJson.data)) {
+              setCollaborations(colJson.data);
+            }
+          } catch {
+            // Keep empty collaborations if table not created yet
+          }
+        }
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -104,6 +142,110 @@ export default function BusinessPortal() {
     [campaigns]
   );
 
+  const reservedSum = useMemo(
+    () =>
+      collaborations
+        .filter((c) => c.escrowStatus === 'reserved')
+        .reduce((sum, c) => sum + Number(c.agreedPrice || 0), 0),
+    [collaborations]
+  );
+
+  const releasedSum = useMemo(
+    () =>
+      collaborations
+        .filter((c) => c.escrowStatus === 'released')
+        .reduce((sum, c) => sum + Number(c.agreedPrice || 0), 0),
+    [collaborations]
+  );
+
+  const pendingActionCount = useMemo(
+    () => collaborations.filter((c) => c.status === 'applied' || c.status === 'submitted').length,
+    [collaborations]
+  );
+
+  const handleInviteCreator = async (creator: any) => {
+    if (!activeCampaign) {
+      navigate('/create-campaign');
+      return;
+    }
+    if (busyId === creator.id) return;
+    setBusyId(creator.id);
+    setActionNotice(null);
+    try {
+      const res = await fetch('/api/collaborations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          campaignId: activeCampaign.id,
+          campaignTitle: activeCampaign.title,
+          brandName: activeCampaign.brand_name || businessAccount?.brandName,
+          creatorId: creator.id,
+          creatorName: creator.name,
+          creatorHandle: creator.handle,
+          creatorSpecialty: creator.specialty,
+          creatorLocation: creator.location,
+          agreedPrice: Number(creator.priceMin || 150),
+          initiatedBy: 'business',
+        }),
+      });
+      const json = await res.json();
+      if (res.ok && json?.success && json.data) {
+        setCollaborations((prev) => {
+          const exists = prev.some((p) => p.id === json.data.id);
+          return exists
+            ? prev.map((p) => (p.id === json.data.id ? json.data : p))
+            : [json.data, ...prev];
+        });
+        setActionNotice(`Creador @${creator.handle} seleccionado y presupuesto reservado.`);
+        selectTab('pagos');
+      } else {
+        setActionNotice(json?.error || 'No se pudo invitar al creador.');
+      }
+    } catch {
+      setActionNotice('Error de conexión al invitar creador.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleCollabAction = async (
+    collabId: string,
+    action: 'select' | 'request_changes' | 'approve_release'
+  ) => {
+    if (busyId === collabId) return;
+    setBusyId(collabId);
+    setActionNotice(null);
+    try {
+      const res = await fetch(`/api/collaborations/${encodeURIComponent(collabId)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action,
+          feedbackNote: feedbackInputs[collabId],
+        }),
+      });
+      const json = await res.json();
+      if (res.ok && json?.success && json.data) {
+        setCollaborations((prev) =>
+          prev.map((item) => (item.id === collabId ? json.data : item))
+        );
+        if (action === 'select') {
+          setActionNotice('Creador aceptado. Fondo reservado en garantía.');
+        } else if (action === 'request_changes') {
+          setActionNotice('Solicitaste ajustes al creador.');
+        } else {
+          setActionNotice('Video aprobado y pago liberado correctamente.');
+        }
+      } else {
+        setActionNotice(json?.error || 'No se pudo actualizar el estado.');
+      }
+    } catch {
+      setActionNotice('Error de red al actualizar la entrega.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const handleQuickLogin = async (e: FormEvent) => {
     e.preventDefault();
     const phoneKey = normalizePhone(loginWhatsapp);
@@ -115,18 +257,20 @@ export default function BusinessPortal() {
     setCheckingLogin(true);
     setLoginError(null);
     try {
-      const res = await fetch('/api/campaigns');
+      const res = await fetch('/api/auth/lookup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role: 'entrepreneur', whatsapp: loginWhatsapp }),
+      });
       const json = await res.json();
-      const list = Array.isArray(json?.data) ? json.data : [];
-      const matches = list.filter((c: any) => normalizePhone(c.contact_whatsapp) === phoneKey);
+      const matches = Array.isArray(json?.data) ? json.data : [];
       if (matches.length === 0) {
         setLoginError('No encontramos campañas registradas con ese WhatsApp.');
       } else {
         const first = matches[0];
         setBusinessAccount({
           brandName: first.brand_name || first.title || 'Mi Marca',
-          whatsapp: first.contact_whatsapp || loginWhatsapp,
-          email: first.contact_email || undefined,
+          whatsapp: loginWhatsapp.trim(),
           latestCampaignId: first.id,
         });
       }
@@ -178,17 +322,18 @@ export default function BusinessPortal() {
               label="Entrar con Google"
               onSuccess={async (user) => {
                 try {
-                  const res = await fetch('/api/campaigns');
+                  const res = await fetch('/api/auth/lookup', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ role: 'entrepreneur', email: user.email }),
+                  });
                   const json = await res.json();
-                  const list = Array.isArray(json?.data) ? json.data : [];
-                  const match = list.find(
-                    (c: any) =>
-                      String(c.contact_email || '').trim().toLowerCase() === user.email.toLowerCase()
-                  );
-                  if (match) {
+                  const matches = Array.isArray(json?.data) ? json.data : [];
+                  if (matches.length > 0) {
+                    const match = matches[0];
                     setBusinessAccount({
                       brandName: match.brand_name || match.title || user.name,
-                      whatsapp: match.contact_whatsapp || '',
+                      whatsapp: '',
                       email: user.email,
                       latestCampaignId: match.id,
                     });
@@ -288,6 +433,22 @@ export default function BusinessPortal() {
       />
 
       <main className="container-custom px-4 sm:px-6 py-6 space-y-5">
+        {actionNotice && (
+          <div className="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-xs font-bold text-emerald-800 flex items-center justify-between gap-3">
+            <span className="inline-flex items-center gap-2">
+              <CheckCircle2 size={15} className="shrink-0" />
+              {actionNotice}
+            </span>
+            <button
+              type="button"
+              onClick={() => setActionNotice(null)}
+              className="text-emerald-700 hover:underline cursor-pointer shrink-0"
+            >
+              Cerrar
+            </button>
+          </div>
+        )}
+
         {/* TAB 1: MIS CAMPAÑAS */}
         {activeTab === 'campanas' && (
           <div className="space-y-4">
@@ -301,7 +462,7 @@ export default function BusinessPortal() {
                   <strong className="text-[#1E1E24]">
                     S/ {totalBudget.toLocaleString('es-PE')}
                   </strong>{' '}
-                  en garantía
+                  presupuesto
                 </p>
               </div>
               <button
@@ -313,6 +474,24 @@ export default function BusinessPortal() {
                 <span>Nueva</span>
               </button>
             </div>
+
+            {pendingActionCount > 0 && (
+              <button
+                type="button"
+                onClick={() => selectTab('pagos')}
+                className="w-full text-left bg-[#FDF2F7] border border-[#ED1E79]/25 rounded-2xl px-4 py-3 flex items-center justify-between gap-3 cursor-pointer"
+              >
+                <span className="text-xs font-extrabold text-[#1E1E24]">
+                  Tienes {pendingActionCount}{' '}
+                  {pendingActionCount === 1
+                    ? 'postulación o entrega por revisar'
+                    : 'postulaciones o entregas por revisar'}
+                </span>
+                <span className="text-xs font-extrabold text-[#ED1E79] inline-flex items-center gap-1 shrink-0">
+                  Revisar <ArrowRight size={13} />
+                </span>
+              </button>
+            )}
 
             {loading ? (
               <div className="grid md:grid-cols-2 gap-4">
@@ -341,63 +520,68 @@ export default function BusinessPortal() {
               </div>
             ) : (
               <div className="grid md:grid-cols-2 gap-4">
-                {campaigns.map((camp) => (
-                  <div
-                    key={camp.id}
-                    className="bg-white border border-[#E5E7EB] rounded-2xl p-5 shadow-2xs flex flex-col justify-between gap-4"
-                  >
-                    <div>
-                      <div className="flex items-start justify-between gap-3 mb-3">
-                        <div className="min-w-0">
-                          <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#FDF2F7] text-[#ED1E79] mb-2">
-                            <Sparkles size={11} />
-                            Buscando creadores
-                          </span>
-                          <h3 className="text-base font-extrabold text-[#1E1E24] truncate">
-                            {camp.brand_name || camp.title}
-                          </h3>
-                        </div>
-                        <span className="text-sm font-black text-[#1E1E24] bg-[#F7F7F9] px-3 py-1 rounded-xl tabular-nums shrink-0">
-                          S/ {Number(camp.estimated_budget || 0).toLocaleString('es-PE')}
-                        </span>
-                      </div>
-
-                      <div className="flex flex-wrap gap-1.5 text-xs text-[#52525B]">
-                        <span className="inline-flex items-center gap-1 bg-[#F7F7F9] px-2.5 py-1 rounded-lg font-semibold">
-                          <MapPin size={12} className="text-[#ED1E79]" />
-                          {camp.region}
-                        </span>
-                        <span className="inline-flex items-center gap-1 bg-[#F7F7F9] px-2.5 py-1 rounded-lg font-semibold">
-                          {camp.category || camp.product_service}
-                        </span>
-                        {Array.isArray(camp.target_platforms) &&
-                          camp.target_platforms.map((plat: string) => (
-                            <span
-                              key={plat}
-                              className="bg-[#F5EFFA] text-[#5C2483] px-2.5 py-1 rounded-lg font-bold"
-                            >
-                              {plat}
+                {campaigns.map((camp) => {
+                  const campCollabs = collaborations.filter((c) => c.campaignId === camp.id);
+                  return (
+                    <div
+                      key={camp.id}
+                      className="bg-white border border-[#E5E7EB] rounded-2xl p-5 shadow-2xs flex flex-col justify-between gap-4"
+                    >
+                      <div>
+                        <div className="flex items-start justify-between gap-3 mb-3">
+                          <div className="min-w-0">
+                            <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#FDF2F7] text-[#ED1E79] mb-2">
+                              <Sparkles size={11} />
+                              {campCollabs.length > 0
+                                ? `${campCollabs.length} creador(es) vinculados`
+                                : 'Buscando creadores'}
                             </span>
-                          ))}
+                            <h3 className="text-base font-extrabold text-[#1E1E24] truncate">
+                              {camp.brand_name || camp.title}
+                            </h3>
+                          </div>
+                          <span className="text-sm font-black text-[#1E1E24] bg-[#F7F7F9] px-3 py-1 rounded-xl tabular-nums shrink-0">
+                            S/ {Number(camp.estimated_budget || 0).toLocaleString('es-PE')}
+                          </span>
+                        </div>
+
+                        <div className="flex flex-wrap gap-1.5 text-xs text-[#52525B]">
+                          <span className="inline-flex items-center gap-1 bg-[#F7F7F9] px-2.5 py-1 rounded-lg font-semibold">
+                            <MapPin size={12} className="text-[#ED1E79]" />
+                            {camp.region}
+                          </span>
+                          <span className="inline-flex items-center gap-1 bg-[#F7F7F9] px-2.5 py-1 rounded-lg font-semibold">
+                            {camp.category || camp.product_service}
+                          </span>
+                          {Array.isArray(camp.target_platforms) &&
+                            camp.target_platforms.map((plat: string) => (
+                              <span
+                                key={plat}
+                                className="bg-[#F5EFFA] text-[#5C2483] px-2.5 py-1 rounded-lg font-bold"
+                              >
+                                {plat}
+                              </span>
+                            ))}
+                        </div>
+                      </div>
+
+                      <div className="pt-3 border-t border-[#F1F1F4] flex items-center justify-between gap-3">
+                        <span className="text-[11px] text-[#71717A] inline-flex items-center gap-1">
+                          <Clock size={12} />
+                          Propuesta en menos de 24h
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/campaign/${camp.id}/match`)}
+                          className="min-h-[44px] md:min-h-0 px-4 py-2 rounded-full bg-[#1E1E24] hover:bg-black text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <span>Ver creadores</span>
+                          <ArrowRight size={13} />
+                        </button>
                       </div>
                     </div>
-
-                    <div className="pt-3 border-t border-[#F1F1F4] flex items-center justify-between gap-3">
-                      <span className="text-[11px] text-[#71717A] inline-flex items-center gap-1">
-                        <Clock size={12} />
-                        Propuesta en menos de 24h
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => navigate(`/campaign/${camp.id}/match`)}
-                        className="min-h-[44px] md:min-h-0 px-4 py-2 rounded-full bg-[#1E1E24] hover:bg-black text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-                      >
-                        <span>Ver creadores</span>
-                        <ArrowRight size={13} />
-                      </button>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
@@ -452,53 +636,74 @@ export default function BusinessPortal() {
               </div>
             ) : (
               <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                {creators.slice(0, 9).map((cr) => (
-                  <div
-                    key={cr.id}
-                    className="bg-white border border-[#E5E7EB] rounded-2xl p-4 flex flex-col justify-between gap-3"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="w-11 h-11 rounded-2xl lanzate-gradient text-white font-black text-xs flex items-center justify-center shrink-0">
-                        {(cr.name || 'CR').trim().slice(0, 2).toUpperCase()}
+                {creators.slice(0, 9).map((cr) => {
+                  const alreadyLinked = collaborations.some((c) => c.creatorId === cr.id);
+                  return (
+                    <div
+                      key={cr.id}
+                      className="bg-white border border-[#E5E7EB] rounded-2xl p-4 flex flex-col justify-between gap-3"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="w-11 h-11 rounded-2xl lanzate-gradient text-white font-black text-xs flex items-center justify-center shrink-0">
+                          {(cr.name || 'CR').trim().slice(0, 2).toUpperCase()}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-sm font-extrabold text-[#1E1E24] truncate">
+                            {cr.name}
+                          </p>
+                          <p className="text-xs font-bold text-[#5C2483] truncate">
+                            @{cr.handle}
+                          </p>
+                        </div>
                       </div>
-                      <div className="min-w-0">
-                        <p className="text-sm font-extrabold text-[#1E1E24] truncate">
-                          {cr.name}
-                        </p>
-                        <p className="text-xs font-bold text-[#5C2483] truncate">
-                          @{cr.handle}
-                        </p>
-                      </div>
-                    </div>
 
-                    <div className="flex flex-wrap gap-1.5 text-[11px]">
-                      <span className="px-2.5 py-1 rounded-full bg-[#F7F7F9] font-semibold text-[#1E1E24]">
-                        {cr.location}
-                      </span>
-                      <span className="px-2.5 py-1 rounded-full bg-[#F5EFFA] font-semibold text-[#5C2483]">
-                        {cr.specialty}
-                      </span>
-                      {cr.followers && (
-                        <span className="px-2.5 py-1 rounded-full bg-[#FDF2F7] font-bold text-[#ED1E79]">
-                          {cr.followers} seg.
+                      <div className="flex flex-wrap gap-1.5 text-[11px]">
+                        <span className="px-2.5 py-1 rounded-full bg-[#F7F7F9] font-semibold text-[#1E1E24]">
+                          {cr.location}
                         </span>
-                      )}
-                    </div>
+                        <span className="px-2.5 py-1 rounded-full bg-[#F5EFFA] font-semibold text-[#5C2483]">
+                          {cr.specialty}
+                        </span>
+                        {cr.followers && (
+                          <span className="px-2.5 py-1 rounded-full bg-[#FDF2F7] font-bold text-[#ED1E79]">
+                            {cr.followers} seg.
+                          </span>
+                        )}
+                      </div>
 
-                    <div className="pt-3 border-t border-[#F1F1F4] flex items-center justify-between">
-                      <span className="text-sm font-black text-[#1E1E24] tabular-nums">
-                        {cr.priceRange || `S/ ${cr.priceMin || 150}`}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => navigate(`/creator/${cr.id}`)}
-                        className="min-h-[44px] md:min-h-0 px-4 py-1.5 rounded-full bg-[#1E1E24] text-white hover:bg-black text-xs font-bold cursor-pointer"
-                      >
-                        Ver perfil
-                      </button>
+                      <div className="pt-3 border-t border-[#F1F1F4] flex items-center justify-between gap-2">
+                        <span className="text-sm font-black text-[#1E1E24] tabular-nums">
+                          {cr.priceRange || `S/ ${cr.priceMin || 150}`}
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => navigate(`/creator/${cr.id}`)}
+                            className="min-h-[44px] md:min-h-0 px-3 py-1.5 rounded-full border border-[#E5E7EB] hover:bg-[#F7F7F9] text-xs font-bold text-[#1E1E24] cursor-pointer"
+                          >
+                            Ficha
+                          </button>
+                          <button
+                            type="button"
+                            disabled={alreadyLinked || busyId === cr.id}
+                            onClick={() => handleInviteCreator(cr)}
+                            className={`min-h-[44px] md:min-h-0 px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer ${
+                              alreadyLinked
+                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 cursor-default'
+                                : 'bg-[#ED1E79] hover:bg-[#D41669] text-white'
+                            }`}
+                          >
+                            {alreadyLinked
+                              ? 'Elegido'
+                              : busyId === cr.id
+                                ? '...'
+                                : 'Elegir'}
+                          </button>
+                        </div>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
@@ -515,10 +720,10 @@ export default function BusinessPortal() {
                 </div>
                 <div>
                   <p className="text-[11px] font-bold uppercase tracking-wider text-[#52525B]">
-                    En garantía (Escrow)
+                    Reservado en garantía
                   </p>
                   <p className="text-xl font-black text-[#1E1E24] tabular-nums">
-                    S/ {totalBudget.toLocaleString('es-PE')}
+                    S/ {reservedSum.toLocaleString('es-PE')}
                   </p>
                 </div>
               </div>
@@ -528,7 +733,7 @@ export default function BusinessPortal() {
                   <span className="text-[#71717A] block">Liberado</span>
                   <span className="font-extrabold text-emerald-700 inline-flex items-center gap-1 tabular-nums">
                     <CheckCircle2 size={13} />
-                    S/ 0
+                    S/ {releasedSum.toLocaleString('es-PE')}
                   </span>
                 </div>
                 <a
@@ -543,56 +748,172 @@ export default function BusinessPortal() {
               </div>
             </div>
 
-            {/* Unified Delivery Approval Flow */}
-            <div className="bg-white border border-[#E5E7EB] rounded-3xl p-6 space-y-5">
-              <div>
-                <span className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full bg-[#FDF2F7] text-[#ED1E79] mb-2.5">
-                  <Video size={13} />
-                  Aprobación y liberación
-                </span>
-                <h2 className="text-lg sm:text-xl font-black text-[#1E1E24] mb-1">
-                  Tus videos por aprobar
+            {collaborations.length > 0 ? (
+              <div className="space-y-3">
+                <h2 className="text-lg font-black text-[#1E1E24]">
+                  Colaboraciones y entregas ({collaborations.length})
                 </h2>
-                <p className="text-xs sm:text-sm text-[#52525B]">
-                  Tu dinero solo se entrega al creador cuando revisas el video borrador y haces clic en aprobar.
-                </p>
-              </div>
 
-              <div className="grid sm:grid-cols-3 gap-2.5">
-                {[
-                  { title: '1. Creador graba', sub: 'Con tu brief aprobado' },
-                  { title: '2. Revisas aquí', sub: 'Pides cambios o das OK' },
-                  { title: '3. Pago liberado', sub: 'Se entrega al publicar' },
-                ].map((step) => (
+                {collaborations.map((col) => (
                   <div
-                    key={step.title}
-                    className="bg-[#FAFAFC] border border-[#E5E7EB] rounded-2xl p-3.5"
+                    key={col.id}
+                    className="bg-white border border-[#E5E7EB] rounded-2xl p-5 space-y-3.5"
                   >
-                    <p className="text-xs font-extrabold text-[#1E1E24] mb-0.5">{step.title}</p>
-                    <p className="text-[11px] text-[#52525B]">{step.sub}</p>
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <p className="text-xs font-bold text-[#52525B] mb-0.5">
+                          {col.brandName} · S/ {col.agreedPrice.toLocaleString('es-PE')}
+                        </p>
+                        <h3 className="text-base font-extrabold text-[#1E1E24]">
+                          {col.creatorName}{' '}
+                          <span className="text-[#5C2483] font-bold">@{col.creatorHandle}</span>
+                        </h3>
+                        {(col.creatorSpecialty || col.creatorLocation) && (
+                          <p className="text-xs text-[#52525B]">
+                            {col.creatorSpecialty} · {col.creatorLocation}
+                          </p>
+                        )}
+                      </div>
+
+                      <span
+                        className={`text-[11px] font-bold px-2.5 py-1 rounded-full shrink-0 ${
+                          col.status === 'approved'
+                            ? 'bg-emerald-50 text-emerald-700'
+                            : col.status === 'submitted'
+                              ? 'bg-[#FDF2F7] text-[#ED1E79]'
+                              : 'bg-[#F5EFFA] text-[#5C2483]'
+                        }`}
+                      >
+                        {col.status === 'applied' && 'Postuló a tu campaña'}
+                        {col.status === 'selected' && 'En grabación (Escrow activo)'}
+                        {col.status === 'changes_requested' && 'Ajustes solicitados'}
+                        {col.status === 'submitted' && 'Video listo para revisar'}
+                        {col.status === 'approved' && 'Aprobado · Pago liberado'}
+                      </span>
+                    </div>
+
+                    {col.status === 'applied' && (
+                      <div className="pt-2 border-t border-[#F1F1F4] flex flex-wrap items-center justify-between gap-3">
+                        <span className="text-xs text-[#52525B]">
+                          Acepta este creador para reservar S/ {col.agreedPrice} en garantía.
+                        </span>
+                        <button
+                          type="button"
+                          disabled={busyId === col.id}
+                          onClick={() => handleCollabAction(col.id, 'select')}
+                          className="min-h-[44px] px-4 py-2 rounded-full bg-[#ED1E79] hover:bg-[#D41669] text-white text-xs font-bold cursor-pointer"
+                        >
+                          {busyId === col.id ? 'Procesando...' : `Aceptar y reservar S/ ${col.agreedPrice}`}
+                        </button>
+                      </div>
+                    )}
+
+                    {(col.status === 'selected' || col.status === 'changes_requested') && (
+                      <p className="text-xs text-[#52525B] bg-[#FAFAFC] rounded-xl px-3.5 py-2.5 border border-[#E5E7EB]">
+                        {col.status === 'changes_requested'
+                          ? `Ajustes enviados: "${col.feedbackNote}". Esperando nueva entrega.`
+                          : 'El creador ya tiene el pago asegurado y está preparando tu video.'}
+                      </p>
+                    )}
+
+                    {col.status === 'submitted' && (
+                      <div className="pt-2 border-t border-[#F1F1F4] space-y-3">
+                        {col.videoUrl && (
+                          <a
+                            href={col.videoUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-2 text-xs font-extrabold text-[#5C2483] bg-[#F5EFFA] px-3.5 py-2 rounded-xl hover:underline"
+                          >
+                            <Video size={14} />
+                            <span>Ver borrador de video enviado</span>
+                            <ExternalLink size={12} />
+                          </a>
+                        )}
+
+                        <div className="flex flex-col sm:flex-row gap-2">
+                          <div className="relative flex-1">
+                            <MessageSquare
+                              size={14}
+                              className="absolute left-3 top-1/2 -translate-y-1/2 text-[#71717A]"
+                            />
+                            <input
+                              type="text"
+                              value={feedbackInputs[col.id] || ''}
+                              onChange={(e) =>
+                                setFeedbackInputs((prev) => ({
+                                  ...prev,
+                                  [col.id]: e.target.value,
+                                }))
+                              }
+                              placeholder="Nota opcional si deseas algún cambio..."
+                              className="w-full pl-9 pr-3 py-2.5 rounded-full border border-[#E5E7EB] bg-[#F7F7F9] text-xs text-[#1E1E24] focus:outline-none focus:border-[#5C2483]"
+                            />
+                          </div>
+                          <button
+                            type="button"
+                            disabled={busyId === col.id}
+                            onClick={() => handleCollabAction(col.id, 'request_changes')}
+                            className="min-h-[44px] md:min-h-0 px-4 py-2 rounded-full border border-[#E5E7EB] text-xs font-bold text-[#1E1E24] hover:bg-[#F7F7F9] cursor-pointer"
+                          >
+                            Pedir cambio
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busyId === col.id}
+                            onClick={() => handleCollabAction(col.id, 'approve_release')}
+                            className="min-h-[44px] md:min-h-0 px-4 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
+                          >
+                            {busyId === col.id ? 'Liberando...' : 'Aprobar y liberar pago'}
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
+            ) : (
+              /* Empty State with Clear 3-Step Flow */
+              <div className="bg-white border border-[#E5E7EB] rounded-3xl p-6 space-y-5">
+                <div>
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full bg-[#FDF2F7] text-[#ED1E79] mb-2.5">
+                    <Video size={13} />
+                    Aprobación y liberación
+                  </span>
+                  <h2 className="text-lg sm:text-xl font-black text-[#1E1E24] mb-1">
+                    Tus videos por aprobar
+                  </h2>
+                  <p className="text-xs sm:text-sm text-[#52525B]">
+                    Elige un creador o acepta una postulación para reservar el Escrow; solo se libera cuando apruebes el video borrador.
+                  </p>
+                </div>
 
-              {activeCampaign ? (
+                <div className="grid sm:grid-cols-3 gap-2.5">
+                  {[
+                    { title: '1. Eliges creador', sub: 'Reservas el pago en garantía' },
+                    { title: '2. Revisas borrador', sub: 'Pides cambios o das OK' },
+                    { title: '3. Pago liberado', sub: 'Se entrega al publicar' },
+                  ].map((step) => (
+                    <div
+                      key={step.title}
+                      className="bg-[#FAFAFC] border border-[#E5E7EB] rounded-2xl p-3.5"
+                    >
+                      <p className="text-xs font-extrabold text-[#1E1E24] mb-0.5">{step.title}</p>
+                      <p className="text-[11px] text-[#52525B]">{step.sub}</p>
+                    </div>
+                  ))}
+                </div>
+
                 <button
                   type="button"
-                  onClick={() => navigate(`/campaign/${activeCampaign.id}/match`)}
+                  onClick={() => selectTab('explorar')}
                   className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-full bg-[#ED1E79] hover:bg-[#D41669] text-white text-xs font-bold inline-flex items-center justify-center gap-2 cursor-pointer"
                 >
-                  <span>Elegir creadores para {activeCampaign.brand_name || activeCampaign.title}</span>
+                  <span>Explorar creadores ahora</span>
                   <ArrowRight size={14} />
                 </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => navigate('/create-campaign')}
-                  className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-full bg-[#ED1E79] text-white text-xs font-bold cursor-pointer"
-                >
-                  Crear primera campaña
-                </button>
-              )}
-            </div>
+              </div>
+            )}
           </div>
         )}
       </main>

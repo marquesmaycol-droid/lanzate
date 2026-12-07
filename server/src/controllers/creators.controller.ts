@@ -1,11 +1,11 @@
 import { Request, Response, NextFunction } from 'express';
-import { leadsRepository } from '../repositories/leads.repository.js';
+import { leadsRepository, sanitizeCreatorPublic } from '../repositories/leads.repository.js';
 import { notificationService } from '../services/notification.service.js';
 
 export const listCreators = async (_req: Request, res: Response, next: NextFunction) => {
   try {
     const data = await leadsRepository.listCreators();
-    res.json({ success: true, data });
+    res.json({ success: true, data: data.map(sanitizeCreatorPublic) });
   } catch (err) {
     next(err);
   }
@@ -17,7 +17,7 @@ export const getCreatorById = async (req: Request, res: Response, next: NextFunc
     if (!profile) {
       return res.status(404).json({ success: false, error: 'Creador no encontrado' });
     }
-    res.json({ success: true, data: profile });
+    res.json({ success: true, data: sanitizeCreatorPublic(profile) });
   } catch (err) {
     next(err);
   }

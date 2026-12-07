@@ -119,6 +119,23 @@ function fromCampaignRow(row: any): any {
   };
 }
 
+export function sanitizeCreatorPublic(creator: any): any {
+  if (!creator) return creator;
+  const { whatsapp: _w, email: _e, ...safe } = creator;
+  return safe;
+}
+
+export function sanitizeCampaignPublic(campaign: any): any {
+  if (!campaign) return campaign;
+  const {
+    contact_whatsapp: _cw,
+    contact_email: _ce,
+    notes: _n,
+    ...safe
+  } = campaign;
+  return safe;
+}
+
 /**
  * Repository abstracting lead & profile persistence.
  * Uses Supabase REST API when SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY are set;
@@ -326,6 +343,49 @@ export const leadsRepository = {
     db.campaigns.unshift(record);
     memoryDB.save();
     return record;
+  },
+
+  async lookupBusinessCampaigns(params: {
+    whatsapp?: string;
+    email?: string;
+    campaignId?: string;
+  }): Promise<any[]> {
+    const all = await this.listCampaigns();
+    const phoneKey = normalizePhone9(params.whatsapp);
+    const emailKey = (params.email || '').trim().toLowerCase();
+    const idKey = (params.campaignId || '').trim();
+
+    if (phoneKey.length < 6 && !emailKey && !idKey) return [];
+
+    return all.filter((c: any) => {
+      if (idKey && c.id === idKey) return true;
+      if (phoneKey.length >= 6 && normalizePhone9(c.contact_whatsapp) === phoneKey) return true;
+      if (emailKey && String(c.contact_email || '').trim().toLowerCase() === emailKey) return true;
+      return false;
+    });
+  },
+
+  async lookupCreatorAccount(params: {
+    handle?: string;
+    whatsapp?: string;
+    email?: string;
+    id?: string;
+  }): Promise<any | undefined> {
+    const all = await this.listCreators();
+    const handleKey = (params.handle || '').replace(/^@/, '').trim().toLowerCase();
+    const phoneKey = normalizePhone9(params.whatsapp);
+    const emailKey = (params.email || '').trim().toLowerCase();
+    const idKey = (params.id || '').trim();
+
+    if (!handleKey && phoneKey.length < 6 && !emailKey && !idKey) return undefined;
+
+    return all.find((cr: any) => {
+      if (idKey && cr.id === idKey) return true;
+      if (handleKey && String(cr.handle || '').replace(/^@/, '').trim().toLowerCase() === handleKey) return true;
+      if (phoneKey.length >= 6 && normalizePhone9(cr.whatsapp) === phoneKey) return true;
+      if (emailKey && String(cr.email || '').trim().toLowerCase() === emailKey) return true;
+      return false;
+    });
   },
 
   async getAllLeads() {

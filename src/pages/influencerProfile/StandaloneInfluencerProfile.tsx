@@ -130,7 +130,32 @@ export default function StandaloneInfluencerProfile({ influencerId: propInfluenc
   const mainPlatform = profile.social_accounts?.[0] || {};
   const formatNum = (num: number) => num >= 1000 ? (num / 1000).toFixed(1) + 'K' : num.toString();
 
-  const handleSelectForCampaign = () => {
+  const handleSelectForCampaign = async () => {
+    const targetCampaignId = campaignData?.id || businessAccount?.latestCampaignId;
+    if (businessAccount && targetCampaignId) {
+      try {
+        await fetch('/api/collaborations', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            campaignId: targetCampaignId,
+            campaignTitle: campaignData?.title || businessAccount.brandName,
+            brandName: businessAccount.brandName,
+            creatorId: profile.id,
+            creatorName: profile.headline,
+            creatorHandle: mainPlatform.handle || profile.user_id,
+            creatorSpecialty: profile.niches?.[0],
+            creatorLocation: profile.location?.city,
+            agreedPrice: Number(profile.price_per_publication || 150),
+            initiatedBy: 'business',
+          }),
+        });
+      } catch {
+        // Proceed to portal even if network hiccup
+      }
+      navigate('/negocio?tab=pagos');
+      return;
+    }
     if (businessAccount) {
       navigate('/negocio?tab=pagos');
       return;

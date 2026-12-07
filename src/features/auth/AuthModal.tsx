@@ -68,17 +68,18 @@ export default function AuthModal({
       setGoogleWelcome(null);
       try {
         if (tab === 'entrepreneur') {
-          const res = await fetch('/api/campaigns');
+          const res = await fetch('/api/auth/lookup', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ role: 'entrepreneur', email: emailKey }),
+          });
           const json = await res.json();
-          const list = Array.isArray(json?.data) ? json.data : [];
-          const matches = list.filter(
-            (c: any) => String(c.contact_email || '').trim().toLowerCase() === emailKey
-          );
+          const matches = Array.isArray(json?.data) ? json.data : [];
           if (matches.length > 0) {
             const first = matches[0];
             setBusinessAccount({
               brandName: first.brand_name || first.title || user.name,
-              whatsapp: first.contact_whatsapp || '',
+              whatsapp: '',
               email: user.email,
               latestCampaignId: first.id,
             });
@@ -87,14 +88,15 @@ export default function AuthModal({
             setGoogleWelcome({ name: user.name, email: user.email });
           }
         } else {
-          const res = await fetch('/api/creators');
+          const res = await fetch('/api/auth/lookup', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ role: 'influencer', email: emailKey }),
+          });
           const json = await res.json();
-          const list = Array.isArray(json?.data) ? json.data : [];
-          const match = list.find(
-            (cr: any) => String(cr.email || '').trim().toLowerCase() === emailKey
-          );
+          const match = json?.data || null;
           if (match) {
-            setCreatorAccount(match);
+            setCreatorAccount({ ...match, email: user.email });
             setFoundCreator(match);
           } else {
             setGoogleWelcome({ name: user.name, email: user.email });
@@ -148,12 +150,13 @@ export default function AuthModal({
           setLoading(false);
           return;
         }
-        const res = await fetch('/api/campaigns');
+        const res = await fetch('/api/auth/lookup', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ role: 'entrepreneur', whatsapp }),
+        });
         const json = await res.json();
-        const list = Array.isArray(json?.data) ? json.data : [];
-        const matches = list.filter(
-          (c: any) => normalizePhone(c.contact_whatsapp) === phoneKey
-        );
+        const matches = Array.isArray(json?.data) ? json.data : [];
         if (matches.length === 0) {
           setError('No encontramos campañas con ese WhatsApp todavía.');
           setFoundCampaigns(null);
@@ -161,8 +164,7 @@ export default function AuthModal({
           const first = matches[0];
           setBusinessAccount({
             brandName: first.brand_name || first.title || 'Mi Marca',
-            whatsapp: first.contact_whatsapp || whatsapp,
-            email: first.contact_email || undefined,
+            whatsapp: whatsapp.trim(),
             latestCampaignId: first.id,
           });
           setFoundCampaigns(matches);
@@ -175,19 +177,25 @@ export default function AuthModal({
           setLoading(false);
           return;
         }
-        const res = await fetch('/api/creators');
+        const res = await fetch('/api/auth/lookup', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            role: 'influencer',
+            handle: cleanHandle,
+            whatsapp,
+          }),
+        });
         const json = await res.json();
-        const list = Array.isArray(json?.data) ? json.data : [];
-        const match = list.find(
-          (cr: any) =>
-            (cleanHandle && String(cr.handle || '').toLowerCase() === cleanHandle) ||
-            (phoneKey.length >= 6 && normalizePhone(cr.whatsapp) === phoneKey)
-        );
+        const match = json?.data || null;
         if (!match) {
           setError('No encontramos un perfil con esos datos todavía.');
           setFoundCreator(null);
         } else {
-          setCreatorAccount(match);
+          setCreatorAccount({
+            ...match,
+            ...(phoneKey.length >= 6 ? { whatsapp: whatsapp.trim() } : {}),
+          });
           setFoundCreator(match);
         }
       }
