@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import {
@@ -14,7 +14,7 @@ import {
   Sparkles,
   Lock,
 } from 'lucide-react';
-import { UserRole } from '@entities/store';
+import { UserRole, useAppStore } from '@entities/store';
 import BrandLogo from '@shared/ui/BrandLogo';
 import GoogleSignInButton from '@shared/ui/GoogleSignInButton';
 
@@ -38,13 +38,64 @@ export default function AuthModal({
   setRole,
 }: AuthModalProps) {
   const navigate = useNavigate();
-  const [tab, setTab] = useState<'entrepreneur' | 'influencer'>('entrepreneur');
+  const storeRole = useAppStore((s) => s.role);
+  const [tab, setTab] = useState<'entrepreneur' | 'influencer'>(storeRole);
   const [whatsapp, setWhatsapp] = useState('');
   const [handle, setHandle] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [foundCampaigns, setFoundCampaigns] = useState<any[] | null>(null);
   const [foundCreator, setFoundCreator] = useState<any | null>(null);
+  const lastLookupRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    setTab(storeRole);
+  }, [storeRole]);
+
+  const handleGoogleLoginLookup = useCallback(
+    async (user: { email: string; name: string }) => {
+      const emailKey = (user.email || '').trim().toLowerCase();
+      if (!emailKey) return;
+      const lookupKey = `${tab}:${emailKey}`;
+      if (lastLookupRef.current === lookupKey) return;
+      lastLookupRef.current = lookupKey;
+
+      setLoading(true);
+      setError(null);
+      try {
+        if (tab === 'entrepreneur') {
+          const res = await fetch('/api/campaigns');
+          const json = await res.json();
+          const list = Array.isArray(json?.data) ? json.data : [];
+          const matches = list.filter(
+            (c: any) => String(c.contact_email || '').trim().toLowerCase() === emailKey
+          );
+          if (matches.length > 0) {
+            setFoundCampaigns(matches);
+          } else {
+            setError(`Conectado con ${user.email}. Aún no tienes campañas registradas con este correo.`);
+          }
+        } else {
+          const res = await fetch('/api/creators');
+          const json = await res.json();
+          const list = Array.isArray(json?.data) ? json.data : [];
+          const match = list.find(
+            (cr: any) => String(cr.email || '').trim().toLowerCase() === emailKey
+          );
+          if (match) {
+            setFoundCreator(match);
+          } else {
+            setError(`Conectado con ${user.email}. Aún no tienes perfil de creador con este correo.`);
+          }
+        }
+      } catch {
+        setError('No pudimos consultar tus registros con Google. Intenta por WhatsApp.');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [tab]
+  );
 
   useEffect(() => {
     if (!isOpen) return;
@@ -263,7 +314,7 @@ export default function AuthModal({
               ) : (
                 /* Login Form */
                 <form onSubmit={handleLogin} className="space-y-4">
-                  <GoogleSignInButton />
+                  <GoogleSignInButton intent="auth-modal" onSuccess={handleGoogleLoginLookup} />
 
                   <div className="flex items-center gap-3 text-[11px] font-semibold text-[#71717A]">
                     <div className="flex-1 h-[1px] bg-[#E5E7EB]" />

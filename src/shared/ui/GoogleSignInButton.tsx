@@ -1,36 +1,94 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { CheckCircle2, LogOut } from 'lucide-react';
+import { useAppStore } from '@entities/store';
+import {
+  GoogleAuthUser,
+  OAuthIntent,
+  startGoogleOAuth,
+} from '@shared/lib/supabaseAuth';
 
 interface GoogleSignInButtonProps {
   label?: string;
-  onSuccess?: (user: { name: string; email: string; avatar?: string }) => void;
+  intent?: OAuthIntent;
+  onBeforeRedirect?: () => void;
+  onSuccess?: (user: GoogleAuthUser) => void;
 }
 
 /**
- * Clean Google OAuth trigger button.
- * Ready to connect to Supabase Auth (`VITE_SUPABASE_URL` + `VITE_SUPABASE_ANON_KEY`)
- * once configured in environment variables.
+ * Google OAuth button backed by Supabase Auth (`/auth/v1/authorize`).
+ * Automatically displays the connected Google profile once signed in
+ * and triggers `onSuccess` to autofill forms or search accounts.
  */
 export default function GoogleSignInButton({
   label = 'Continuar con Google',
+  intent = 'auth-modal',
+  onBeforeRedirect,
+  onSuccess,
 }: GoogleSignInButtonProps) {
+  const role = useAppStore((s) => s.role);
+  const googleUser = useAppStore((s) => s.googleUser);
+  const setGoogleUser = useAppStore((s) => s.setGoogleUser);
+  const oauthError = useAppStore((s) => s.oauthError);
+  const setOAuthError = useAppStore((s) => s.setOAuthError);
+
   const [notice, setNotice] = useState(false);
 
-  const handleClick = () => {
-    const supabaseUrl = (import.meta as any).env?.VITE_SUPABASE_URL;
-    if (!supabaseUrl) {
-      setNotice(true);
-      return;
+  useEffect(() => {
+    if (googleUser && onSuccess) {
+      onSuccess(googleUser);
     }
-    // When Supabase is configured, redirect to Google OAuth endpoint
-    window.location.href = `${supabaseUrl}/auth/v1/authorize?provider=google&redirect_to=${encodeURIComponent(window.location.origin)}`;
+  }, [googleUser, onSuccess]);
+
+  const handleClick = () => {
+    setOAuthError(null);
+    onBeforeRedirect?.();
+    const started = startGoogleOAuth(intent, role);
+    if (!started) {
+      setNotice(true);
+    }
   };
+
+  if (googleUser) {
+    return (
+      <div className="flex items-center justify-between gap-2.5 rounded-2xl bg-emerald-50 border border-emerald-200 px-3.5 py-2.5">
+        <div className="flex items-center gap-2.5 min-w-0">
+          {googleUser.avatar ? (
+            <img
+              src={googleUser.avatar}
+              alt={googleUser.name}
+              className="w-7 h-7 rounded-full object-cover border border-emerald-200 shrink-0"
+            />
+          ) : (
+            <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+          )}
+          <div className="min-w-0">
+            <p className="text-xs font-extrabold text-[#1E1E24] truncate">
+              {googleUser.name}
+            </p>
+            <p className="text-[11px] font-medium text-emerald-700 truncate">
+              {googleUser.email}
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setGoogleUser(null)}
+          className="inline-flex items-center gap-1 text-[11px] font-bold text-[#52525B] hover:text-[#1E1E24] px-2.5 py-1.5 rounded-full bg-white border border-[#E5E7EB] shrink-0 cursor-pointer"
+        >
+          <LogOut className="w-3 h-3" />
+          <span>Cambiar</span>
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-1.5">
       <button
         type="button"
         onClick={handleClick}
-        className="w-full py-3 px-4 rounded-full bg-white border border-[#E5E7EB] hover:bg-[#F9FAFB] hover:border-[#D4D4D8] text-[#1E1E24] text-xs font-bold flex items-center justify-center gap-2.5 transition-colors cursor-pointer shadow-2xs"
+        className="w-full min-h-[44px] py-3 px-4 rounded-full bg-white border border-[#E5E7EB] hover:bg-[#F9FAFB] hover:border-[#D4D4D8] text-[#1E1E24] text-xs font-bold flex items-center justify-center gap-2.5 transition-colors cursor-pointer shadow-2xs"
       >
         <svg viewBox="0 0 24 24" className="w-4 h-4 shrink-0" aria-hidden="true">
           <path
@@ -52,9 +110,14 @@ export default function GoogleSignInButton({
         </svg>
         <span>{label}</span>
       </button>
+      {oauthError && (
+        <p className="text-[11px] text-rose-600 font-semibold text-center">
+          {oauthError}
+        </p>
+      )}
       {notice && (
         <p className="text-[11px] text-[#5C2483] font-semibold text-center">
-          Acceso con Google listo para activar con Supabase. Completa tus datos abajo en 30 segundos.
+          Acceso con Google disponible al configurar VITE_SUPABASE_URL. Completa tus datos abajo en 30 segundos.
         </p>
       )}
     </div>

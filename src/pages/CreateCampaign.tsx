@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { RUBROS, Rubro } from '../constants/rubros';
 import { REGIONS, Region } from '../constants/regions';
@@ -41,6 +41,68 @@ export default function CreateCampaign() {
   const [notes, setNotes] = useState('');
   const [submittedCampaignId, setSubmittedCampaignId] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
+
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem('lanzate_campaign_draft');
+      if (!raw) return;
+      const draft = JSON.parse(raw);
+      if (draft.productService) setProductService(draft.productService);
+      if (draft.region) setRegion(draft.region);
+      if (draft.objective) setObjective(draft.objective);
+      if (Array.isArray(draft.platforms)) setPlatforms(draft.platforms);
+      if (typeof draft.budget === 'number') setBudget(draft.budget);
+      if (draft.brandName) setBrandName(draft.brandName);
+      if (draft.brandSocial) setBrandSocial(draft.brandSocial);
+      if (draft.contactWhatsapp) setContactWhatsapp(draft.contactWhatsapp);
+      if (draft.contactEmail) setContactEmail(draft.contactEmail);
+      if (draft.notes) setNotes(draft.notes);
+      if (draft.step) setStep(draft.step);
+      sessionStorage.removeItem('lanzate_campaign_draft');
+    } catch {
+      // Ignore draft restore errors
+    }
+  }, []);
+
+  const saveDraftBeforeOAuth = useCallback(() => {
+    try {
+      sessionStorage.setItem(
+        'lanzate_campaign_draft',
+        JSON.stringify({
+          step: 3,
+          productService,
+          region,
+          objective,
+          platforms,
+          budget,
+          brandName,
+          brandSocial,
+          contactWhatsapp,
+          contactEmail,
+          notes,
+        })
+      );
+    } catch {
+      // Ignore storage errors
+    }
+  }, [
+    productService,
+    region,
+    objective,
+    platforms,
+    budget,
+    brandName,
+    brandSocial,
+    contactWhatsapp,
+    contactEmail,
+    notes,
+  ]);
+
+  const handleGoogleAutofill = useCallback((user: { name: string; email: string }) => {
+    if (user.email) {
+      setContactEmail((prev) => prev || user.email);
+    }
+  }, []);
 
   const isStep1Valid = productService !== '' && region !== '' && objective !== '';
   const isStep2Valid = platforms.length > 0;
@@ -221,7 +283,12 @@ export default function CreateCampaign() {
       </div>
 
       <div className="space-y-4 flex-1">
-        <GoogleSignInButton label="Autocompletar con Google" />
+        <GoogleSignInButton
+          intent="create-campaign"
+          label="Autocompletar con Google"
+          onBeforeRedirect={saveDraftBeforeOAuth}
+          onSuccess={handleGoogleAutofill}
+        />
 
         <div>
           <FieldLabel text="5. NOMBRE DE TU EMPRENDIMIENTO *" />

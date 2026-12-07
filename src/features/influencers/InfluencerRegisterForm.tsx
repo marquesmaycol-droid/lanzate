@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   X,
@@ -72,6 +72,14 @@ export default function InfluencerRegisterForm({
   });
 
   const [errors, setErrors] = useState<Record<string, string>>({});
+
+  const handleGoogleAutofill = useCallback((user: { name: string; email: string }) => {
+    setFormData((prev) => ({
+      ...prev,
+      name: prev.name || user.name || '',
+      email: prev.email || user.email || '',
+    }));
+  }, []);
 
   if (!isOpen) return null;
 
@@ -213,7 +221,11 @@ export default function InfluencerRegisterForm({
               <div className="p-6 overflow-y-auto space-y-5 text-left flex-1">
                 {step === 1 ? (
                   <>
-                    <GoogleSignInButton label="Completar rápido con Google" />
+                    <GoogleSignInButton
+                      intent="creator-register"
+                      label="Completar rápido con Google"
+                      onSuccess={handleGoogleAutofill}
+                    />
 
                     <div className="flex items-center gap-3 text-[11px] font-semibold text-[#71717A]">
                       <div className="flex-1 h-[1px] bg-[#E5E7EB]" />
