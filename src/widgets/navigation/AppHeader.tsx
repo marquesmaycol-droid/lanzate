@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import BrandLogo from '@shared/ui/BrandLogo';
 import { useAppStore } from '@entities/store';
+import { BRAND_CONFIG } from '@shared/config/brand';
 
 export interface BreadcrumbItem {
   label: string;
@@ -241,7 +242,7 @@ export default function AppHeader({
                   </Link>
 
                   <a
-                    href="https://wa.me/51900000000"
+                    href={BRAND_CONFIG.whatsappUrl}
                     target="_blank"
                     rel="noreferrer"
                     onClick={() => setMenuOpen(false)}

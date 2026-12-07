@@ -10,9 +10,7 @@ export default function WizardHeader({ step }: WizardHeaderProps) {
   const navigate = useNavigate();
 
   const handleClose = () => {
-    if (window.confirm('¿Descartar campaña?')) {
-      navigate('/');
-    }
+    navigate('/');
   };
 
   return (

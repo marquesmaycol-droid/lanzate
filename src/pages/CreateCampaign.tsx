@@ -369,7 +369,7 @@ export default function CreateCampaign() {
   );
 
   return (
-    <div className="fixed inset-0 bg-[#4B5563]/60 backdrop-blur-md z-[100] flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
+    <div className="fixed inset-0 bg-black/55 backdrop-blur-xs z-[100] flex items-start sm:items-center justify-center p-3 sm:p-6 overflow-y-auto">
       <div className="bg-white w-full max-w-[680px] min-h-[540px] rounded-[32px] shadow-2xl shadow-black/20 flex flex-col relative my-auto animate-in zoom-in-95 duration-200 ring-1 ring-white/20">
         <WizardHeader step={submittedCampaignId ? 3 : step} />
         <main className="flex-1 w-full px-6 sm:px-12 pt-2 pb-10 flex flex-col">

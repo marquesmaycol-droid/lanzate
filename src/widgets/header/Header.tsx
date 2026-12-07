@@ -127,7 +127,7 @@ export default function Header({ role, setRole, onLaunchCampaign, onOpenAdmin }:
             type="button"
             aria-label="Abrir menú"
             onClick={() => setMobileOpen(!mobileOpen)}
-            className="lg:hidden p-2 rounded-xl border border-[#E5E7EB] text-[#1E1E24] hover:bg-[#F7F7F9]"
+            className="lg:hidden w-11 h-11 rounded-full border border-[#E5E7EB] text-[#1E1E24] hover:bg-[#F7F7F9] flex items-center justify-center cursor-pointer"
           >
             {mobileOpen ? <X size={18} /> : <Menu size={18} />}
           </button>

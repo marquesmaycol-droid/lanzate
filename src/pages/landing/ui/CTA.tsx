@@ -1,6 +1,7 @@
 import Button from '@shared/ui/Button';
 import { ArrowRight, MessageCircle } from 'lucide-react';
 import { UserRole } from '@entities/store';
+import { BRAND_CONFIG } from '@shared/config/brand';
 
 interface CTAProps {
   role: UserRole;
@@ -36,7 +37,7 @@ export default function CTA({ role, onLaunchCampaign }: CTAProps) {
                 <ArrowRight size={16} strokeWidth={2.2} />
               </Button>
               <a
-                href="https://wa.me/51900000000"
+                href={BRAND_CONFIG.whatsappUrl}
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center gap-2 px-5 py-3 text-sm font-bold text-white hover:text-white/80 transition-colors"

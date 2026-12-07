@@ -171,9 +171,45 @@ export default function MatchResults() {
   }, [matches, campaign, igvEnabled, filterBudget, filterLocal, filterFavorites, sortBy, favorites, advActiveCount, advPlats, advBudget, advER, advRating]);
 
   if (loading && !campaign) {
-    return <div className="min-h-screen bg-[#FAFAFB] flex items-center justify-center font-wizard text-[#1E1B4B] font-bold">Cargando Workspace...</div>;
+    return (
+      <div className="min-h-screen bg-[#FAFBFD] p-6 max-w-6xl mx-auto space-y-6">
+        <div className="h-14 rounded-2xl bg-gray-200/70 animate-pulse" />
+        <div className="h-24 rounded-3xl bg-gray-200/60 animate-pulse" />
+        <div className="grid md:grid-cols-3 gap-5">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="h-72 rounded-3xl bg-gray-200/70 animate-pulse" />
+          ))}
+        </div>
+      </div>
+    );
   }
-  if (!campaign) return <div className="min-h-screen bg-[#FAFAFB] flex items-center justify-center">Campaña no encontrada</div>;
+
+  if (!campaign) {
+    return (
+      <div className="min-h-screen bg-white flex flex-col items-center justify-center p-6 text-center gap-4">
+        <h2 className="text-xl font-black text-[#1E1E24]">No encontramos esta campaña</h2>
+        <p className="text-sm text-[#52525B] max-w-sm">
+          Puede haber expirado o el enlace no es válido. Crea una nueva solicitud en 2 minutos.
+        </p>
+        <div className="flex gap-3">
+          <button
+            type="button"
+            onClick={() => navigate('/create-campaign')}
+            className="px-6 py-3 rounded-full bg-[#ED1E79] text-white text-sm font-bold cursor-pointer"
+          >
+            Crear nueva campaña
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate('/')}
+            className="px-6 py-3 rounded-full border border-[#E5E7EB] text-[#1E1E24] text-sm font-bold cursor-pointer"
+          >
+            Volver al inicio
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   const comparedCreators = matches.filter(m =>compared.has(m.profile.id));
 
@@ -259,7 +295,7 @@ export default function MatchResults() {
                   setSearchCategory(rubro);
                   void fetchData(searchRegion, rubro);
                 }}
-                className={`px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap transition-colors cursor-pointer border ${
+                className={`px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap transition-colors cursor-pointer border ${
                   active
                     ? 'bg-[#ED1E79] text-white border-[#ED1E79]'
                     : 'bg-white text-[#52525B] border-[#E5E7EB] hover:text-[#1E1E24]'

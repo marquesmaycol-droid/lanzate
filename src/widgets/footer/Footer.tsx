@@ -1,6 +1,7 @@
-import { Instagram, Lock } from 'lucide-react';
+import { Lock } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import BrandLogo from '@shared/ui/BrandLogo';
+import { BRAND_CONFIG } from '@shared/config/brand';
 
 interface FooterProps {
   onOpenAdmin?: () => void;
@@ -18,21 +19,6 @@ export default function Footer({ onOpenAdmin }: FooterProps) {
             <p className="text-xs text-[#52525B] max-w-sm leading-relaxed mb-4 font-medium">
               Conectamos marcas locales en Perú con creadores de contenido verificados mediante campañas transparentes y acompañamiento directo.
             </p>
-            <div className="flex items-center gap-2">
-              <a
-                href="#"
-                aria-label="Instagram"
-                className="p-2 hover:bg-[#F7F7F9] rounded-full transition-colors text-[#1E1E24]"
-              >
-                <Instagram size={16} strokeWidth={1.75} />
-              </a>
-              <a
-                href="#"
-                className="px-2.5 py-1 hover:bg-[#F7F7F9] rounded-full transition-colors text-[11px] font-bold text-[#1E1E24]"
-              >
-                TikTok
-              </a>
-            </div>
           </div>
 
           <div>
@@ -47,8 +33,8 @@ export default function Footer({ onOpenAdmin }: FooterProps) {
           <div>
             <h4 className="font-bold text-xs uppercase tracking-wider text-[#1E1E24] mb-3">Acceso</h4>
             <div className="flex flex-col gap-2.5 text-xs text-[#52525B]">
-              <a href="https://wa.me/51900000000" target="_blank" rel="noreferrer" className="hover:text-[#1E1E24] transition-colors">
-                Soporte WhatsApp
+              <a href={BRAND_CONFIG.whatsappUrl} target="_blank" rel="noreferrer" className="hover:text-[#1E1E24] transition-colors font-semibold">
+                WhatsApp ({BRAND_CONFIG.whatsappDisplay})
               </a>
               <Link to="/admin" className="hover:text-[#5C2483] font-semibold transition-colors inline-flex items-center gap-1.5">
                 <Lock size={12} strokeWidth={1.75} />
