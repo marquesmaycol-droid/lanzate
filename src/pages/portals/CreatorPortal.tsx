@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import {
   Compass,
   Briefcase,
-  ShieldCheck,
   User,
   MapPin,
   Sparkles,
@@ -15,6 +14,7 @@ import {
   Video,
   Lock,
   ExternalLink,
+  ShieldCheck,
 } from 'lucide-react';
 import { useAppStore } from '@entities/store';
 import PortalHeader, { PortalTabItem } from '@widgets/navigation/PortalHeader';
@@ -24,7 +24,7 @@ import InfluencerRegisterForm from '@features/influencers/InfluencerRegisterForm
 import BrandLogo from '@shared/ui/BrandLogo';
 import { BRAND_CONFIG } from '@shared/config/brand';
 
-type CreatorTab = 'oportunidades' | 'trabajos' | 'cobros' | 'perfil';
+type CreatorTab = 'oportunidades' | 'trabajos' | 'perfil';
 
 function normalizePhone(val?: string): string {
   return (val || '').replace(/\D/g, '').slice(-9);
@@ -33,10 +33,9 @@ function normalizePhone(val?: string): string {
 const APPLICATIONS_STORAGE_KEY = 'lanzate_creator_applications';
 
 const CREATOR_TABS: PortalTabItem<CreatorTab>[] = [
-  { id: 'oportunidades', label: 'Oportunidades', icon: Compass },
-  { id: 'trabajos', label: 'Mis Trabajos', icon: Briefcase },
-  { id: 'cobros', label: 'Mis Cobros', icon: ShieldCheck },
-  { id: 'perfil', label: 'Mi Perfil', icon: User },
+  { id: 'oportunidades', label: 'Ofertas', icon: Compass },
+  { id: 'trabajos', label: 'Trabajos y Cobros', icon: Briefcase },
+  { id: 'perfil', label: 'Perfil', icon: User },
 ];
 
 export default function CreatorPortal() {
@@ -320,11 +319,11 @@ export default function CreatorPortal() {
   }
 
   return (
-    <div className="min-h-screen bg-[#FAFBFD] text-[#1E1E24] font-sans pb-28 lg:pb-12">
+    <div className="min-h-screen bg-[#FAFBFD] text-[#1E1E24] font-sans pb-32 lg:pb-12">
       <PortalHeader
         portalType="creator"
-        displayName={`@${creatorAccount.handle}`}
-        subtitle={`${creatorAccount.specialty} · ${creatorAccount.location}`}
+        displayName={creatorAccount.name}
+        subtitle={`@${creatorAccount.handle} · ${creatorAccount.location}`}
         tabs={CREATOR_TABS}
         activeTab={activeTab}
         onSelectTab={setActiveTab}
@@ -338,53 +337,17 @@ export default function CreatorPortal() {
         }}
       />
 
-      <main className="container-custom px-4 sm:px-6 py-7 space-y-6">
-        {/* Status Banner */}
-        <div className="bg-white border border-[#E5E7EB] rounded-3xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5">
-            <div className="w-12 h-12 rounded-2xl bg-[#5C2483] text-white font-black text-sm flex items-center justify-center shrink-0">
-              {creatorAccount.name.slice(0, 2).toUpperCase()}
-            </div>
-            <div>
-              <div className="flex flex-wrap items-center gap-2 mb-0.5">
-                <h1 className="text-base sm:text-lg font-black text-[#1E1E24]">
-                  Hola, {creatorAccount.name}
-                </h1>
-                <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#F5EFFA] text-[#5C2483]">
-                  <CheckCircle2 size={11} />
-                  Perfil activo
-                </span>
-              </div>
-              <p className="text-xs text-[#52525B]">
-                {creatorAccount.location} · {creatorAccount.specialty} · Tarifa base{' '}
-                <strong className="text-[#1E1E24]">
-                  S/ {creatorAccount.priceMin || 150}
-                </strong>
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 text-xs">
-            <span className="px-3 py-1.5 rounded-xl bg-[#F7F7F9] font-bold text-[#1E1E24] tabular-nums">
-              {appliedIds.length} postulaciones
-            </span>
-            <span className="px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 font-bold inline-flex items-center gap-1">
-              <ShieldCheck size={14} />
-              Cobro protegido
-            </span>
-          </div>
-        </div>
-
-        {/* TAB 1: OPORTUNIDADES */}
+      <main className="container-custom px-4 sm:px-6 py-6 space-y-5">
+        {/* TAB 1: OFERTAS (Above the fold direct to campaigns, zero banner bloat) */}
         {activeTab === 'oportunidades' && (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="text-xl font-black text-[#1E1E24]">
+                <h1 className="text-xl sm:text-2xl font-black text-[#1E1E24]">
                   Campañas buscando creadores
-                </h2>
+                </h1>
                 <p className="text-xs sm:text-sm text-[#52525B]">
-                  Postula a marcas compatibles con tu ciudad y estilo.
+                  Tu zona: <strong className="text-[#1E1E24]">{creatorAccount.location}</strong> · Postula con 1 toque.
                 </p>
               </div>
 
@@ -405,7 +368,7 @@ export default function CreatorPortal() {
                     filterMode === 'recommended' ? 'bg-[#5C2483] text-white' : 'text-[#52525B]'
                   }`}
                 >
-                  Para tu perfil
+                  Para ti
                 </button>
               </div>
             </div>
@@ -447,7 +410,7 @@ export default function CreatorPortal() {
                             {camp.isRecommended && (
                               <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#F5EFFA] text-[#5C2483]">
                                 <Sparkles size={11} />
-                                Match con tu perfil
+                                Para tu perfil
                               </span>
                             )}
                             <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#F7F7F9] text-[#52525B]">
@@ -456,7 +419,7 @@ export default function CreatorPortal() {
                             </span>
                           </div>
                           <span className="text-xs font-black text-[#1E1E24] bg-[#F7F7F9] px-2.5 py-1 rounded-lg tabular-nums shrink-0">
-                            Presupuesto S/ {Number(camp.estimated_budget || 0).toLocaleString('es-PE')}
+                            S/ {Number(camp.estimated_budget || 0).toLocaleString('es-PE')}
                           </span>
                         </div>
 
@@ -464,8 +427,7 @@ export default function CreatorPortal() {
                           {camp.brand_name || camp.title}
                         </h3>
                         <p className="text-xs text-[#52525B] mb-3">
-                          Rubro: <strong>{camp.category || camp.product_service}</strong> · Objetivo:{' '}
-                          <span className="capitalize">{camp.objective}</span>
+                          Rubro: <strong>{camp.category || camp.product_service}</strong>
                         </p>
 
                         <div className="flex flex-wrap gap-1.5">
@@ -486,11 +448,12 @@ export default function CreatorPortal() {
                         {isApplied ? (
                           <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700">
                             <CheckCircle2 size={15} />
-                            Postulación enviada
+                            Postulado
                           </span>
                         ) : (
-                          <span className="text-[11px] text-[#71717A]">
-                            Pago protegido antes de grabar
+                          <span className="text-[11px] text-[#71717A] inline-flex items-center gap-1">
+                            <ShieldCheck size={12} className="text-[#5C2483]" />
+                            Pago protegido
                           </span>
                         )}
 
@@ -504,7 +467,7 @@ export default function CreatorPortal() {
                               : 'bg-[#5C2483] hover:bg-[#4A1C6B] text-white'
                           }`}
                         >
-                          <span>{isApplied ? 'Postulado' : 'Postularme'}</span>
+                          <span>{isApplied ? 'Listo' : 'Postularme'}</span>
                           {!isApplied && <ArrowRight size={13} />}
                         </button>
                       </div>
@@ -516,115 +479,110 @@ export default function CreatorPortal() {
           </div>
         )}
 
-        {/* TAB 2: MIS TRABAJOS */}
+        {/* TAB 2: TRABAJOS Y COBROS UNIFICADO */}
         {activeTab === 'trabajos' && (
-          <div className="space-y-4">
-            <div>
-              <h2 className="text-xl font-black text-[#1E1E24]">Mis Trabajos y Postulaciones</h2>
-              <p className="text-xs sm:text-sm text-[#52525B]">
-                Haz seguimiento de cada campaña a la que postulaste.
-              </p>
+          <div className="max-w-3xl space-y-5">
+            {/* Compact Earnings & Escrow Strip */}
+            <div className="bg-white border border-[#E5E7EB] rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-[#F5EFFA] text-[#5C2483] flex items-center justify-center shrink-0">
+                  <Lock size={18} />
+                </div>
+                <div>
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#52525B]">
+                    Tu tarifa base asegurada
+                  </p>
+                  <p className="text-xl font-black text-[#1E1E24] tabular-nums">
+                    S/ {creatorAccount.priceMin || 150}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-4 text-xs">
+                <div>
+                  <span className="text-[#71717A] block">Por liberar</span>
+                  <span className="font-extrabold text-[#ED1E79] tabular-nums">S/ 0</span>
+                </div>
+                <div>
+                  <span className="text-[#71717A] block">Cobrado</span>
+                  <span className="font-extrabold text-emerald-700 tabular-nums">S/ 0</span>
+                </div>
+              </div>
             </div>
 
-            {appliedCampaigns.length === 0 ? (
-              <div className="bg-white border border-[#E5E7EB] rounded-3xl p-8 text-center max-w-xl">
-                <p className="text-base font-extrabold text-[#1E1E24] mb-1">
-                  Todavía no has postulado a ninguna campaña
-                </p>
-                <p className="text-xs text-[#52525B] mb-5">
-                  Explora las oportunidades activas y postula con un toque para que nuestro equipo te conecte con la marca.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('oportunidades')}
-                  className="min-h-[44px] px-5 py-2.5 rounded-full bg-[#5C2483] text-white text-xs font-bold cursor-pointer"
-                >
-                  Ver oportunidades
-                </button>
-              </div>
-            ) : (
-              <div className="grid md:grid-cols-2 gap-4">
-                {appliedCampaigns.map((camp) => (
-                  <div
-                    key={camp.id}
-                    className="bg-white border border-[#E5E7EB] rounded-2xl p-5 space-y-3"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <h3 className="text-sm font-extrabold text-[#1E1E24]">
-                        {camp.brand_name || camp.title}
-                      </h3>
-                      <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#F5EFFA] text-[#5C2483]">
-                        <Clock size={11} />
-                        En revisión
-                      </span>
-                    </div>
-                    <p className="text-xs text-[#52525B]">
-                      {camp.category || camp.product_service} · {camp.region}
-                    </p>
-                    <a
-                      href={`${BRAND_CONFIG.whatsappUrl}?text=${encodeURIComponent(
-                        `Hola Lánzate, soy @${creatorAccount.handle} y postulé a la campaña "${
-                          camp.brand_name || camp.title
-                        }".`
-                      )}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#5C2483] hover:underline"
-                    >
-                      <span>Confirmar por WhatsApp</span>
-                      <ExternalLink size={12} />
-                    </a>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* TAB 3: MIS COBROS */}
-        {activeTab === 'cobros' && (
-          <div className="bg-white border border-[#E5E7EB] rounded-3xl p-6 sm:p-8 max-w-3xl space-y-6">
-            <div>
-              <span className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full bg-[#F5EFFA] text-[#5C2483] mb-3">
-                <ShieldCheck size={14} />
-                Pago asegurado antes de grabar
-              </span>
-              <h2 className="text-xl font-black text-[#1E1E24] mb-2">
-                Tus cobros con garantía (Escrow)
+            <div className="space-y-3">
+              <h2 className="text-lg sm:text-xl font-black text-[#1E1E24]">
+                Tus postulaciones ({appliedCampaigns.length})
               </h2>
-              <p className="text-sm text-[#52525B]">
-                Antes de que grabes cualquier video, la marca separa el pago. Apenas aprueben tu entrega, cobras puntual sin perseguir a nadie.
-              </p>
-            </div>
 
-            <div className="grid sm:grid-cols-3 gap-3">
-              <div className="bg-[#FAFAFC] border border-[#E5E7EB] rounded-2xl p-4">
-                <Lock size={16} className="text-[#5C2483] mb-2" />
-                <p className="text-[11px] font-bold text-[#52525B]">Tu tarifa base</p>
-                <p className="text-lg font-black text-[#1E1E24] tabular-nums">
-                  S/ {creatorAccount.priceMin || 150}
-                </p>
-              </div>
-              <div className="bg-[#FAFAFC] border border-[#E5E7EB] rounded-2xl p-4">
-                <Clock size={16} className="text-[#ED1E79] mb-2" />
-                <p className="text-[11px] font-bold text-[#52525B]">Por liberar</p>
-                <p className="text-lg font-black text-[#1E1E24] tabular-nums">S/ 0</p>
-              </div>
-              <div className="bg-[#FAFAFC] border border-[#E5E7EB] rounded-2xl p-4">
-                <CheckCircle2 size={16} className="text-emerald-600 mb-2" />
-                <p className="text-[11px] font-bold text-[#52525B]">Total cobrado</p>
-                <p className="text-lg font-black text-[#1E1E24] tabular-nums">S/ 0</p>
-              </div>
+              {appliedCampaigns.length === 0 ? (
+                <div className="bg-white border border-[#E5E7EB] rounded-3xl p-7 text-center">
+                  <p className="text-base font-extrabold text-[#1E1E24] mb-1">
+                    Todavía no has postulado a ninguna campaña
+                  </p>
+                  <p className="text-xs text-[#52525B] mb-5">
+                    Elige una oferta compatible para que nuestro equipo te conecte con la marca y asegure tu pago antes de grabar.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('oportunidades')}
+                    className="min-h-[44px] px-5 py-2.5 rounded-full bg-[#5C2483] text-white text-xs font-bold cursor-pointer"
+                  >
+                    Ver ofertas disponibles
+                  </button>
+                </div>
+              ) : (
+                <div className="grid sm:grid-cols-2 gap-4">
+                  {appliedCampaigns.map((camp) => (
+                    <div
+                      key={camp.id}
+                      className="bg-white border border-[#E5E7EB] rounded-2xl p-5 space-y-3"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="text-sm font-extrabold text-[#1E1E24] truncate">
+                          {camp.brand_name || camp.title}
+                        </h3>
+                        <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#F5EFFA] text-[#5C2483] shrink-0">
+                          <Clock size={11} />
+                          En revisión
+                        </span>
+                      </div>
+                      <p className="text-xs text-[#52525B]">
+                        {camp.category || camp.product_service} · {camp.region}
+                      </p>
+                      <a
+                        href={`${BRAND_CONFIG.whatsappUrl}?text=${encodeURIComponent(
+                          `Hola Lánzate, soy @${creatorAccount.handle} y postulé a la campaña "${
+                            camp.brand_name || camp.title
+                          }".`
+                        )}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#5C2483] hover:underline"
+                      >
+                        <span>Confirmar por WhatsApp</span>
+                        <ExternalLink size={12} />
+                      </a>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         )}
 
-        {/* TAB 4: MI PERFIL */}
+        {/* TAB 3: MI PERFIL (Compact 2x2 grid, zero repetition) */}
         {activeTab === 'perfil' && (
-          <div className="bg-white border border-[#E5E7EB] rounded-3xl p-6 sm:p-8 max-w-2xl space-y-5">
-            <div className="flex items-start justify-between gap-4">
+          <div className="bg-white border border-[#E5E7EB] rounded-3xl p-5 sm:p-7 max-w-2xl space-y-5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <h2 className="text-xl font-black text-[#1E1E24]">{creatorAccount.name}</h2>
+                <div className="flex items-center gap-2 mb-0.5">
+                  <h2 className="text-xl font-black text-[#1E1E24]">{creatorAccount.name}</h2>
+                  <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#F5EFFA] text-[#5C2483]">
+                    <CheckCircle2 size={10} />
+                    Activo
+                  </span>
+                </div>
                 <p className="text-sm font-bold text-[#5C2483]">@{creatorAccount.handle}</p>
               </div>
               <button
@@ -637,24 +595,25 @@ export default function CreatorPortal() {
               </button>
             </div>
 
-            <div className="grid sm:grid-cols-2 gap-3 text-xs">
+            {/* Compact 2x2 Grid — avoids 4 stacked tall cards */}
+            <div className="grid grid-cols-2 gap-3 text-xs">
               <div className="bg-[#FAFAFC] border border-[#E5E7EB] rounded-2xl p-3.5">
                 <p className="text-[#71717A] font-bold uppercase text-[10px] mb-1">Ciudad</p>
-                <p className="font-extrabold text-[#1E1E24]">{creatorAccount.location}</p>
+                <p className="font-extrabold text-[#1E1E24] truncate">{creatorAccount.location}</p>
               </div>
               <div className="bg-[#FAFAFC] border border-[#E5E7EB] rounded-2xl p-3.5">
                 <p className="text-[#71717A] font-bold uppercase text-[10px] mb-1">Especialidad</p>
-                <p className="font-extrabold text-[#1E1E24]">{creatorAccount.specialty}</p>
+                <p className="font-extrabold text-[#1E1E24] truncate">{creatorAccount.specialty}</p>
               </div>
               <div className="bg-[#FAFAFC] border border-[#E5E7EB] rounded-2xl p-3.5">
                 <p className="text-[#71717A] font-bold uppercase text-[10px] mb-1">Plataformas</p>
-                <p className="font-extrabold text-[#1E1E24]">
+                <p className="font-extrabold text-[#1E1E24] truncate">
                   {(creatorAccount.platforms || []).join(', ') || 'TikTok'}
                 </p>
               </div>
               <div className="bg-[#FAFAFC] border border-[#E5E7EB] rounded-2xl p-3.5">
-                <p className="text-[#71717A] font-bold uppercase text-[10px] mb-1">Tarifa referencial</p>
-                <p className="font-extrabold text-[#5C2483]">
+                <p className="text-[#71717A] font-bold uppercase text-[10px] mb-1">Tarifa</p>
+                <p className="font-extrabold text-[#5C2483] tabular-nums">
                   {creatorAccount.priceRange || `S/ ${creatorAccount.priceMin || 150}`}
                 </p>
               </div>
@@ -663,7 +622,7 @@ export default function CreatorPortal() {
             <button
               type="button"
               onClick={() => setIsRegisterOpen(true)}
-              className="min-h-[44px] px-5 py-2.5 rounded-full bg-[#5C2483] text-white text-xs font-bold cursor-pointer"
+              className="w-full sm:w-auto min-h-[44px] px-6 py-2.5 rounded-full bg-[#5C2483] hover:bg-[#4A1C6B] text-white text-xs font-bold cursor-pointer"
             >
               Actualizar datos de perfil
             </button>
@@ -677,7 +636,7 @@ export default function CreatorPortal() {
         initialCreator={creatorAccount}
       />
 
-      {/* Mobile Bottom Dock */}
+      {/* Mobile Bottom Dock — 3 clean evenly distributed tabs */}
       <div className="lg:hidden">
         <DynamicDock
           role="influencer"
@@ -695,13 +654,6 @@ export default function CreatorPortal() {
               icon: 'tracking',
               active: activeTab === 'trabajos',
               onClick: () => setActiveTab('trabajos'),
-            },
-            {
-              id: 'cobros',
-              label: 'Cobros',
-              icon: 'security',
-              active: activeTab === 'cobros',
-              onClick: () => setActiveTab('cobros'),
             },
             {
               id: 'perfil',

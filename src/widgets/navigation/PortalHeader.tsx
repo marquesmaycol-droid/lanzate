@@ -30,6 +30,26 @@ interface PortalHeaderProps<T extends string> {
   };
 }
 
+function getInitials(name: string, fallback: string): string {
+  const words = name
+    .replace(/^@/, '')
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+
+  if (words.length >= 2) {
+    return (words[0][0] + words[1][0]).toUpperCase();
+  }
+  if (words.length === 1 && words[0].length >= 2) {
+    return words[0].slice(0, 2).toUpperCase();
+  }
+  if (words.length === 1) {
+    return words[0][0].toUpperCase();
+  }
+  return fallback;
+}
+
 /**
  * Role-locked header for /negocio and /creador portals.
  * Keeps each user inside their own workspace without mixing roles.
@@ -52,11 +72,7 @@ export default function PortalHeader<T extends string>({
   const accentSoft = isBusiness
     ? 'bg-[#FDF2F7] text-[#ED1E79]'
     : 'bg-[#F5EFFA] text-[#5C2483]';
-  const initials = (displayName || (isBusiness ? 'M' : 'C'))
-    .replace(/^@/, '')
-    .trim()
-    .slice(0, 2)
-    .toUpperCase();
+  const initials = getInitials(displayName, isBusiness ? 'M' : 'C');
 
   return (
     <header className="sticky top-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-md border-b border-[#E5E7EB]">

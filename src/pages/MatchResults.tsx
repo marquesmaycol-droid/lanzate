@@ -144,13 +144,11 @@ export default function MatchResults() {
     setDrawerOpen(false);
   };
 
-  const openWorkspaceTab = (tabId: string, title: string) => {
+  const openWorkspaceTab = (_tabId: string, _title: string) => {
     if (campaign) {
       setCampaignData(campaign);
     }
-    addTab({ id: tabId, title });
-    setActiveTabId(tabId);
-    navigate('/workspace');
+    navigate('/negocio?tab=pagos');
   };
 
   const handleViewProfile = (creatorId: string, headline: string) => {
@@ -677,11 +675,11 @@ export default function MatchResults() {
                   </tr>
                   <tr>
                     <td className="p-3 border-b border-[#E5E7EB] font-bold text-[#52525B] text-[12px] uppercase">Engagement Rate</td>
-                    {comparedCreators.map(c => <td key={c.profile.id} className="p-3 border-b border-[#E5E7EB] font-bold text-[#10B981] tabular-nums">{c.profile.social_accounts[0]?.engagement_rate}%</td>)}
+                    {comparedCreators.map(c => <td key={c.profile.id} className="p-3 border-b border-[#E5E7EB] font-bold text-[#10B981] tabular-nums">{c.profile.social_accounts?.[0]?.engagement_rate ?? 4.8}%</td>)}
                   </tr>
                   <tr>
                     <td className="p-3 border-b border-[#E5E7EB] font-bold text-[#52525B] text-[12px] uppercase">Seguidores</td>
-                    {comparedCreators.map(c => <td key={c.profile.id} className="p-3 border-b border-[#E5E7EB] font-bold tabular-nums">{c.profile.social_accounts[0]?.followers.toLocaleString()}</td>)}
+                    {comparedCreators.map(c => <td key={c.profile.id} className="p-3 border-b border-[#E5E7EB] font-bold tabular-nums">{(c.profile.social_accounts?.[0]?.followers ?? 10000).toLocaleString()}</td>)}
                   </tr>
                   <tr>
                     <td className="p-3 border-b border-[#E5E7EB] font-bold text-[#52525B] text-[12px] uppercase">Precio Estimado</td>

@@ -1,5 +1,14 @@
 import { motion } from 'motion/react';
-import { Building2, Video, ArrowRight, Compass, Activity, ShieldCheck, ArrowLeft, Home } from 'lucide-react';
+import {
+  Building2,
+  Video,
+  ArrowRight,
+  Compass,
+  Activity,
+  ShieldCheck,
+  ArrowLeft,
+  Home,
+} from 'lucide-react';
 import { UserRole } from '@entities/store';
 
 export interface DockItem {
@@ -28,9 +37,8 @@ const ICONS = {
 };
 
 /**
- * Floating contextual pill dock ("Dynamic Island" style) at the bottom center.
- * Keeps core actions within thumb reach on mobile and adapts to both
- * Entrepreneur (#ED1E79) and Creator (#5C2483) workflows.
+ * Floating contextual pill dock at the bottom center.
+ * Uses fluid width fitting within 360px+ viewports without horizontal overflow or clipping.
  */
 export default function DynamicDock({
   role,
@@ -39,10 +47,15 @@ export default function DynamicDock({
   onPrimaryClick,
 }: DynamicDockProps) {
   const isEntrepreneur = role === 'entrepreneur';
+  const useEvenSplit = !primaryLabel && items.length <= 4;
 
   return (
-    <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 w-max max-w-[calc(100vw-24px)]">
-      <div className="flex items-center gap-1 p-1.5 rounded-full bg-[#1E1E24]/92 backdrop-blur-md text-white shadow-2xl shadow-black/25 border border-white/10">
+    <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 w-[calc(100vw-24px)] max-w-md flex justify-center pointer-events-none">
+      <div
+        className={`pointer-events-auto flex items-center gap-1 p-1.5 rounded-full bg-[#1E1E24]/95 backdrop-blur-md text-white shadow-2xl shadow-black/25 border border-white/10 overflow-hidden ${
+          useEvenSplit ? 'w-full' : 'w-auto max-w-full'
+        }`}
+      >
         {items.map((item) => {
           const Icon = ICONS[item.icon];
           return (
@@ -50,9 +63,9 @@ export default function DynamicDock({
               key={item.id}
               type="button"
               onClick={item.onClick}
-              className={`relative px-3.5 py-2 rounded-full text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
-                item.active ? 'text-white' : 'text-zinc-300 hover:text-white'
-              }`}
+              className={`relative min-h-[40px] px-3 py-2 rounded-full text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap min-w-0 ${
+                useEvenSplit ? 'flex-1' : ''
+              } ${item.active ? 'text-white' : 'text-zinc-300 hover:text-white'}`}
             >
               {item.active && (
                 <motion.span
@@ -69,8 +82,8 @@ export default function DynamicDock({
                   }`}
                 />
               )}
-              <Icon size={14} strokeWidth={2} />
-              <span>{item.label}</span>
+              <Icon size={14} strokeWidth={2} className="shrink-0" />
+              <span className="truncate">{item.label}</span>
             </button>
           );
         })}
@@ -79,7 +92,7 @@ export default function DynamicDock({
           <button
             type="button"
             onClick={onPrimaryClick}
-            className="ml-1 px-4 py-2 rounded-full text-xs font-extrabold text-[#1E1E24] bg-white hover:bg-zinc-100 transition-colors flex items-center gap-1 cursor-pointer whitespace-nowrap"
+            className="ml-0.5 min-h-[40px] px-3.5 py-2 rounded-full text-xs font-extrabold text-[#1E1E24] bg-white hover:bg-zinc-100 transition-colors flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
           >
             <span>{primaryLabel}</span>
             <ArrowRight size={13} strokeWidth={2.3} />

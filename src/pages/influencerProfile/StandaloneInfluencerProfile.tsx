@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAppStore } from '@entities/store';
-import { ArrowLeft, X } from 'lucide-react';
+import { ArrowLeft, X, Check, Star, Plus, MapPin } from 'lucide-react';
 import DynamicDock from '@widgets/navigation/DynamicDock';
+import { BRAND_CONFIG } from '@shared/config/brand';
 
 export default function StandaloneInfluencerProfile({ influencerId: propInfluencerId, onClose }: { influencerId?: string, onClose?: () =>void }) {
   const { id } = useParams();
@@ -10,6 +11,7 @@ export default function StandaloneInfluencerProfile({ influencerId: propInfluenc
   const influencerId = propInfluencerId || id || '';
   const role = useAppStore(s =>s.role);
   const campaignData = useAppStore(s =>s.campaignData);
+  const businessAccount = useAppStore(s => s.businessAccount);
   const [profile, setProfile] = useState<any>(null);
   const [matchScore, setMatchScore] = useState<number>(0);
   const [loading, setLoading] = useState(true);
@@ -126,24 +128,35 @@ export default function StandaloneInfluencerProfile({ influencerId: propInfluenc
   }
 
   const mainPlatform = profile.social_accounts?.[0] || {};
-  const formatNum = (num: number) =>num >= 1000 ? (num/1000).toFixed(1)+'K' : num.toString();
+  const formatNum = (num: number) => num >= 1000 ? (num / 1000).toFixed(1) + 'K' : num.toString();
+
+  const handleSelectForCampaign = () => {
+    if (businessAccount) {
+      navigate('/negocio?tab=pagos');
+      return;
+    }
+    const msg = `Hola Lánzate, quiero elegir a @${mainPlatform.handle || profile.user_id} (${profile.headline}) para una campaña en ${profile.location?.city || 'Perú'}.`;
+    window.open(`${BRAND_CONFIG.whatsappUrl}?text=${encodeURIComponent(msg)}`, '_blank', 'noreferrer');
+  };
 
   return (
-    <div className="bg-[#FAFBFD] min-h-screen font-wizard pb-20">
+    <div className="bg-[#FAFBFD] min-h-screen font-sans pb-28">
       {/* HEADER */}
-      <div className="bg-white px-8 py-5 border-b border-gray-100 flex justify-between items-center sticky top-0 z-10 shadow-sm">
-        <div>
+      <div className="bg-white px-5 sm:px-8 py-5 border-b border-[#E5E7EB] flex justify-between items-center gap-3 sticky top-0 z-10 shadow-xs">
+        <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <h1 className="text-[28px] font-black text-[#1E1B4B] tracking-tight">{profile.headline}</h1>
-            <div className="w-5 h-5 bg-[#3B82F6] rounded-full flex items-center justify-center text-white text-[12px]">✓</div>
+            <h1 className="text-xl sm:text-[26px] font-black text-[#1E1E24] tracking-tight truncate">{profile.headline}</h1>
+            <div className="w-5 h-5 bg-[#5C2483] rounded-full flex items-center justify-center text-white shrink-0">
+              <Check size={12} strokeWidth={2.5} />
+            </div>
           </div>
-          <p className="text-[13px] font-bold text-gray-500 mt-1">
-            Referente de {profile.niches?.join(' / ')} en {profile.location?.city} • @{mainPlatform.handle || profile.user_id}
+          <p className="text-[13px] font-bold text-[#52525B] mt-1 truncate">
+            {profile.niches?.join(' / ')} en {profile.location?.city} · @{mainPlatform.handle || profile.user_id}
           </p>
         </div>
-        <div className="flex items-center gap-4">
-          <div className="px-4 py-2 bg-emerald-50 text-emerald-600 font-black text-[12px] rounded-full uppercase tracking-wider hidden sm:block">
-            Disponible para campañas en {profile.location?.city} hoy
+        <div className="flex items-center gap-4 shrink-0">
+          <div className="px-4 py-2 bg-emerald-50 text-emerald-700 font-bold text-xs rounded-full hidden sm:block">
+            Disponible en {profile.location?.city}
           </div>
           {onClose ? (
             <button onClick={onClose} aria-label="Cerrar perfil" className="w-10 h-10 rounded-full border border-gray-200 flex items-center justify-center text-gray-500 hover:bg-gray-50 font-bold transition-colors cursor-pointer">
@@ -165,78 +178,86 @@ export default function StandaloneInfluencerProfile({ influencerId: propInfluenc
       <div className="max-w-[1400px] mx-auto p-6 grid grid-cols-1 lg:grid-cols-[350px_1fr] gap-6 items-start">
         {/* LEFT PANEL */}
         <div className="space-y-6">
-          <div className="bg-white rounded-[24px] border border-gray-100 shadow-sm p-6 text-center relative">
-            <div className="absolute top-6 left-6 px-3 py-1 bg-amber-50 text-amber-600 border border-amber-100 rounded-lg text-[12px] font-black flex items-center gap-1 shadow-sm">
-              ★ {profile.rating}
+          <div className="bg-white rounded-[24px] border border-[#E5E7EB] shadow-sm p-6 text-center relative">
+            <div className="absolute top-6 left-6 px-3 py-1 bg-amber-50 text-amber-600 border border-amber-100 rounded-lg text-[12px] font-black inline-flex items-center gap-1 shadow-2xs">
+              <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
+              <span>{profile.rating}</span>
             </div>
-            <div className="absolute top-6 right-6 text-[#7C3AED] text-[12px] font-black uppercase">
+            <div className="absolute top-6 right-6 text-[#5C2483] text-[12px] font-black uppercase">
               {matchScore}% MATCH
             </div>
             
             <div className="w-32 h-32 mx-auto rounded-full overflow-hidden mt-6 mb-4 border-[4px] border-white shadow-xl">
-              <img src={profile.photos?.[0] || 'https://images.unsplash.com/photo-1524250502761-1ac6f2e30d43?q=80&w=200&auto=format&fit=crop'} alt="Avatar"className="w-full h-full object-cover" />
+              <img src={profile.photos?.[0] || 'https://images.unsplash.com/photo-1524250502761-1ac6f2e30d43?q=80&w=200&auto=format&fit=crop'} alt="Avatar" className="w-full h-full object-cover" />
             </div>
             
-            <h2 className="text-[18px] font-black text-[#1E1B4B]">@{mainPlatform.handle || profile.user_id}</h2>
-            <p className="text-[11px] font-bold text-[#7C3AED] uppercase tracking-widest mt-1 mb-6">
-              {profile.niches?.[0]} / {profile.niches?.[1] || 'CREADOR'}
+            <h2 className="text-[18px] font-black text-[#1E1E24]">@{mainPlatform.handle || profile.user_id}</h2>
+            <p className="text-[11px] font-bold text-[#5C2483] uppercase tracking-widest mt-1 mb-6">
+              {profile.niches?.[0]} · CREADOR
             </p>
 
-            <div className="bg-gray-50 rounded-2xl p-4 text-[13px] text-gray-500 font-medium italic text-left mb-6 border border-gray-100 leading-relaxed shadow-inner">
-              "Apasionado creador {profile.niches?.[0]?.toLowerCase() || 'de contenido'}. Especializado en recomendaciones locales y lugares auténticos en Perú."
+            <div className="bg-[#FAFAFC] rounded-2xl p-4 text-[13px] text-[#52525B] font-medium text-left mb-6 border border-[#E5E7EB] leading-relaxed">
+              "Creador especializado en {profile.niches?.[0]?.toLowerCase() || 'contenido'} y recomendaciones locales en {profile.location?.city || 'Perú'}."
             </div>
 
             <div className="space-y-3 text-[12px] text-left">
-              <div className="flex justify-between items-center border-b border-gray-50 pb-2">
-                <span className="text-gray-400 font-bold">Ubicación principal:</span>
-                <span className="font-bold text-[#1E1B4B] flex items-center gap-1"> {profile.location?.city}</span>
+              <div className="flex justify-between items-center border-b border-[#F1F1F4] pb-2">
+                <span className="text-[#71717A] font-bold">Ubicación principal:</span>
+                <span className="font-bold text-[#1E1E24] inline-flex items-center gap-1">
+                  <MapPin size={12} className="text-[#ED1E79]" />
+                  {profile.location?.city}
+                </span>
               </div>
-              <div className="flex justify-between items-center border-b border-gray-50 pb-2">
-                <span className="text-gray-400 font-bold">Seguidores activos:</span>
-                <span className="font-bold text-[#1E1B4B]">{formatNum(mainPlatform.followers || 0)} seguidores</span>
+              <div className="flex justify-between items-center border-b border-[#F1F1F4] pb-2">
+                <span className="text-[#71717A] font-bold">Seguidores activos:</span>
+                <span className="font-bold text-[#1E1E24] tabular-nums">{formatNum(mainPlatform.followers || 0)} seguidores</span>
               </div>
-              <div className="flex justify-between items-center border-b border-gray-50 pb-2">
-                <span className="text-gray-400 font-bold">Proyectos completados:</span>
-                <span className="font-bold text-[#1E1B4B]">{profile.campaigns_completed || 0} campañas exitosas</span>
+              <div className="flex justify-between items-center border-b border-[#F1F1F4] pb-2">
+                <span className="text-[#71717A] font-bold">Campañas completadas:</span>
+                <span className="font-bold text-[#1E1E24] tabular-nums">{profile.campaigns_completed || 0}</span>
               </div>
               <div className="flex justify-between items-center">
-                <span className="text-gray-400 font-bold">Plataformas nativas:</span>
-                <span className="font-bold text-[#7C3AED]">Instagram + TikTok</span>
+                <span className="text-[#71717A] font-bold">Plataformas:</span>
+                <span className="font-bold text-[#5C2483]">
+                  {(profile.social_accounts || []).map((a: any) => a.platform).join(' + ') || 'TikTok'}
+                </span>
               </div>
             </div>
           </div>
 
-          <div className="bg-gradient-to-br from-white to-pink-50/30 rounded-[24px] border border-pink-100 shadow-sm p-6 relative overflow-hidden">
-            <div className="absolute top-0 right-0 p-4 text-pink-300 transform rotate-12">
-              
-            </div>
-            <div className="inline-block px-3 py-1 bg-gradient-to-r from-[#7C3AED] to-[#EC4899] text-white text-[10px] font-black rounded-full uppercase tracking-wider mb-4 shadow-sm">
+          <div className="bg-gradient-to-br from-white to-[#FDF2F7]/50 rounded-[24px] border border-[#F7B8D4] shadow-sm p-6 relative overflow-hidden">
+            <div className="inline-block px-3 py-1 lanzate-gradient text-white text-[10px] font-black rounded-full uppercase tracking-wider mb-4 shadow-xs">
               TARIFA DIRECTA ASEGURADA
             </div>
             <div className="flex items-baseline gap-1 mb-1">
-              <span className="text-[32px] font-black text-[#1E1B4B]">S/ {profile.price_per_publication || 150}</span>
-              <span className="text-[12px] font-bold text-gray-500">/ tarifa base por video</span>
+              <span className="text-[32px] font-black text-[#1E1E24] tabular-nums">S/ {profile.price_per_publication || 150}</span>
+              <span className="text-[12px] font-bold text-[#52525B]">/ tarifa base por video</span>
             </div>
-            <p className="text-[11px] text-gray-400 font-bold mb-6">Precio promedio regular para pymes: <span className="line-through">S/ {(profile.price_per_publication||150) + 50}-350</span></p>
+            <p className="text-[11px] text-[#71717A] font-bold mb-6">Promedio agencias tradicionales: <span className="line-through">S/ {(profile.price_per_publication || 150) + 120}</span></p>
 
-            <h4 className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-3">BENEFICIOS LÁNZATE INCLUIDOS</h4>
+            <h4 className="text-[10px] font-bold text-[#71717A] uppercase tracking-widest mb-3">BENEFICIOS LÁNZATE INCLUIDOS</h4>
             <div className="space-y-3 mb-6">
               <div className="flex items-start gap-2">
-                <span className="text-emerald-500 mt-0.5">✓</span>
-                <p className="text-[12px] leading-tight"><span className="font-bold text-[#1E1B4B]">Garantía de Pago Fideicomiso:</span> <span className="text-gray-500">Solo liberamos tu dinero cuando apruebas el video.</span></p>
+                <Check size={14} className="text-emerald-600 mt-0.5 shrink-0" strokeWidth={2.5} />
+                <p className="text-[12px] leading-tight"><span className="font-bold text-[#1E1E24]">Pago protegido (Escrow):</span> <span className="text-[#52525B]">Solo se libera cuando apruebas el video final.</span></p>
               </div>
               <div className="flex items-start gap-2">
-                <span className="text-emerald-500 mt-0.5">✓</span>
-                <p className="text-[12px] leading-tight"><span className="font-bold text-[#1E1B4B]">Derechos comerciales:</span> <span className="text-gray-500">Puedes usar este video para tus redes por 90 días.</span></p>
+                <Check size={14} className="text-emerald-600 mt-0.5 shrink-0" strokeWidth={2.5} />
+                <p className="text-[12px] leading-tight"><span className="font-bold text-[#1E1E24]">Derechos de uso:</span> <span className="text-[#52525B]">Puedes publicar el video en tus redes por 90 días.</span></p>
               </div>
               <div className="flex items-start gap-2">
-                <span className="text-emerald-500 mt-0.5">✓</span>
-                <p className="text-[12px] leading-tight"><span className="font-bold text-[#1E1B4B]">Soporte Técnico de Contratos:</span> <span className="text-gray-500">Soporte legal gratuito en caso de caídas.</span></p>
+                <Check size={14} className="text-emerald-600 mt-0.5 shrink-0" strokeWidth={2.5} />
+                <p className="text-[12px] leading-tight"><span className="font-bold text-[#1E1E24]">Acompañamiento directo:</span> <span className="text-[#52525B]">Coordinación rápida con nuestro equipo por WhatsApp.</span></p>
               </div>
             </div>
 
-            <button className="w-full py-4 bg-gradient-to-r from-[#EC4899] to-[#8B5CF6] text-white text-[14px] font-black rounded-xl hover:shadow-lg hover:shadow-pink-500/20 transition-all flex items-center justify-center gap-2 transform hover:-translate-y-0.5 cursor-pointer">
-              <span>+</span>Elegir para mi Campaña
+            <button
+              type="button"
+              onClick={handleSelectForCampaign}
+              className="w-full min-h-[48px] py-3.5 lanzate-gradient text-white text-[14px] font-black rounded-full hover:opacity-95 shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <Plus size={16} strokeWidth={2.5} />
+              <span>Elegir para mi Campaña</span>
             </button>
           </div>
         </div>

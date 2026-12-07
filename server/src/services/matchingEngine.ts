@@ -1,147 +1,168 @@
-
 import { Campaign, Profile } from '../../../src/shared/types/index.js';
 
 const MATCHING_WEIGHTS = {
   awareness: { audience: 40, engagement: 15, portfolio: 10, location: 10, category: 10, budget: 15 },
   leads: { audience: 15, engagement: 40, portfolio: 10, location: 10, category: 15, budget: 10 },
   content: { audience: 10, engagement: 15, portfolio: 45, location: 10, category: 10, budget: 10 },
-  local: { audience: 10, engagement: 15, portfolio: 10, location: 40, category: 20, budget: 5 }
+  local: { audience: 10, engagement: 15, portfolio: 10, location: 40, category: 20, budget: 5 },
 };
 
-const STOPWORDS = new Set(['el', 'la', 'los', 'las', 'un', 'una', 'y', 'o', 'a', 'con', 'por', 'para', 'del', 'al', 'de', 'en', 'que', 'chica', 'chico', 'persona', 'creador']);
+/**
+ * Normalizes creator records from Supabase (`creator_leads`) or legacy seed objects
+ * into a consistent `Profile` shape so matching never fails on missing nested arrays.
+ */
+function normalizeProfile(raw: any): Profile {
+  const locationText =
+    typeof raw.location === 'string'
+      ? raw.location
+      : raw.location?.city || raw.location?.region || 'Lima';
 
-function calculateKeywordSimilarity(description: string, profile: Profile): number {
-  if (!description || description.trim() === '') return 0;
-  
-  const words = description.toLowerCase()
-    .replace(/[.,]/g, '')
-    .split(/\s+/)
-    .filter(w => w.length > 2 && !STOPWORDS.has(w));
-    
-  if (words.length === 0) return 0;
+  const normalizedLocation =
+    typeof raw.location === 'object' && raw.location !== null
+      ? {
+          country: raw.location.country || 'Perú',
+          region: raw.location.region || locationText,
+          city: raw.location.city || locationText,
+        }
+      : {
+          country: 'Perú',
+          region: locationText,
+          city: locationText,
+        };
 
-  const profileText = [
-    profile.headline,
-    profile.bio,
-    ...(profile.tags || []),
-    ...(profile.niches || [])
-  ].join(' ').toLowerCase();
+  const niches: string[] =
+    Array.isArray(raw.niches) && raw.niches.length > 0
+      ? raw.niches
+      : [raw.specialty || 'Creador de contenido'];
 
-  let matches = 0;
-  words.forEach(word => {
-    if (profileText.includes(word)) {
-      matches++;
-    }
-  });
+  const fallbackPlatforms: string[] =
+    Array.isArray(raw.platforms) && raw.platforms.length > 0
+      ? raw.platforms
+      : ['TikTok'];
 
-  return Math.min(1, matches / words.length);
+  const socialAccounts =
+    Array.isArray(raw.social_accounts) && raw.social_accounts.length > 0
+      ? raw.social_accounts
+      : fallbackPlatforms.map((platform) => ({
+          platform,
+          handle: raw.handle || 'creador',
+          followers: Number(raw.followersNum || 10000),
+          engagement_rate: Number(raw.engagement || 4.8),
+        }));
+
+  return {
+    id: String(raw.id || ''),
+    user_id: String(raw.user_id || raw.handle || raw.id || 'creator'),
+    headline: raw.headline || raw.name || `@${raw.handle || 'creador'}`,
+    bio: raw.bio || `Creador de ${niches[0]} en ${normalizedLocation.city}.`,
+    location: normalizedLocation,
+    niches,
+    tags: Array.isArray(raw.tags) ? raw.tags : niches,
+    social_accounts: socialAccounts,
+    portfolio: Array.isArray(raw.portfolio) ? raw.portfolio : [],
+    price_per_publication: Number(raw.price_per_publication || raw.priceMin || 150),
+    rating: Number(raw.rating || 4.9),
+    reviews_count: Number(raw.reviews_count ?? 0),
+    campaigns_completed: Number(raw.campaigns_completed ?? raw.campaigns ?? 0),
+    verified: Boolean(raw.verified ?? raw.isVerifiedUser ?? true),
+    photos: Array.isArray(raw.photos)
+      ? raw.photos
+      : raw.image
+        ? [raw.image]
+        : [],
+  };
 }
 
-export function calculateB2BMatch(campaign: Campaign, profile: Profile) {
-  // 1. Obtener los pesos basados en el objetivo (fallback a 'awareness')
+export function calculateB2BMatch(campaign: Campaign, rawProfile: any) {
+  const profile = normalizeProfile(rawProfile);
   const objective = campaign.objective || 'awareness';
-  const weights = MATCHING_WEIGHTS[objective] || MATCHING_WEIGHTS['awareness'];
+  const weights = MATCHING_WEIGHTS[objective] || MATCHING_WEIGHTS.awareness;
 
-  // 2. Extraer cuentas objetivo
-  const targetPlatforms = campaign.target_platforms || [];
-  const relevantAccounts = profile.social_accounts.filter(acc => targetPlatforms.includes(acc.platform));
-  
-  // Si no tiene cuenta en ninguna plataforma objetivo, el score de audiencia/engagement cae drásticamente, pero no es crash
-  
-  // DIMENSION 1: AUDIENCIA (0-100)
-  // Evaluamos el alcance en las plataformas seleccionadas (max 500k para 100 puntos)
+  const targetPlatforms = Array.isArray(campaign.target_platforms) ? campaign.target_platforms : [];
+  const relevantAccounts =
+    targetPlatforms.length > 0
+      ? profile.social_accounts.filter((acc) =>
+          targetPlatforms.some((p) => p.toLowerCase() === String(acc.platform || '').toLowerCase())
+        )
+      : profile.social_accounts;
+
+  const accountsForScore = relevantAccounts.length > 0 ? relevantAccounts : profile.social_accounts;
+
   let totalFollowers = 0;
-  relevantAccounts.forEach(acc => totalFollowers += acc.followers);
-  const scoreAudience = Math.min(100, (totalFollowers / 500000) * 100);
+  accountsForScore.forEach((acc) => {
+    totalFollowers += Number(acc.followers || 0);
+  });
+  const scoreAudience = Math.min(100, (totalFollowers / 100000) * 100);
 
-  // DIMENSION 2: ENGAGEMENT (0-100)
-  // Evaluamos el ER (asumimos > 10% es excelente = 100 puntos)
-  let avgEr = 0;
-  if (relevantAccounts.length > 0) {
-    const sumEr = relevantAccounts.reduce((acc, curr) => acc + (curr.engagement_rate || 5), 0);
-    avgEr = sumEr / relevantAccounts.length;
+  let avgEr = 4.5;
+  if (accountsForScore.length > 0) {
+    const sumEr = accountsForScore.reduce((acc, curr) => acc + Number(curr.engagement_rate || 4.5), 0);
+    avgEr = sumEr / accountsForScore.length;
   }
   const scoreEngagement = Math.min(100, (avgEr / 10) * 100);
 
-  // DIMENSION 3: CALIDAD / PORTAFOLIO (0-100)
-  // Promedio de quality_score de su portafolio (1-10) * 10
-  let avgQuality = 5;
+  let avgQuality = 7;
   if (profile.portfolio && profile.portfolio.length > 0) {
-    const sumQ = profile.portfolio.reduce((acc, curr) => acc + (curr.quality_score || 5), 0);
+    const sumQ = profile.portfolio.reduce((acc, curr) => acc + (curr.quality_score || 7), 0);
     avgQuality = sumQ / profile.portfolio.length;
   }
   const scorePortfolio = Math.min(100, avgQuality * 10);
 
-  // DIMENSION 4: UBICACIÓN (0-100)
-  let scoreLocation = 0;
-  if (campaign.region === 'Todo el Perú') {
+  const campRegion = String(campaign.region || '').trim().toLowerCase();
+  const profRegion = String(profile.location.region || '').trim().toLowerCase();
+  const profCity = String(profile.location.city || '').trim().toLowerCase();
+  let scoreLocation = 20;
+  if (campRegion.includes('todo') || campRegion === '') {
     scoreLocation = 100;
-  } else if (profile.location.region === campaign.region || profile.location.city === campaign.region) {
+  } else if (profRegion.includes(campRegion) || profCity.includes(campRegion) || campRegion.includes(profCity)) {
     scoreLocation = 100;
   }
 
-  // DIMENSION 5: RUBRO / NICHO (0-100)
-  let scoreCategory = 0;
-  if (profile.niches.includes(campaign.category)) {
+  const campCategory = String(campaign.category || campaign.product_service || '').trim().toLowerCase();
+  let scoreCategory = 25;
+  if (
+    campCategory &&
+    profile.niches.some((n) => {
+      const niche = String(n).toLowerCase();
+      return niche.includes(campCategory.split(' ')[0]) || campCategory.includes(niche.split(' ')[0]);
+    })
+  ) {
     scoreCategory = 100;
   }
 
-  // DIMENSION 6: PRESUPUESTO (0-100)
-  // Tarifa estimada base: $50 + (followers * 0.003)
-  const estimatedRate = 50 + (totalFollowers * 0.003);
+  const baseRate = Number(profile.price_per_publication || 150);
   let scoreBudget = 100;
-  if (campaign.estimated_budget && campaign.estimated_budget < estimatedRate) {
-    scoreBudget = Math.max(0, (campaign.estimated_budget / estimatedRate) * 100);
+  if (campaign.estimated_budget && campaign.estimated_budget < baseRate) {
+    scoreBudget = Math.max(0, (campaign.estimated_budget / baseRate) * 100);
   }
 
-  // CALCULO BASE (Suma Ponderada)
-  const baseScore = 
-    (scoreAudience * (weights.audience / 100)) +
-    (scoreEngagement * (weights.engagement / 100)) +
-    (scorePortfolio * (weights.portfolio / 100)) +
-    (scoreLocation * (weights.location / 100)) +
-    (scoreCategory * (weights.category / 100)) +
-    (scoreBudget * (weights.budget / 100));
+  const baseScore =
+    scoreAudience * (weights.audience / 100) +
+    scoreEngagement * (weights.engagement / 100) +
+    scorePortfolio * (weights.portfolio / 100) +
+    scoreLocation * (weights.location / 100) +
+    scoreCategory * (weights.category / 100) +
+    scoreBudget * (weights.budget / 100);
 
-  // MULTIPLICADOR DE KEYWORDS (Descripccion del creador ideal)
-  let finalScore = baseScore;
-  
-  // TODO: La coincidencia por descripción libre (ideal_creator_description / video_brief) 
-  // quedará para una versión futura. El formulario ya no envía este campo por decisión de UX.
-  /*
-  let keywordSim = 0;
-  if (campaign.ideal_creator_description && campaign.ideal_creator_description.trim() !== '') {
-    keywordSim = calculateKeywordSimilarity(campaign.ideal_creator_description, profile);
-    const multiplier = 0.7 + (0.6 * keywordSim);
-    finalScore = baseScore * multiplier;
-  }
-  */
+  const finalScore = Math.max(35, Math.min(100, Math.round(baseScore)));
 
-  // Cap a 100
-  finalScore = Math.min(100, Math.round(finalScore));
-
-  // Generar razones de match
   const reasons: string[] = [];
-  if (scoreCategory > 80) reasons.push(`Excelente coincidencia en el rubro (${campaign.category})`);
-  if (scoreLocation > 80) reasons.push(campaign.region === 'Todo el Perú' ? 'Ubicación flexible' : `Ubicación en zona estratégica (${campaign.region})`);
-  if (scoreAudience > 70) reasons.push('Gran alcance en tus plataformas objetivo');
-  if (scoreEngagement > 80) reasons.push('Alta tasa de interacción (Engagement Rate)');
-  // if (keywordSim > 0.5) reasons.push('El perfil encaja muy bien con la descripción de tu creador ideal'); // Deshabilitado
-  if (scorePortfolio > 80) reasons.push('Calidad de contenido premium');
+  if (scoreCategory >= 80) reasons.push(`Coincidencia en rubro (${campaign.category || campaign.product_service})`);
+  if (scoreLocation >= 80) reasons.push(campRegion.includes('todo') ? 'Cobertura nacional' : `Ubicado en ${campaign.region}`);
+  if (relevantAccounts.length > 0) reasons.push(`Activo en ${relevantAccounts.map((a) => a.platform).join(', ')}`);
+  if (scoreEngagement >= 45) reasons.push('Buena interacción con su comunidad');
 
   return {
     profile,
     campaign_id: campaign.id,
     matchScore: finalScore,
-    matchReasons: reasons.length > 0 ? reasons : ['Potencial colaborador B2B']
+    matchReasons: reasons.length > 0 ? reasons : ['Perfil verificado compatible'],
   };
 }
 
-export function getMatchesForCampaign(campaign: Campaign, profiles: Profile[]) {
-  const matches = profiles.map(profile => calculateB2BMatch(campaign, profile));
-  
-  // Sort descending by match score
-  return matches
-    .filter(m => m.matchScore > 10) // Filter out complete non-matches
-    .sort((a, b) => b.matchScore - a.matchScore);
+export function getMatchesForCampaign(campaign: Campaign, profiles: any[]) {
+  if (!Array.isArray(profiles)) return [];
+  const matches = profiles.map((profile) => calculateB2BMatch(campaign, profile));
+
+  return matches.sort((a, b) => b.matchScore - a.matchScore);
 }

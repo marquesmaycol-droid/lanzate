@@ -1,9 +1,8 @@
 import { useState, useEffect, useMemo, FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Briefcase,
   Users,
-  Video,
   ShieldCheck,
   Plus,
   ArrowRight,
@@ -15,6 +14,7 @@ import {
   Phone,
   Building2,
   ExternalLink,
+  Video,
 } from 'lucide-react';
 import { useAppStore } from '@entities/store';
 import PortalHeader, { PortalTabItem } from '@widgets/navigation/PortalHeader';
@@ -23,21 +23,21 @@ import GoogleSignInButton from '@shared/ui/GoogleSignInButton';
 import BrandLogo from '@shared/ui/BrandLogo';
 import { BRAND_CONFIG } from '@shared/config/brand';
 
-type BusinessTab = 'campanas' | 'explorar' | 'entregas' | 'pagos';
+type BusinessTab = 'campanas' | 'explorar' | 'pagos';
 
 function normalizePhone(val?: string): string {
   return (val || '').replace(/\D/g, '').slice(-9);
 }
 
 const BUSINESS_TABS: PortalTabItem<BusinessTab>[] = [
-  { id: 'campanas', label: 'Mis Campañas', icon: Briefcase },
-  { id: 'explorar', label: 'Explorar Creadores', icon: Users },
-  { id: 'entregas', label: 'Entregas', icon: Video },
-  { id: 'pagos', label: 'Garantía (Escrow)', icon: ShieldCheck },
+  { id: 'campanas', label: 'Campañas', icon: Briefcase },
+  { id: 'explorar', label: 'Creadores', icon: Users },
+  { id: 'pagos', label: 'Entregas y Pago', icon: ShieldCheck },
 ];
 
 export default function BusinessPortal() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const {
     businessAccount,
     setBusinessAccount,
@@ -45,7 +45,10 @@ export default function BusinessPortal() {
     signOutSession,
   } = useAppStore();
 
-  const [activeTab, setActiveTab] = useState<BusinessTab>('campanas');
+  const paramTab = searchParams.get('tab');
+  const initialTab: BusinessTab =
+    paramTab === 'explorar' || paramTab === 'pagos' ? paramTab : 'campanas';
+  const [activeTab, setActiveTab] = useState<BusinessTab>(initialTab);
   const [campaigns, setCampaigns] = useState<any[]>([]);
   const [creators, setCreators] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
@@ -55,6 +58,11 @@ export default function BusinessPortal() {
   const [loginError, setLoginError] = useState<string | null>(null);
   const [checkingLogin, setCheckingLogin] = useState(false);
   const [googleWelcome, setGoogleWelcome] = useState<{ name: string; email: string } | null>(null);
+
+  const selectTab = (tab: BusinessTab) => {
+    setActiveTab(tab);
+    setSearchParams(tab === 'campanas' ? {} : { tab }, { replace: true });
+  };
 
   useEffect(() => {
     if (!businessAccount) return;
@@ -261,14 +269,14 @@ export default function BusinessPortal() {
   }
 
   return (
-    <div className="min-h-screen bg-[#FAFBFD] text-[#1E1E24] font-sans pb-28 lg:pb-12">
+    <div className="min-h-screen bg-[#FAFBFD] text-[#1E1E24] font-sans pb-32 lg:pb-12">
       <PortalHeader
         portalType="business"
         displayName={businessAccount.brandName}
         subtitle={businessAccount.whatsapp || businessAccount.email}
         tabs={BUSINESS_TABS}
         activeTab={activeTab}
-        onSelectTab={setActiveTab}
+        onSelectTab={selectTab}
         onSignOut={() => {
           signOutSession();
           navigate('/');
@@ -279,63 +287,30 @@ export default function BusinessPortal() {
         }}
       />
 
-      <main className="container-custom px-4 sm:px-6 py-7 space-y-6">
-        {/* KPI Strip */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          <div className="bg-white border border-[#E5E7EB] rounded-2xl p-4">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-[#52525B] mb-1">
-              Campañas activas
-            </p>
-            <p className="text-2xl font-black text-[#1E1E24] tabular-nums">
-              {campaigns.length}
-            </p>
-          </div>
-          <div className="bg-white border border-[#E5E7EB] rounded-2xl p-4">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-[#52525B] mb-1">
-              Presupuesto total
-            </p>
-            <p className="text-2xl font-black text-[#ED1E79] tabular-nums">
-              S/ {totalBudget.toLocaleString('es-PE')}
-            </p>
-          </div>
-          <div className="bg-white border border-[#E5E7EB] rounded-2xl p-4">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-[#52525B] mb-1">
-              Creadores en red
-            </p>
-            <p className="text-2xl font-black text-[#5C2483] tabular-nums">
-              {creators.length}
-            </p>
-          </div>
-          <div className="bg-white border border-[#E5E7EB] rounded-2xl p-4">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-[#52525B] mb-1">
-              Estado de pago
-            </p>
-            <p className="text-sm font-extrabold text-emerald-700 inline-flex items-center gap-1 mt-1">
-              <ShieldCheck size={16} />
-              Escrow activo
-            </p>
-          </div>
-        </div>
-
+      <main className="container-custom px-4 sm:px-6 py-6 space-y-5">
         {/* TAB 1: MIS CAMPAÑAS */}
         {activeTab === 'campanas' && (
           <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
                 <h1 className="text-xl sm:text-2xl font-black text-[#1E1E24]">
                   Mis Campañas
                 </h1>
                 <p className="text-xs sm:text-sm text-[#52525B]">
-                  Revisa el estado de cada solicitud y abre los creadores recomendados.
+                  {campaigns.length} {campaigns.length === 1 ? 'activa' : 'activas'} ·{' '}
+                  <strong className="text-[#1E1E24]">
+                    S/ {totalBudget.toLocaleString('es-PE')}
+                  </strong>{' '}
+                  en garantía
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => navigate('/create-campaign')}
-                className="min-h-[44px] px-4 py-2 rounded-full bg-[#ED1E79] hover:bg-[#D41669] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                className="min-h-[44px] px-4 py-2 rounded-full bg-[#ED1E79] hover:bg-[#D41669] text-white text-xs font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
               >
                 <Plus size={15} />
-                <span>Nueva campaña</span>
+                <span>Nueva</span>
               </button>
             </div>
 
@@ -373,12 +348,12 @@ export default function BusinessPortal() {
                   >
                     <div>
                       <div className="flex items-start justify-between gap-3 mb-3">
-                        <div>
+                        <div className="min-w-0">
                           <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#FDF2F7] text-[#ED1E79] mb-2">
                             <Sparkles size={11} />
                             Buscando creadores
                           </span>
-                          <h3 className="text-base font-extrabold text-[#1E1E24]">
+                          <h3 className="text-base font-extrabold text-[#1E1E24] truncate">
                             {camp.brand_name || camp.title}
                           </h3>
                         </div>
@@ -387,7 +362,7 @@ export default function BusinessPortal() {
                         </span>
                       </div>
 
-                      <div className="flex flex-wrap gap-2 text-xs text-[#52525B]">
+                      <div className="flex flex-wrap gap-1.5 text-xs text-[#52525B]">
                         <span className="inline-flex items-center gap-1 bg-[#F7F7F9] px-2.5 py-1 rounded-lg font-semibold">
                           <MapPin size={12} className="text-[#ED1E79]" />
                           {camp.region}
@@ -417,7 +392,7 @@ export default function BusinessPortal() {
                         onClick={() => navigate(`/campaign/${camp.id}/match`)}
                         className="min-h-[44px] md:min-h-0 px-4 py-2 rounded-full bg-[#1E1E24] hover:bg-black text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
                       >
-                        <span>Ver match</span>
+                        <span>Ver creadores</span>
                         <ArrowRight size={13} />
                       </button>
                     </div>
@@ -437,7 +412,7 @@ export default function BusinessPortal() {
                   Creadores disponibles
                 </h1>
                 <p className="text-xs sm:text-sm text-[#52525B]">
-                  Talento verificado ordenado por afinidad con tus campañas.
+                  {creators.length} perfiles verificados listos para grabar.
                 </p>
               </div>
               {activeCampaign && (
@@ -446,159 +421,183 @@ export default function BusinessPortal() {
                   onClick={() => navigate(`/campaign/${activeCampaign.id}/match`)}
                   className="min-h-[44px] px-4 py-2 rounded-full bg-[#ED1E79] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
                 >
-                  <span>Abrir comparador completo</span>
+                  <span>Comparar para mi campaña</span>
                   <ExternalLink size={13} />
                 </button>
               )}
             </div>
 
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {creators.slice(0, 9).map((cr) => (
-                <div
-                  key={cr.id}
-                  className="bg-white border border-[#E5E7EB] rounded-2xl p-4 flex flex-col justify-between gap-3"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="w-11 h-11 rounded-2xl lanzate-gradient text-white font-black text-xs flex items-center justify-center shrink-0">
-                      {(cr.name || 'CR').slice(0, 2).toUpperCase()}
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-sm font-extrabold text-[#1E1E24] truncate">
-                        {cr.name}
-                      </p>
-                      <p className="text-xs font-bold text-[#5C2483] truncate">
-                        @{cr.handle}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap gap-1.5 text-[11px]">
-                    <span className="px-2.5 py-1 rounded-full bg-[#F7F7F9] font-semibold text-[#1E1E24]">
-                      {cr.location}
-                    </span>
-                    <span className="px-2.5 py-1 rounded-full bg-[#F5EFFA] font-semibold text-[#5C2483]">
-                      {cr.specialty}
-                    </span>
-                    {cr.followers && (
-                      <span className="px-2.5 py-1 rounded-full bg-[#FDF2F7] font-bold text-[#ED1E79]">
-                        {cr.followers} seg.
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="pt-3 border-t border-[#F1F1F4] flex items-center justify-between">
-                    <span className="text-sm font-black text-[#1E1E24] tabular-nums">
-                      {cr.priceRange || `S/ ${cr.priceMin || 150}`}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => navigate(`/creator/${cr.id}`)}
-                      className="min-h-[44px] md:min-h-0 px-3.5 py-1.5 rounded-full border border-[#E5E7EB] hover:bg-[#F7F7F9] text-xs font-bold text-[#1E1E24] cursor-pointer"
-                    >
-                      Ver perfil
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* TAB 3: ENTREGAS Y APROBACIÓN */}
-        {activeTab === 'entregas' && (
-          <div className="bg-white border border-[#E5E7EB] rounded-3xl p-6 sm:p-8 max-w-3xl">
-            <span className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full bg-[#FDF2F7] text-[#ED1E79] mb-3">
-              <Video size={14} />
-              Control antes de publicar
-            </span>
-            <h2 className="text-xl font-black text-[#1E1E24] mb-2">
-              Revisión de videos y entregas
-            </h2>
-            <p className="text-sm text-[#52525B] mb-6">
-              Cuando selecciones a un creador para tu campaña, aquí aparecerán sus borradores de video para que los apruebes antes de publicarse.
-            </p>
-
-            <div className="grid sm:grid-cols-3 gap-3 mb-6">
-              {[
-                { title: '1. Creador graba', sub: 'Siguiendo el brief de tu marca' },
-                { title: '2. Revisas aquí', sub: 'Pides ajustes o das OK final' },
-                { title: '3. Se publica', sub: 'Solo entonces se libera el pago' },
-              ].map((step) => (
-                <div key={step.title} className="bg-[#FAFAFC] border border-[#E5E7EB] rounded-2xl p-4">
-                  <p className="text-xs font-extrabold text-[#1E1E24] mb-1">{step.title}</p>
-                  <p className="text-[11px] text-[#52525B]">{step.sub}</p>
-                </div>
-              ))}
-            </div>
-
-            {activeCampaign ? (
-              <button
-                type="button"
-                onClick={() => navigate(`/campaign/${activeCampaign.id}/match`)}
-                className="min-h-[44px] px-5 py-2.5 rounded-full bg-[#ED1E79] text-white text-xs font-bold inline-flex items-center gap-2 cursor-pointer"
-              >
-                <span>Elegir creadores para {activeCampaign.brand_name || activeCampaign.title}</span>
-                <ArrowRight size={14} />
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => navigate('/create-campaign')}
-                className="min-h-[44px] px-5 py-2.5 rounded-full bg-[#ED1E79] text-white text-xs font-bold cursor-pointer"
-              >
-                Lanzar campaña primero
-              </button>
-            )}
-          </div>
-        )}
-
-        {/* TAB 4: GARANTÍA ESCROW */}
-        {activeTab === 'pagos' && (
-          <div className="bg-white border border-[#E5E7EB] rounded-3xl p-6 sm:p-8 max-w-3xl space-y-6">
-            <div>
-              <span className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full bg-[#F5EFFA] text-[#5C2483] mb-3">
-                <ShieldCheck size={14} />
-                Pago protegido (Escrow)
-              </span>
-              <h2 className="text-xl font-black text-[#1E1E24] mb-2">
-                Tu inversión protegida al 100%
-              </h2>
-              <p className="text-sm text-[#52525B]">
-                El pago queda resguardado en garantía y únicamente se entrega al creador cuando apruebas la entrega final.
-              </p>
-            </div>
-
-            <div className="grid sm:grid-cols-3 gap-3">
-              <div className="bg-[#FAFAFC] border border-[#E5E7EB] rounded-2xl p-4">
-                <Lock size={16} className="text-[#5C2483] mb-2" />
-                <p className="text-[11px] font-bold text-[#52525B]">En garantía</p>
-                <p className="text-lg font-black text-[#1E1E24] tabular-nums">
-                  S/ {totalBudget.toLocaleString('es-PE')}
+            {loading ? (
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {[1, 2, 3].map((i) => (
+                  <div key={i} className="h-40 rounded-2xl bg-zinc-200/70 animate-pulse" />
+                ))}
+              </div>
+            ) : creators.length === 0 ? (
+              <div className="bg-white border border-[#E5E7EB] rounded-3xl p-8 text-center max-w-xl mx-auto">
+                <p className="text-base font-extrabold text-[#1E1E24] mb-1">
+                  Aún estamos sumando creadores en tu ciudad
                 </p>
-              </div>
-              <div className="bg-[#FAFAFC] border border-[#E5E7EB] rounded-2xl p-4">
-                <CheckCircle2 size={16} className="text-emerald-600 mb-2" />
-                <p className="text-[11px] font-bold text-[#52525B]">Liberado</p>
-                <p className="text-lg font-black text-[#1E1E24] tabular-nums">S/ 0</p>
-              </div>
-              <div className="bg-[#FAFAFC] border border-[#E5E7EB] rounded-2xl p-4 flex flex-col justify-between">
-                <p className="text-[11px] font-bold text-[#52525B]">Asesoría directa</p>
+                <p className="text-xs text-[#52525B] mb-5">
+                  Te enviaremos una selección personalizada por WhatsApp en menos de 24h.
+                </p>
                 <a
                   href={BRAND_CONFIG.whatsappUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="text-xs font-extrabold text-[#ED1E79] hover:underline mt-2 inline-flex items-center gap-1"
+                  className="min-h-[44px] inline-flex items-center px-5 py-2.5 rounded-full bg-[#ED1E79] text-white text-xs font-bold"
                 >
-                  <span>Coordinar por WhatsApp</span>
+                  Hablar con asesor
+                </a>
+              </div>
+            ) : (
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {creators.slice(0, 9).map((cr) => (
+                  <div
+                    key={cr.id}
+                    className="bg-white border border-[#E5E7EB] rounded-2xl p-4 flex flex-col justify-between gap-3"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="w-11 h-11 rounded-2xl lanzate-gradient text-white font-black text-xs flex items-center justify-center shrink-0">
+                        {(cr.name || 'CR').trim().slice(0, 2).toUpperCase()}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-sm font-extrabold text-[#1E1E24] truncate">
+                          {cr.name}
+                        </p>
+                        <p className="text-xs font-bold text-[#5C2483] truncate">
+                          @{cr.handle}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap gap-1.5 text-[11px]">
+                      <span className="px-2.5 py-1 rounded-full bg-[#F7F7F9] font-semibold text-[#1E1E24]">
+                        {cr.location}
+                      </span>
+                      <span className="px-2.5 py-1 rounded-full bg-[#F5EFFA] font-semibold text-[#5C2483]">
+                        {cr.specialty}
+                      </span>
+                      {cr.followers && (
+                        <span className="px-2.5 py-1 rounded-full bg-[#FDF2F7] font-bold text-[#ED1E79]">
+                          {cr.followers} seg.
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="pt-3 border-t border-[#F1F1F4] flex items-center justify-between">
+                      <span className="text-sm font-black text-[#1E1E24] tabular-nums">
+                        {cr.priceRange || `S/ ${cr.priceMin || 150}`}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/creator/${cr.id}`)}
+                        className="min-h-[44px] md:min-h-0 px-4 py-1.5 rounded-full bg-[#1E1E24] text-white hover:bg-black text-xs font-bold cursor-pointer"
+                      >
+                        Ver perfil
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB 3: ENTREGAS Y PAGO (ESCROW) UNIFICADO */}
+        {activeTab === 'pagos' && (
+          <div className="max-w-3xl space-y-5">
+            {/* Compact Escrow Strip */}
+            <div className="bg-white border border-[#E5E7EB] rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-[#F5EFFA] text-[#5C2483] flex items-center justify-center shrink-0">
+                  <Lock size={18} />
+                </div>
+                <div>
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#52525B]">
+                    En garantía (Escrow)
+                  </p>
+                  <p className="text-xl font-black text-[#1E1E24] tabular-nums">
+                    S/ {totalBudget.toLocaleString('es-PE')}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-4 text-xs">
+                <div>
+                  <span className="text-[#71717A] block">Liberado</span>
+                  <span className="font-extrabold text-emerald-700 inline-flex items-center gap-1 tabular-nums">
+                    <CheckCircle2 size={13} />
+                    S/ 0
+                  </span>
+                </div>
+                <a
+                  href={BRAND_CONFIG.whatsappUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="min-h-[40px] px-3.5 py-2 rounded-full bg-[#FDF2F7] text-[#ED1E79] font-extrabold inline-flex items-center gap-1 hover:bg-[#FCE7F1]"
+                >
+                  <span>Soporte</span>
                   <ArrowRight size={12} />
                 </a>
               </div>
+            </div>
+
+            {/* Unified Delivery Approval Flow */}
+            <div className="bg-white border border-[#E5E7EB] rounded-3xl p-6 space-y-5">
+              <div>
+                <span className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full bg-[#FDF2F7] text-[#ED1E79] mb-2.5">
+                  <Video size={13} />
+                  Aprobación y liberación
+                </span>
+                <h2 className="text-lg sm:text-xl font-black text-[#1E1E24] mb-1">
+                  Tus videos por aprobar
+                </h2>
+                <p className="text-xs sm:text-sm text-[#52525B]">
+                  Tu dinero solo se entrega al creador cuando revisas el video borrador y haces clic en aprobar.
+                </p>
+              </div>
+
+              <div className="grid sm:grid-cols-3 gap-2.5">
+                {[
+                  { title: '1. Creador graba', sub: 'Con tu brief aprobado' },
+                  { title: '2. Revisas aquí', sub: 'Pides cambios o das OK' },
+                  { title: '3. Pago liberado', sub: 'Se entrega al publicar' },
+                ].map((step) => (
+                  <div
+                    key={step.title}
+                    className="bg-[#FAFAFC] border border-[#E5E7EB] rounded-2xl p-3.5"
+                  >
+                    <p className="text-xs font-extrabold text-[#1E1E24] mb-0.5">{step.title}</p>
+                    <p className="text-[11px] text-[#52525B]">{step.sub}</p>
+                  </div>
+                ))}
+              </div>
+
+              {activeCampaign ? (
+                <button
+                  type="button"
+                  onClick={() => navigate(`/campaign/${activeCampaign.id}/match`)}
+                  className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-full bg-[#ED1E79] hover:bg-[#D41669] text-white text-xs font-bold inline-flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <span>Elegir creadores para {activeCampaign.brand_name || activeCampaign.title}</span>
+                  <ArrowRight size={14} />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => navigate('/create-campaign')}
+                  className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-full bg-[#ED1E79] text-white text-xs font-bold cursor-pointer"
+                >
+                  Crear primera campaña
+                </button>
+              )}
             </div>
           </div>
         )}
       </main>
 
-      {/* Mobile Bottom Dock */}
+      {/* Mobile Bottom Dock — 3 clean evenly distributed tabs */}
       <div className="lg:hidden">
         <DynamicDock
           role="entrepreneur"
@@ -608,28 +607,21 @@ export default function BusinessPortal() {
               label: 'Campañas',
               icon: 'home',
               active: activeTab === 'campanas',
-              onClick: () => setActiveTab('campanas'),
+              onClick: () => selectTab('campanas'),
             },
             {
               id: 'explorar',
               label: 'Creadores',
               icon: 'explore',
               active: activeTab === 'explorar',
-              onClick: () => setActiveTab('explorar'),
-            },
-            {
-              id: 'entregas',
-              label: 'Entregas',
-              icon: 'tracking',
-              active: activeTab === 'entregas',
-              onClick: () => setActiveTab('entregas'),
+              onClick: () => selectTab('explorar'),
             },
             {
               id: 'pagos',
-              label: 'Garantía',
+              label: 'Pagos',
               icon: 'security',
               active: activeTab === 'pagos',
-              onClick: () => setActiveTab('pagos'),
+              onClick: () => selectTab('pagos'),
             },
           ]}
         />
