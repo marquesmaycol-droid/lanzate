@@ -39,6 +39,8 @@ export default function AuthModal({
 }: AuthModalProps) {
   const navigate = useNavigate();
   const storeRole = useAppStore((s) => s.role);
+  const setBusinessAccount = useAppStore((s) => s.setBusinessAccount);
+  const setCreatorAccount = useAppStore((s) => s.setCreatorAccount);
   const [tab, setTab] = useState<'entrepreneur' | 'influencer'>(storeRole);
   const [whatsapp, setWhatsapp] = useState('');
   const [handle, setHandle] = useState('');
@@ -71,6 +73,13 @@ export default function AuthModal({
             (c: any) => String(c.contact_email || '').trim().toLowerCase() === emailKey
           );
           if (matches.length > 0) {
+            const first = matches[0];
+            setBusinessAccount({
+              brandName: first.brand_name || first.title || user.name,
+              whatsapp: first.contact_whatsapp || '',
+              email: user.email,
+              latestCampaignId: first.id,
+            });
             setFoundCampaigns(matches);
           } else {
             setError(`Conectado con ${user.email}. Aún no tienes campañas registradas con este correo.`);
@@ -83,6 +92,7 @@ export default function AuthModal({
             (cr: any) => String(cr.email || '').trim().toLowerCase() === emailKey
           );
           if (match) {
+            setCreatorAccount(match);
             setFoundCreator(match);
           } else {
             setError(`Conectado con ${user.email}. Aún no tienes perfil de creador con este correo.`);
@@ -146,6 +156,13 @@ export default function AuthModal({
           setError('No encontramos campañas con ese WhatsApp todavía.');
           setFoundCampaigns(null);
         } else {
+          const first = matches[0];
+          setBusinessAccount({
+            brandName: first.brand_name || first.title || 'Mi Marca',
+            whatsapp: first.contact_whatsapp || whatsapp,
+            email: first.contact_email || undefined,
+            latestCampaignId: first.id,
+          });
           setFoundCampaigns(matches);
         }
       } else {
@@ -168,6 +185,7 @@ export default function AuthModal({
           setError('No encontramos un perfil con esos datos todavía.');
           setFoundCreator(null);
         } else {
+          setCreatorAccount(match);
           setFoundCreator(match);
         }
       }
@@ -267,13 +285,25 @@ export default function AuthModal({
                       </div>
                     ))}
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setFoundCampaigns(null)}
-                    className="text-xs font-bold text-[#52525B] hover:text-[#1E1E24] cursor-pointer"
-                  >
-                    Buscar con otro número
-                  </button>
+                  <div className="flex items-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        navigate('/negocio');
+                      }}
+                      className="flex-1 min-h-[44px] py-2.5 rounded-full bg-[#ED1E79] text-white text-xs font-bold cursor-pointer"
+                    >
+                      Entrar a mi Panel de Marca
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setFoundCampaigns(null)}
+                      className="px-4 py-2.5 text-xs font-bold text-[#52525B] hover:text-[#1E1E24] cursor-pointer"
+                    >
+                      Otro número
+                    </button>
+                  </div>
                 </div>
               ) : foundCreator ? (
                 /* Found State: Creator Profile */
@@ -296,11 +326,11 @@ export default function AuthModal({
                       type="button"
                       onClick={() => {
                         onClose();
-                        navigate(`/creator/${foundCreator.id}`);
+                        navigate('/creador');
                       }}
-                      className="flex-1 py-2.5 rounded-full bg-[#5C2483] text-white text-xs font-bold cursor-pointer"
+                      className="flex-1 min-h-[44px] py-2.5 rounded-full bg-[#5C2483] text-white text-xs font-bold cursor-pointer"
                     >
-                      Ver mi perfil público
+                      Entrar a mi Panel de Creador
                     </button>
                     <button
                       type="button"

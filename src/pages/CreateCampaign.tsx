@@ -11,9 +11,11 @@ import CtaButton from '../components/campaigns/wizard/CtaButton';
 import PlatformChip from '../components/campaigns/wizard/PlatformChip';
 import BudgetSlider from '../components/campaigns/wizard/BudgetSlider';
 import GoogleSignInButton from '@shared/ui/GoogleSignInButton';
+import { useAppStore } from '@entities/store';
 
 export default function CreateCampaign() {
   const navigate = useNavigate();
+  const setBusinessAccount = useAppStore((s) => s.setBusinessAccount);
   const [searchParams] = useSearchParams();
   const initialBudgetParam = Number(searchParams.get('budget'));
   const initialBudget =
@@ -156,6 +158,13 @@ export default function CreateCampaign() {
       
       const json = await response.json();
       if (json.success) {
+        setBusinessAccount({
+          brandName: brandName.trim() || productService || 'Mi Marca',
+          whatsapp: contactWhatsapp.trim(),
+          email: contactEmail.trim() || undefined,
+          latestCampaignId: json.data.id,
+        });
+        sessionStorage.removeItem('lanzate_campaign_draft');
         setSubmittedCampaignId(json.data.id);
       } else {
         setSubmitError(json.error || 'No se pudo registrar la solicitud.');
@@ -420,18 +429,18 @@ export default function CreateCampaign() {
         </div>
       </div>
 
-      <div className="flex flex-col sm:flex-row gap-3 w-full max-w-sm">
+      <div className="flex flex-col sm:flex-row gap-3 w-full max-w-md">
         <button
-          onClick={() => navigate(`/campaign/${submittedCampaignId}/match`)}
-          className="flex-1 px-5 py-3.5 rounded-2xl lanzate-gradient text-white font-bold text-sm hover:opacity-95 transition-opacity"
+          onClick={() => navigate('/negocio')}
+          className="flex-1 min-h-[44px] px-5 py-3.5 rounded-2xl lanzate-gradient text-white font-bold text-sm hover:opacity-95 transition-opacity cursor-pointer"
         >
-          Ver vista previa de creadores
+          Ir a mi Panel de Marca
         </button>
         <button
-          onClick={() => navigate('/')}
-          className="px-5 py-3.5 rounded-2xl border border-[#E5E7EB] text-[#1E1E24] font-bold text-sm hover:bg-[#F7F7F9] transition-colors"
+          onClick={() => navigate(`/campaign/${submittedCampaignId}/match`)}
+          className="min-h-[44px] px-5 py-3.5 rounded-2xl border border-[#E5E7EB] text-[#1E1E24] font-bold text-sm hover:bg-[#F7F7F9] transition-colors cursor-pointer"
         >
-          Volver al inicio
+          Ver creadores sugeridos
         </button>
       </div>
     </div>

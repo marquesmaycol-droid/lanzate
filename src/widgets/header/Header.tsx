@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react';
-import { Building2, Video, ArrowRight, Lock, Menu, X } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Building2, Video, ArrowRight, Lock, Menu, X, LayoutDashboard } from 'lucide-react';
 import Button from '@shared/ui/Button';
 import BrandLogo from '@shared/ui/BrandLogo';
-import { UserRole } from '@entities/store';
+import { UserRole, useAppStore } from '@entities/store';
 
 interface HeaderProps {
   role: UserRole;
@@ -19,13 +20,28 @@ const SECTIONS = [
 
 /**
  * Self-explanatory Landing Header:
- * Visible section links + clear "Para Negocios / Para Creadores" switcher + Primary CTA + Login.
+ * Visible section links + clear "Soy Negocio / Soy Creador" switcher + Primary CTA + Portal shortcut / Login.
  */
 export default function Header({ role, setRole, onLaunchCampaign, onOpenAdmin }: HeaderProps) {
+  const navigate = useNavigate();
+  const businessAccount = useAppStore((s) => s.businessAccount);
+  const creatorAccount = useAppStore((s) => s.creatorAccount);
+
   const [isScrolled, setIsScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const isEntrepreneur = role === 'entrepreneur';
+  const activePortalPath = isEntrepreneur
+    ? businessAccount
+      ? '/negocio'
+      : creatorAccount
+        ? '/creador'
+        : null
+    : creatorAccount
+      ? '/creador'
+      : businessAccount
+        ? '/negocio'
+        : null;
 
   useEffect(() => {
     const handleScroll = () => setIsScrolled(window.scrollY > 10);
@@ -99,17 +115,28 @@ export default function Header({ role, setRole, onLaunchCampaign, onOpenAdmin }:
           </div>
         </div>
 
-        {/* Right: Ingresar + Primary CTA (Desktop) / Hamburger (Mobile) */}
+        {/* Right: Portal shortcut / Ingresar + Primary CTA (Desktop) / Hamburger (Mobile) */}
         <div className="flex items-center gap-3 shrink-0">
-          {onOpenAdmin && (
+          {activePortalPath ? (
             <button
               type="button"
-              onClick={onOpenAdmin}
-              className="hidden lg:inline-flex items-center gap-1.5 text-xs font-bold text-[#52525B] hover:text-[#1E1E24] px-2.5 py-2 cursor-pointer"
+              onClick={() => navigate(activePortalPath)}
+              className="hidden lg:inline-flex items-center gap-1.5 text-xs font-extrabold text-[#1E1E24] bg-[#F7F7F9] hover:bg-[#EFEFF4] border border-[#E5E7EB] px-3.5 py-2 rounded-full cursor-pointer"
             >
-              <Lock size={13} />
-              <span>Ingresar</span>
+              <LayoutDashboard size={13} className={activePortalPath === '/negocio' ? 'text-[#ED1E79]' : 'text-[#5C2483]'} />
+              <span>Mi Panel</span>
             </button>
+          ) : (
+            onOpenAdmin && (
+              <button
+                type="button"
+                onClick={onOpenAdmin}
+                className="hidden lg:inline-flex items-center gap-1.5 text-xs font-bold text-[#52525B] hover:text-[#1E1E24] px-2.5 py-2 cursor-pointer"
+              >
+                <Lock size={13} />
+                <span>Ingresar</span>
+              </button>
+            )
           )}
 
           <Button
@@ -149,21 +176,35 @@ export default function Header({ role, setRole, onLaunchCampaign, onOpenAdmin }:
             ))}
           </div>
 
-          {onOpenAdmin && (
-            <div className="pt-3 border-t border-[#F1F1F4]">
+          <div className="pt-3 border-t border-[#F1F1F4] flex flex-col gap-2">
+            {activePortalPath ? (
               <button
                 type="button"
                 onClick={() => {
                   setMobileOpen(false);
-                  onOpenAdmin();
+                  navigate(activePortalPath);
                 }}
-                className="min-h-[44px] text-xs font-bold text-[#52525B] hover:text-[#1E1E24] inline-flex items-center gap-1.5 cursor-pointer"
+                className="min-h-[44px] w-full rounded-full bg-[#F7F7F9] border border-[#E5E7EB] text-xs font-extrabold text-[#1E1E24] inline-flex items-center justify-center gap-2 cursor-pointer"
               >
-                <Lock size={13} />
-                <span>Ingresar a mi cuenta</span>
+                <LayoutDashboard size={14} className={activePortalPath === '/negocio' ? 'text-[#ED1E79]' : 'text-[#5C2483]'} />
+                <span>Entrar a Mi Panel</span>
               </button>
-            </div>
-          )}
+            ) : (
+              onOpenAdmin && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileOpen(false);
+                    onOpenAdmin();
+                  }}
+                  className="min-h-[44px] text-xs font-bold text-[#52525B] hover:text-[#1E1E24] inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Lock size={13} />
+                  <span>Ingresar a mi cuenta</span>
+                </button>
+              )
+            )}
+          </div>
         </div>
       )}
     </header>

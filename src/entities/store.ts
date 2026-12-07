@@ -7,6 +7,50 @@ export interface AppTab {
   title: string;
 }
 
+export interface BusinessAccount {
+  brandName: string;
+  whatsapp: string;
+  email?: string;
+  latestCampaignId?: string;
+}
+
+export interface CreatorAccount {
+  id: string;
+  name: string;
+  handle: string;
+  location: string;
+  specialty: string;
+  platforms: string[];
+  followers?: string;
+  followersNum?: number;
+  priceMin?: number;
+  priceRange?: string;
+  whatsapp?: string;
+  email?: string;
+  leadStatus?: string;
+}
+
+const BUSINESS_STORAGE_KEY = 'lanzate_business_account';
+const CREATOR_STORAGE_KEY = 'lanzate_creator_account';
+
+function readStoredJson<T>(key: string): T | null {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredJson(key: string, value: unknown): void {
+  try {
+    if (value) localStorage.setItem(key, JSON.stringify(value));
+    else localStorage.removeItem(key);
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
 interface AppState {
   role: UserRole;
   setRole: (role: UserRole) => void;
@@ -22,6 +66,14 @@ interface AppState {
 
   oauthError: string | null;
   setOAuthError: (msg: string | null) => void;
+
+  businessAccount: BusinessAccount | null;
+  setBusinessAccount: (account: BusinessAccount | null) => void;
+
+  creatorAccount: CreatorAccount | null;
+  setCreatorAccount: (account: CreatorAccount | null) => void;
+
+  signOutSession: () => void;
 
   campaignData: any | null;
   setCampaignData: (data: any | null) => void;
@@ -53,6 +105,36 @@ export const useAppStore = create<AppState>((set) => ({
 
   oauthError: null,
   setOAuthError: (msg) => set({ oauthError: msg }),
+
+  businessAccount: readStoredJson<BusinessAccount>(BUSINESS_STORAGE_KEY),
+  setBusinessAccount: (account) => {
+    writeStoredJson(BUSINESS_STORAGE_KEY, account);
+    set({
+      businessAccount: account,
+      ...(account ? { role: 'entrepreneur' as UserRole } : {}),
+    });
+  },
+
+  creatorAccount: readStoredJson<CreatorAccount>(CREATOR_STORAGE_KEY),
+  setCreatorAccount: (account) => {
+    writeStoredJson(CREATOR_STORAGE_KEY, account);
+    set({
+      creatorAccount: account,
+      ...(account ? { role: 'influencer' as UserRole } : {}),
+    });
+  },
+
+  signOutSession: () => {
+    writeStoredJson(BUSINESS_STORAGE_KEY, null);
+    writeStoredJson(CREATOR_STORAGE_KEY, null);
+    storeGoogleUser(null);
+    set({
+      businessAccount: null,
+      creatorAccount: null,
+      googleUser: null,
+      campaignData: null,
+    });
+  },
 
   campaignData: null,
   setCampaignData: (data) => set({ campaignData: data }),

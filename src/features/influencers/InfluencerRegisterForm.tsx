@@ -1,4 +1,5 @@
 import React, { useState, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   X,
@@ -12,6 +13,7 @@ import {
 } from 'lucide-react';
 import Button from '@shared/ui/Button';
 import GoogleSignInButton from '@shared/ui/GoogleSignInButton';
+import { useAppStore } from '@entities/store';
 
 interface InfluencerRegisterFormProps {
   isOpen: boolean;
@@ -55,6 +57,8 @@ export default function InfluencerRegisterForm({
   onClose,
   onRegisterSuccess,
 }: InfluencerRegisterFormProps) {
+  const navigate = useNavigate();
+  const setCreatorAccount = useAppStore((s) => s.setCreatorAccount);
   const [step, setStep] = useState(1);
   const [saving, setSaving] = useState(false);
   const [isDone, setIsDone] = useState(false);
@@ -155,15 +159,34 @@ export default function InfluencerRegisterForm({
       // Ignore storage errors
     }
 
+    let savedCreator = newCreatorProfile;
     try {
-      await fetch('/api/register-creator', {
+      const res = await fetch('/api/register-creator', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ creator: newCreatorProfile }),
       });
+      const json = await res.json();
+      if (json?.success && json?.data) {
+        savedCreator = { ...newCreatorProfile, ...json.data };
+      }
     } catch (err) {
       console.error('Failed to persist creator:', err);
     } finally {
+      setCreatorAccount({
+        id: savedCreator.id,
+        name: savedCreator.name,
+        handle: savedCreator.handle,
+        location: savedCreator.location,
+        specialty: savedCreator.specialty,
+        platforms: savedCreator.platforms,
+        followers: savedCreator.followers,
+        followersNum: savedCreator.followersNum,
+        priceMin: savedCreator.priceMin,
+        priceRange: savedCreator.priceRange,
+        whatsapp: savedCreator.whatsapp,
+        email: savedCreator.email,
+      });
       setSaving(false);
       setIsDone(true);
     }
@@ -173,7 +196,11 @@ export default function InfluencerRegisterForm({
     setIsDone(false);
     setStep(1);
     onClose();
-    if (onRegisterSuccess) onRegisterSuccess();
+    if (onRegisterSuccess) {
+      onRegisterSuccess();
+    } else {
+      navigate('/creador');
+    }
   };
 
   const previewHandle = formData.handle.replace(/^@/, '').trim() || 'tuusuario';
@@ -551,7 +578,8 @@ export default function InfluencerRegisterForm({
             </div>
 
             <Button variant="influencer" size="lg" className="w-full" onClick={handleFinish}>
-              Volver al inicio
+              <span>Ir a mi Panel de Creador</span>
+              <ArrowRight size={16} />
             </Button>
           </motion.div>
         )}

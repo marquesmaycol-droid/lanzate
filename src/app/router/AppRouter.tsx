@@ -6,6 +6,8 @@ import { useAppStore } from '@entities/store';
 import { completeOAuthFromUrl } from '@shared/lib/supabaseAuth';
 
 const Workspace = lazy(() => import('@pages/workspace/Workspace'));
+const BusinessPortal = lazy(() => import('@pages/portals/BusinessPortal'));
+const CreatorPortal = lazy(() => import('@pages/portals/CreatorPortal'));
 const CreateCampaign = lazy(() => import('@pages/CreateCampaign'));
 const MatchResults = lazy(() => import('@pages/MatchResults'));
 const StandaloneInfluencerProfile = lazy(() => import('@pages/influencerProfile/StandaloneInfluencerProfile'));
@@ -79,6 +81,8 @@ export default function App() {
         <Routes>
           <Route path="/" element={<LandingPage />} />
           <Route path="/workspace/*" element={<Workspace />} />
+          <Route path="/negocio/*" element={<BusinessPortal />} />
+          <Route path="/creador/*" element={<CreatorPortal />} />
           <Route path="/create-campaign" element={<CreateCampaign />} />
           <Route path="/campaign/:id/match" element={<MatchResults />} />
           <Route path="/creator/:id" element={<StandaloneInfluencerProfile />} />
