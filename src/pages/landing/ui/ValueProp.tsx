@@ -15,6 +15,7 @@ import {
   Play,
   MousePointerClick,
   Bookmark,
+  X,
 } from 'lucide-react';
 import { UserRole } from '@entities/store';
 
@@ -31,19 +32,20 @@ const VALUE_COPY = {
     match: {
       badge: 'Match exacto',
       title: 'El creador ideal para tu público',
-      desc: 'Filtramos por ciudad, rubro y tipo de audiencia para que cada video llegue a quienes sí te pueden comprar.',
-      panelTitle: 'Tu búsqueda',
-      filters: [
-        { icon: MapPin, label: 'Ciudad', value: 'Lima · Miraflores' },
-        { icon: Tag, label: 'Rubro', value: 'Moda & Lifestyle' },
-        { icon: Users, label: 'Público', value: 'Mujeres 22–34' },
+      desc: 'Descartamos perfiles al azar y elegimos solo al creador de tu ciudad y rubro cuya audiencia sí compra lo que vendes.',
+      chips: [
+        { icon: MapPin, label: 'Lima' },
+        { icon: Tag, label: 'Moda' },
+        { icon: Users, label: 'Mujeres 22–34' },
       ],
-      handle: '@camila.style',
-      roleTag: 'Creadora verificada',
-      overlapLabel: 'Afinidad con tu público',
-      overlapPercent: 94,
-      score: '98% match',
-      initials: 'CS',
+      leftDiscarded: { initials: 'JR', score: '42%', reason: 'Otra ciudad' },
+      rightDiscarded: { initials: 'AL', score: '56%', reason: 'Otro rubro' },
+      winner: {
+        initials: 'CS',
+        handle: '@camila.style',
+        sub: 'Creadora ideal',
+        score: '98% Ideal',
+      },
     },
     escrow: {
       badge: 'Pago protegido (Escrow)',
@@ -84,19 +86,20 @@ const VALUE_COPY = {
     match: {
       badge: 'Match ideal',
       title: 'Marcas hechas para tu audiencia',
-      desc: 'Te conectamos con negocios de tu ciudad y estilo para que tus recomendaciones se sientan 100% naturales.',
-      panelTitle: 'Tu perfil',
-      filters: [
-        { icon: MapPin, label: 'Tu zona', value: 'Lima · Cerca de ti' },
-        { icon: Tag, label: 'Tu estilo', value: 'Café & Planes' },
-        { icon: Users, label: 'Comunidad', value: 'Público joven' },
+      desc: 'Filtramos negocios que no encajan contigo para conectarte solo con marcas de tu ciudad y estilo.',
+      chips: [
+        { icon: MapPin, label: 'Lima' },
+        { icon: Tag, label: 'Café & Planes' },
+        { icon: Users, label: 'Tu público' },
       ],
-      handle: 'Bruma Café',
-      roleTag: 'Marca verificada',
-      overlapLabel: 'Compatibilidad',
-      overlapPercent: 96,
-      score: '98% match',
-      initials: 'BC',
+      leftDiscarded: { initials: 'FX', score: '38%', reason: 'Muy lejos' },
+      rightDiscarded: { initials: 'GZ', score: '54%', reason: 'Otro estilo' },
+      winner: {
+        initials: 'BC',
+        handle: 'Bruma Café',
+        sub: 'Marca ideal',
+        score: '98% Ideal',
+      },
     },
     escrow: {
       badge: 'Pago protegido (Escrow)',
@@ -199,195 +202,149 @@ export default function ValueProp({ role }: ValuePropProps) {
                 </p>
               </div>
 
-              {/* Right rich visual stage (8 cols) */}
+              {/* Right rich visual stage (8 cols) — Opción 2: Radar / Descarte visual */}
               <div className="lg:col-span-8">
                 <div
-                  className="relative rounded-2xl border border-[#E5E7EB] bg-[#FAFAFC] p-4 sm:p-6 overflow-hidden"
+                  className="relative rounded-2xl border border-[#E5E7EB] bg-[#FAFAFC] px-3 py-5 sm:px-6 sm:py-6 overflow-hidden"
                   style={DOT_GRID_STYLE}
                 >
-                  {/* Soft ambient glow behind match */}
+                  {/* Concentric animated radar rings behind winner */}
                   <div
-                    className="pointer-events-none absolute -right-10 -top-10 w-52 h-52 rounded-full blur-3xl opacity-20"
+                    className="pointer-events-none absolute inset-0 flex items-center justify-center"
+                    aria-hidden="true"
+                  >
+                    <motion.div
+                      animate={{ scale: [0.85, 1.35], opacity: [0.35, 0] }}
+                      transition={{ duration: 2.4, repeat: Infinity, ease: 'easeOut' }}
+                      className="w-40 h-40 rounded-full border-2"
+                      style={{ borderColor: primaryHex }}
+                    />
+                    <motion.div
+                      animate={{ scale: [0.85, 1.35], opacity: [0.3, 0] }}
+                      transition={{ duration: 2.4, delay: 1.2, repeat: Infinity, ease: 'easeOut' }}
+                      className="absolute w-40 h-40 rounded-full border-2"
+                      style={{ borderColor: secondaryHex }}
+                    />
+                  </div>
+
+                  {/* Ambient center glow */}
+                  <div
+                    className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-44 h-44 rounded-full blur-3xl opacity-20"
                     style={{ backgroundColor: primaryHex }}
                     aria-hidden="true"
                   />
-                  <div
-                    className="pointer-events-none absolute -left-10 -bottom-10 w-44 h-44 rounded-full blur-3xl opacity-15"
-                    style={{ backgroundColor: secondaryHex }}
-                    aria-hidden="true"
-                  />
 
-                  <div className="relative z-10 grid grid-cols-1 sm:grid-cols-12 gap-4 sm:gap-2 items-center">
-                    {/* Filter pills stack */}
-                    <div className="sm:col-span-5 bg-white/95 backdrop-blur-xs border border-[#E5E7EB] rounded-2xl p-3.5 shadow-xs space-y-2">
-                      <div className="flex items-center justify-between px-1 pb-1">
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-[#52525B]">
-                          {copy.match.panelTitle}
-                        </span>
-                        <span
-                          className="w-2 h-2 rounded-full animate-pulse"
-                          style={{ backgroundColor: primaryHex }}
-                        />
-                      </div>
-                      {copy.match.filters.map((filter, idx) => {
-                        const FilterIcon = filter.icon;
-                        return (
-                          <motion.div
-                            key={filter.label}
-                            initial={{ opacity: 0, x: -8 }}
-                            whileInView={{ opacity: 1, x: 0 }}
-                            viewport={{ once: true }}
-                            transition={{ duration: 0.35, delay: idx * 0.1 }}
-                            className="flex items-center gap-2.5 bg-[#FAFAFC] border border-[#E5E7EB] rounded-xl px-2.5 py-2"
-                          >
-                            <div
-                              className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${primarySoft}`}
-                            >
-                              <FilterIcon className="w-3.5 h-3.5" strokeWidth={2.1} />
-                            </div>
-                            <div className="min-w-0 flex-1">
-                              <p className="text-[10px] font-semibold text-[#52525B] leading-none mb-0.5">
-                                {filter.label}
-                              </p>
-                              <p className="text-xs font-bold text-[#1E1E24] truncate">
-                                {filter.value}
-                              </p>
-                            </div>
-                            <CheckCircle2
-                              className="w-3.5 h-3.5 shrink-0 opacity-80"
-                              style={{ color: primaryHex }}
-                              strokeWidth={2.2}
-                            />
-                          </motion.div>
-                        );
-                      })}
-                    </div>
-
-                    {/* Center Match Engine Radar + Animated Streams */}
-                    <div className="hidden sm:flex sm:col-span-2 flex-col items-center justify-center relative">
-                      <svg
-                        viewBox="0 0 90 120"
-                        className="w-full h-28 overflow-visible"
-                        aria-hidden="true"
-                      >
-                        <path
-                          d="M 2 24 C 34 24, 34 60, 88 60"
-                          fill="none"
-                          stroke="#D4D4DD"
-                          strokeWidth="2"
-                          strokeDasharray="4 4"
-                        />
-                        <path
-                          d="M 2 60 L 88 60"
-                          fill="none"
-                          stroke="#D4D4DD"
-                          strokeWidth="2"
-                          strokeDasharray="4 4"
-                        />
-                        <path
-                          d="M 2 96 C 34 96, 34 60, 88 60"
-                          fill="none"
-                          stroke="#D4D4DD"
-                          strokeWidth="2"
-                          strokeDasharray="4 4"
-                        />
-                        <motion.circle
-                          r="4"
-                          fill={primaryHex}
-                          animate={{ cx: [4, 45, 86], cy: [24, 45, 60], opacity: [0, 1, 0] }}
-                          transition={{ duration: 2, repeat: Infinity, ease: 'easeInOut' }}
-                        />
-                        <motion.circle
-                          r="4"
-                          fill={secondaryHex}
-                          animate={{ cx: [4, 45, 86], cy: [96, 75, 60], opacity: [0, 1, 0] }}
-                          transition={{ duration: 2, delay: 0.65, repeat: Infinity, ease: 'easeInOut' }}
-                        />
-                      </svg>
-                      <motion.div
-                        animate={{ scale: [1, 1.08, 1] }}
-                        transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
-                        className="absolute w-9 h-9 rounded-full bg-white border border-[#E5E7EB] shadow-md flex items-center justify-center"
-                      >
-                        <Target className="w-4 h-4" style={{ color: primaryHex }} strokeWidth={2.2} />
-                      </motion.div>
-                    </div>
-
-                    {/* Right Rich Creator / Brand Profile Card */}
+                  {/* 3 Profiles Always Horizontal: 2 discarded + 1 highlighted winner */}
+                  <div className="relative z-10 grid grid-cols-[1fr_1.45fr_1fr] gap-2 sm:gap-4 items-center max-w-xl mx-auto">
+                    {/* Left Discarded Profile */}
                     <motion.div
-                      initial={{ opacity: 0, scale: 0.96 }}
+                      initial={{ opacity: 0, x: 10 }}
+                      whileInView={{ opacity: 0.65, x: 0 }}
+                      viewport={{ once: true }}
+                      transition={{ duration: 0.4 }}
+                      className="bg-white/80 border border-[#E5E7EB] rounded-2xl p-2.5 sm:p-3 text-center -rotate-3 scale-95 select-none"
+                    >
+                      <div className="flex items-center justify-between gap-1 mb-2">
+                        <span className="text-[10px] font-bold text-[#71717A] bg-[#F4F4F5] px-1.5 py-0.5 rounded-full tabular-nums">
+                          {copy.match.leftDiscarded.score}
+                        </span>
+                        <X className="w-3.5 h-3.5 text-[#A1A1AA]" strokeWidth={2.2} />
+                      </div>
+                      <div className="w-8 h-8 sm:w-9 sm:h-9 mx-auto rounded-full bg-[#E4E4E7] text-[#52525B] font-bold text-[11px] flex items-center justify-center mb-1.5">
+                        {copy.match.leftDiscarded.initials}
+                      </div>
+                      <p className="text-[10px] sm:text-[11px] font-semibold text-[#71717A] truncate">
+                        {copy.match.leftDiscarded.reason}
+                      </p>
+                    </motion.div>
+
+                    {/* Center Highlighted Winner */}
+                    <motion.div
+                      initial={{ opacity: 0, scale: 0.92 }}
                       whileInView={{ opacity: 1, scale: 1 }}
                       viewport={{ once: true }}
-                      transition={{ duration: 0.4, delay: 0.2 }}
-                      className={`sm:col-span-5 bg-white border ${primaryBorder} rounded-2xl p-4 shadow-md relative`}
+                      transition={{ duration: 0.45, delay: 0.12 }}
+                      className={`bg-white border-2 ${primaryBorder} rounded-2xl p-3 sm:p-4 text-center shadow-lg relative z-20`}
                     >
-                      <div className="flex items-center justify-between gap-2 mb-3.5">
+                      <div className="flex justify-center mb-2.5">
                         <span
-                          className="inline-flex items-center gap-1 text-[11px] font-bold text-white px-2.5 py-1 rounded-full shadow-xs"
+                          className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-extrabold text-white px-2.5 py-0.5 rounded-full shadow-xs whitespace-nowrap"
                           style={{
                             background: 'linear-gradient(135deg, #ED1E79 0%, #5C2483 100%)',
                           }}
                         >
-                          <Sparkles className="w-3 h-3" strokeWidth={2.2} />
-                          {copy.match.score}
-                        </span>
-                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1E1E24] bg-[#F7F7F9] px-2 py-0.5 rounded-full">
-                          <CheckCircle2 className="w-3 h-3" style={{ color: primaryHex }} strokeWidth={2.2} />
-                          Verificado
+                          <Sparkles className="w-3 h-3" strokeWidth={2.3} />
+                          {copy.match.winner.score}
                         </span>
                       </div>
 
-                      <div className="flex items-center gap-3 mb-4">
-                        <div className="relative shrink-0">
-                          <div
-                            className="w-12 h-12 rounded-2xl flex items-center justify-center text-white font-black text-sm shadow-sm"
-                            style={{
-                              background: 'linear-gradient(135deg, #ED1E79 0%, #5C2483 100%)',
-                            }}
-                          >
-                            {copy.match.initials}
-                          </div>
-                          <span className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-white flex items-center justify-center shadow-xs">
-                            <span
-                              className="w-2.5 h-2.5 rounded-full"
-                              style={{ backgroundColor: '#10B981' }}
-                            />
-                          </span>
+                      <div className="relative w-12 h-12 sm:w-14 sm:h-14 mx-auto mb-2">
+                        <div
+                          className="w-full h-full rounded-2xl flex items-center justify-center text-white font-black text-sm sm:text-base shadow-sm"
+                          style={{
+                            background: 'linear-gradient(135deg, #ED1E79 0%, #5C2483 100%)',
+                          }}
+                        >
+                          {copy.match.winner.initials}
                         </div>
-                        <div className="min-w-0">
-                          <p className="text-sm font-extrabold text-[#1E1E24] truncate">
-                            {copy.match.handle}
-                          </p>
-                          <p className="text-xs font-medium text-[#52525B] truncate">
-                            {copy.match.roleTag}
-                          </p>
-                        </div>
-                      </div>
-
-                      {/* Animated Audience Overlap Bar */}
-                      <div className="bg-[#FAFAFC] border border-[#E5E7EB] rounded-xl p-2.5">
-                        <div className="flex items-center justify-between text-[11px] mb-1.5">
-                          <span className="font-semibold text-[#52525B]">
-                            {copy.match.overlapLabel}
-                          </span>
-                          <span className="font-extrabold text-[#1E1E24] tabular-nums">
-                            {copy.match.overlapPercent}%
-                          </span>
-                        </div>
-                        <div className="h-2 rounded-full bg-[#E5E7EB] overflow-hidden">
-                          <motion.div
-                            initial={{ width: '15%' }}
-                            whileInView={{ width: `${copy.match.overlapPercent}%` }}
-                            viewport={{ once: true }}
-                            transition={{ duration: 0.9, delay: 0.25, ease: 'easeOut' }}
-                            className="h-full rounded-full"
-                            style={{
-                              background: 'linear-gradient(90deg, #ED1E79 0%, #5C2483 100%)',
-                            }}
+                        <span className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-white flex items-center justify-center shadow-xs">
+                          <CheckCircle2
+                            className="w-4 h-4"
+                            style={{ color: primaryHex }}
+                            strokeWidth={2.4}
                           />
-                        </div>
+                        </span>
                       </div>
+
+                      <p className="text-xs sm:text-sm font-extrabold text-[#1E1E24] truncate">
+                        {copy.match.winner.handle}
+                      </p>
+                      <p className="text-[10px] sm:text-[11px] font-semibold text-[#52525B] truncate">
+                        {copy.match.winner.sub}
+                      </p>
                     </motion.div>
+
+                    {/* Right Discarded Profile */}
+                    <motion.div
+                      initial={{ opacity: 0, x: -10 }}
+                      whileInView={{ opacity: 0.65, x: 0 }}
+                      viewport={{ once: true }}
+                      transition={{ duration: 0.4 }}
+                      className="bg-white/80 border border-[#E5E7EB] rounded-2xl p-2.5 sm:p-3 text-center rotate-3 scale-95 select-none"
+                    >
+                      <div className="flex items-center justify-between gap-1 mb-2">
+                        <span className="text-[10px] font-bold text-[#71717A] bg-[#F4F4F5] px-1.5 py-0.5 rounded-full tabular-nums">
+                          {copy.match.rightDiscarded.score}
+                        </span>
+                        <X className="w-3.5 h-3.5 text-[#A1A1AA]" strokeWidth={2.2} />
+                      </div>
+                      <div className="w-8 h-8 sm:w-9 sm:h-9 mx-auto rounded-full bg-[#E4E4E7] text-[#52525B] font-bold text-[11px] flex items-center justify-center mb-1.5">
+                        {copy.match.rightDiscarded.initials}
+                      </div>
+                      <p className="text-[10px] sm:text-[11px] font-semibold text-[#71717A] truncate">
+                        {copy.match.rightDiscarded.reason}
+                      </p>
+                    </motion.div>
+                  </div>
+
+                  {/* Single compact filter chip bar */}
+                  <div className="relative z-10 mt-4 flex flex-wrap items-center justify-center gap-1.5">
+                    {copy.match.chips.map((chip) => {
+                      const ChipIcon = chip.icon;
+                      return (
+                        <span
+                          key={chip.label}
+                          className="inline-flex items-center gap-1 bg-white/95 border border-[#E5E7EB] rounded-full px-2.5 py-1 text-[11px] font-semibold text-[#1E1E24] shadow-2xs"
+                        >
+                          <ChipIcon
+                            className="w-3 h-3"
+                            style={{ color: primaryHex }}
+                            strokeWidth={2.1}
+                          />
+                          {chip.label}
+                        </span>
+                      );
+                    })}
                   </div>
                 </div>
               </div>
