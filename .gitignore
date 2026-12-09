@@ -7,3 +7,7 @@ coverage/
 .env*
 !.env.example
 b2b-data.json
+
+# Reglas locales de Antigravity (no subir a producción)
+GEMINI.md
+.agents/
