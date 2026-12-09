@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { RUBROS, Rubro } from '../constants/rubros';
 import { REGIONS, Region } from '../constants/regions';
-import { ShoppingBag, MapPin, Rocket, DollarSign, Camera, Store, CheckCircle2, Phone, Mail, Globe, Building2 } from 'lucide-react';
+import { ShoppingBag, MapPin, Rocket, DollarSign, Camera, Store, CheckCircle2, Mail, Globe, Building2 } from 'lucide-react';
 import WizardHeader from '../components/campaigns/wizard/WizardHeader';
 import FieldLabel from '../components/campaigns/wizard/FieldLabel';
 import SelectField from '../components/campaigns/wizard/SelectField';
@@ -110,9 +110,23 @@ export default function CreateCampaign() {
     }
   }, []);
 
+  useEffect(() => {
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') navigate('/');
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [navigate]);
+
+  const whatsappDigits = contactWhatsapp.replace(/\D/g, '').replace(/^51(?=\d{9})/, '');
   const isStep1Valid = productService !== '' && region !== '' && objective !== '';
   const isStep2Valid = platforms.length > 0;
-  const isStep3Valid = brandName.trim().length >= 2 && contactWhatsapp.trim().length >= 6;
+  const isStep3Valid = brandName.trim().length >= 2 && whatsappDigits.length >= 9;
 
   const handleNext = () => {
     if (step === 1 && isStep1Valid) setStep(2);
@@ -136,6 +150,7 @@ export default function CreateCampaign() {
     setLoading(true);
     setSubmitError(null);
 
+    const normalizedWhatsapp = `+51${whatsappDigits}`;
     const payload = {
       title: `Campaña de ${brandName.trim() || productService}`,
       product_service: productService,
@@ -146,7 +161,7 @@ export default function CreateCampaign() {
       estimated_budget: budget,
       brand_name: brandName.trim(),
       brand_social: brandSocial.trim(),
-      contact_whatsapp: contactWhatsapp.trim(),
+      contact_whatsapp: normalizedWhatsapp,
       contact_email: contactEmail.trim(),
       notes: notes.trim(),
     };
@@ -166,7 +181,7 @@ export default function CreateCampaign() {
       if (json.success) {
         setBusinessAccount({
           brandName: brandName.trim() || productService || 'Mi Marca',
-          whatsapp: contactWhatsapp.trim(),
+          whatsapp: normalizedWhatsapp,
           email: contactEmail.trim() || undefined,
           latestCampaignId: json.data.id,
         });
@@ -186,15 +201,16 @@ export default function CreateCampaign() {
 
   const renderStep1 = () => (
     <div className="animate-in fade-in slide-in-from-right-8 duration-300 font-sans">
-      <div className="mb-8">
-        <h1 className="text-[30px] sm:text-[32px] font-black text-[#1E1E24] leading-tight mb-2 tracking-tight">Tu Negocio</h1>
+      <div className="mb-6">
+        <h1 className="text-2xl sm:text-[32px] font-black text-[#1E1E24] leading-tight mb-2 tracking-tight">Tu Negocio</h1>
         <p className="text-[14px] text-[#52525B]">Responde unas preguntas rápidas y te armamos tu campaña ideal.</p>
       </div>
 
       <div className="space-y-6">
         <div>
-          <FieldLabel text="1. ¿QUÉ PRODUCTO O SERVICIO DESEAS PROMOCIONAR?" />
+          <FieldLabel htmlFor="campaign-rubro" text="1. ¿QUÉ PRODUCTO O SERVICIO DESEAS PROMOCIONAR?" />
           <SelectField 
+            id="campaign-rubro"
             icon={<ShoppingBag size={18} />} 
             value={productService} 
             onChange={(val) => setProductService(val as Rubro)} 
@@ -204,8 +220,9 @@ export default function CreateCampaign() {
         </div>
 
         <div>
-          <FieldLabel text="2. ¿DÓNDE ESTÁS UBICADO?" />
+          <FieldLabel htmlFor="campaign-region" text="2. ¿DÓNDE ESTÁS UBICADO?" />
           <SelectField 
+            id="campaign-region"
             icon={<MapPin size={18} />} 
             value={region} 
             onChange={(val) => setRegion(val as Region)} 
@@ -219,7 +236,7 @@ export default function CreateCampaign() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-1">
             <ObjectiveCard 
               icon={<Rocket size={20} />} iconBgColor="#EFF6FF" iconColor="#0EA5E9"
-              title="RECONOCIMIENTO" description={`Que todo el ${region || 'país'} conozca tu marca hoy`}
+              title="RECONOCIMIENTO" description={`Que todo ${region || 'el país'} conozca tu marca hoy`}
               selected={objective === 'awareness'} onClick={() => setObjective('awareness')}
             />
             <ObjectiveCard 
@@ -249,8 +266,8 @@ export default function CreateCampaign() {
 
   const renderStep2 = () => (
     <div className="animate-in fade-in slide-in-from-right-8 duration-300 flex flex-col h-full font-sans">
-      <div className="mb-8">
-        <h1 className="text-[30px] sm:text-[32px] font-black text-[#1E1E24] leading-tight mb-2 tracking-tight">Estrategia y Presupuesto</h1>
+      <div className="mb-6">
+        <h1 className="text-2xl sm:text-[32px] font-black text-[#1E1E24] leading-tight mb-2 tracking-tight">Estrategia y Presupuesto</h1>
         <p className="text-[14px] text-[#52525B]">Define cómo quieres brillar y cuánto invertir.</p>
       </div>
 
@@ -293,12 +310,12 @@ export default function CreateCampaign() {
 
   const renderStep3 = () => (
     <div className="animate-in fade-in slide-in-from-right-8 duration-300 flex flex-col h-full font-sans">
-      <div className="mb-6">
-        <h1 className="text-[28px] sm:text-[30px] font-black text-[#1E1E24] leading-tight mb-2 tracking-tight">¿A dónde te enviamos tu propuesta?</h1>
-        <p className="text-[14px] text-[#52525B]">Seleccionamos manualmente a los mejores creadores para tu rubro y presupuesto.</p>
+      <div className="mb-4">
+        <h1 className="text-2xl sm:text-[28px] font-black text-[#1E1E24] leading-tight mb-1.5 tracking-tight">¿A dónde te enviamos tu propuesta?</h1>
+        <p className="text-xs sm:text-[14px] text-[#52525B]">Seleccionamos manualmente a los mejores creadores para tu rubro y presupuesto.</p>
       </div>
 
-      <div className="space-y-4 flex-1">
+      <div className="space-y-3 flex-1">
         <GoogleSignInButton
           intent="create-campaign"
           label="Autocompletar con Google"
@@ -307,82 +324,98 @@ export default function CreateCampaign() {
         />
 
         <div>
-          <FieldLabel text="5. NOMBRE DE TU EMPRENDIMIENTO *" />
+          <FieldLabel htmlFor="campaign-brand" text="6. NOMBRE DE TU EMPRENDIMIENTO *" />
           <div className="relative mt-1">
             <Building2 size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#52525B]" />
             <input
+              id="campaign-brand"
+              name="brandName"
               type="text"
               value={brandName}
               onChange={(e) => setBrandName(e.target.value)}
               placeholder="Ej. Café Andino Cusco"
-              className="w-full pl-11 pr-4 py-3.5 rounded-2xl border border-[#E5E7EB] bg-[#F7F7F9] text-[#1E1E24] text-sm focus:outline-none focus:ring-2 focus:ring-[#5C2483]/20 focus:border-[#5C2483]"
+              className="w-full pl-11 pr-4 py-3 rounded-2xl border border-[#E5E7EB] bg-[#F7F7F9] text-[#1E1E24] text-sm focus:outline-none focus:ring-2 focus:ring-[#5C2483]/20 focus:border-[#5C2483]"
             />
           </div>
         </div>
 
         <div>
-          <FieldLabel text="6. INSTAGRAM O WEB (OPCIONAL)" />
+          <FieldLabel htmlFor="campaign-social" text="7. INSTAGRAM O WEB (OPCIONAL)" />
           <div className="relative mt-1">
             <Globe size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#52525B]" />
             <input
+              id="campaign-social"
+              name="brandSocial"
               type="text"
               value={brandSocial}
               onChange={(e) => setBrandSocial(e.target.value)}
               placeholder="Ej. @cafeandino.pe o https://..."
-              className="w-full pl-11 pr-4 py-3.5 rounded-2xl border border-[#E5E7EB] bg-[#F7F7F9] text-[#1E1E24] text-sm focus:outline-none focus:ring-2 focus:ring-[#5C2483]/20 focus:border-[#5C2483]"
+              className="w-full pl-11 pr-4 py-3 rounded-2xl border border-[#E5E7EB] bg-[#F7F7F9] text-[#1E1E24] text-sm focus:outline-none focus:ring-2 focus:ring-[#5C2483]/20 focus:border-[#5C2483]"
             />
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <FieldLabel text="7. WHATSAPP DE CONTACTO *" />
+            <FieldLabel htmlFor="campaign-whatsapp" text="8. WHATSAPP DE CONTACTO *" />
             <div className="flex items-center mt-1 rounded-2xl border border-[#E5E7EB] bg-[#F7F7F9] focus-within:ring-2 focus-within:ring-[#ED1E79]/20 focus-within:border-[#ED1E79] overflow-hidden">
-              <span className="px-3 py-3.5 text-xs font-extrabold text-[#52525B] bg-[#F1F1F4] border-r border-[#E5E7EB]">
+              <span className="px-3 py-3 text-xs font-extrabold text-[#52525B] bg-[#F1F1F4] border-r border-[#E5E7EB]">
                 +51
               </span>
               <input
+                id="campaign-whatsapp"
+                name="contactWhatsapp"
                 type="tel"
+                inputMode="numeric"
                 value={contactWhatsapp}
                 onChange={(e) => setContactWhatsapp(e.target.value)}
                 placeholder="984 123 456"
-                className="w-full px-3 py-3.5 bg-transparent text-[#1E1E24] text-sm focus:outline-none"
+                className="w-full px-3 py-3 bg-transparent text-[#1E1E24] text-sm focus:outline-none"
               />
             </div>
+            {contactWhatsapp.trim().length > 0 && whatsappDigits.length < 9 && (
+              <p className="text-[11px] font-semibold text-rose-600 mt-1">
+                Ingresa 9 dígitos de tu WhatsApp.
+              </p>
+            )}
           </div>
 
           <div>
-            <FieldLabel text="8. CORREO (OPCIONAL)" />
+            <FieldLabel htmlFor="campaign-email" text="9. CORREO (OPCIONAL)" />
             <div className="relative mt-1">
               <Mail size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#52525B]" />
               <input
+                id="campaign-email"
+                name="contactEmail"
                 type="email"
                 value={contactEmail}
                 onChange={(e) => setContactEmail(e.target.value)}
                 placeholder="hola@tunegocio.com"
-                className="w-full pl-11 pr-4 py-3.5 rounded-2xl border border-[#E5E7EB] bg-[#F7F7F9] text-[#1E1E24] text-sm focus:outline-none focus:ring-2 focus:ring-[#5C2483]/20 focus:border-[#5C2483]"
+                className="w-full pl-11 pr-4 py-3 rounded-2xl border border-[#E5E7EB] bg-[#F7F7F9] text-[#1E1E24] text-sm focus:outline-none focus:ring-2 focus:ring-[#5C2483]/20 focus:border-[#5C2483]"
               />
             </div>
           </div>
         </div>
 
         <div>
-          <FieldLabel text="9. DETALLE EXTRA (OPCIONAL)" />
+          <FieldLabel htmlFor="campaign-notes" text="10. DETALLE EXTRA (OPCIONAL)" />
           <textarea
+            id="campaign-notes"
+            name="notes"
             rows={2}
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             placeholder="Cuéntanos brevemente qué producto lanzas o si prefieres canje/pago..."
-            className="w-full mt-1 px-4 py-3 rounded-2xl border border-[#E5E7EB] bg-[#F7F7F9] text-[#1E1E24] text-sm focus:outline-none focus:ring-2 focus:ring-[#5C2483]/20 focus:border-[#5C2483]"
+            className="w-full mt-1 px-4 py-2.5 rounded-2xl border border-[#E5E7EB] bg-[#F7F7F9] text-[#1E1E24] text-sm focus:outline-none focus:ring-2 focus:ring-[#5C2483]/20 focus:border-[#5C2483]"
           />
         </div>
 
         {submitError && (
-          <p className="text-sm text-red-600 font-medium">{submitError}</p>
+          <p role="alert" className="text-sm text-red-600 font-medium">{submitError}</p>
         )}
       </div>
 
-      <div className="mt-6 flex flex-col gap-2">
+      <div className="mt-5 flex flex-col gap-2">
         <CtaButton 
           text={loading ? "Enviando solicitud..." : "Enviar Solicitud de Campaña"} 
           onClick={handleSubmit} 
@@ -390,7 +423,7 @@ export default function CreateCampaign() {
         />
         {!isStep3Valid && (
           <p className="text-[11px] font-medium text-[#71717A] text-center">
-            Ingresa el nombre de tu marca y un WhatsApp válido para enviar.
+            Ingresa el nombre de tu marca y un WhatsApp válido (9 dígitos) para enviar.
           </p>
         )}
         <button 
@@ -413,7 +446,7 @@ export default function CreateCampaign() {
         ¡Solicitud recibida, {brandName}!
       </h2>
       <p className="text-[14px] text-[#52525B] max-w-md mb-6 leading-relaxed">
-        Campaña de <strong>{productService}</strong> en <strong>{region}</strong> (presupuesto aprox. <strong>S/ {budget}</strong>). Te contactaremos al <strong>{contactWhatsapp}</strong>.
+        Campaña de <strong>{productService}</strong> en <strong>{region}</strong> (presupuesto aprox. <strong>S/ {budget}</strong>). Te contactaremos al <strong>+51 {whatsappDigits}</strong>.
       </p>
 
       {/* 3-Step Visual Progress Tracker */}
@@ -443,12 +476,14 @@ export default function CreateCampaign() {
 
       <div className="flex flex-col sm:flex-row gap-3 w-full max-w-md">
         <button
+          type="button"
           onClick={() => navigate('/negocio')}
           className="flex-1 min-h-[44px] px-5 py-3.5 rounded-2xl lanzate-gradient text-white font-bold text-sm hover:opacity-95 transition-opacity cursor-pointer"
         >
           Ir a mi Panel de Marca
         </button>
         <button
+          type="button"
           onClick={() => navigate(`/campaign/${submittedCampaignId}/match`)}
           className="min-h-[44px] px-5 py-3.5 rounded-2xl border border-[#E5E7EB] text-[#1E1E24] font-bold text-sm hover:bg-[#F7F7F9] transition-colors cursor-pointer"
         >
@@ -459,10 +494,15 @@ export default function CreateCampaign() {
   );
 
   return (
-    <div className="fixed inset-0 bg-black/55 backdrop-blur-xs z-[100] flex items-start sm:items-center justify-center p-3 sm:p-6 overflow-y-auto">
-      <div className="bg-white w-full max-w-[680px] min-h-[540px] rounded-[32px] shadow-2xl shadow-black/20 flex flex-col relative my-auto animate-in zoom-in-95 duration-200 ring-1 ring-white/20">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Asistente para crear campaña"
+      className="fixed inset-0 bg-black/55 backdrop-blur-xs z-[100] flex items-start sm:items-center justify-center p-3 sm:p-5 overflow-y-auto"
+    >
+      <div className="bg-white w-full max-w-[680px] rounded-[32px] shadow-2xl shadow-black/20 flex flex-col relative my-auto animate-in zoom-in-95 duration-200 ring-1 ring-white/20">
         <WizardHeader step={submittedCampaignId ? 3 : step} />
-        <main className="flex-1 w-full px-6 sm:px-12 pt-2 pb-10 flex flex-col">
+        <main className="flex-1 w-full px-5 sm:px-10 pt-4 pb-6 sm:pb-8 flex flex-col">
           {submittedCampaignId ? (
             renderConfirmation()
           ) : (

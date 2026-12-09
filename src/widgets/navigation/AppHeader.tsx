@@ -53,6 +53,15 @@ export default function AppHeader({
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [menuOpen]);
+
   const handleBack = () => {
     if (window.history.length > 1) {
       navigate(-1);
@@ -160,8 +169,10 @@ export default function AppHeader({
         <div className="relative shrink-0">
           <button
             type="button"
+            aria-expanded={menuOpen}
+            aria-haspopup="menu"
             onClick={() => setMenuOpen(!menuOpen)}
-            className="flex items-center gap-2 pl-2 pr-2.5 py-1.5 rounded-full border border-[#E5E7EB] hover:border-[#1E1E24]/25 bg-white transition-colors cursor-pointer"
+            className="min-h-[44px] md:min-h-0 flex items-center gap-2 pl-2 pr-2.5 py-1.5 rounded-full border border-[#E5E7EB] hover:border-[#1E1E24]/25 bg-white transition-colors cursor-pointer"
           >
             <span
               className={`w-6 h-6 rounded-full text-white text-[10px] font-black flex items-center justify-center ${
@@ -179,7 +190,7 @@ export default function AppHeader({
               <div className="fixed inset-0 z-40" onClick={() => setMenuOpen(false)} />
               <div className="absolute right-0 mt-2 w-60 bg-white rounded-2xl border border-[#E5E7EB] shadow-xl z-50 py-2 text-left">
                 <div className="px-4 py-2 border-b border-[#F1F1F4]">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-[#71717A] mb-1.5">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-[#52525B] mb-1.5">
                     Cambiar perfil
                   </p>
                   <div className="flex gap-1.5">
@@ -189,7 +200,7 @@ export default function AppHeader({
                         setRole('entrepreneur');
                         setMenuOpen(false);
                       }}
-                      className={`flex-1 py-1.5 rounded-full text-[11px] font-bold cursor-pointer ${
+                      className={`flex-1 min-h-[44px] md:min-h-0 py-1.5 rounded-full text-[11px] font-bold cursor-pointer ${
                         isEntrepreneur ? 'bg-[#ED1E79] text-white' : 'bg-[#F7F7F9] text-[#52525B]'
                       }`}
                     >
@@ -201,7 +212,7 @@ export default function AppHeader({
                         setRole('influencer');
                         setMenuOpen(false);
                       }}
-                      className={`flex-1 py-1.5 rounded-full text-[11px] font-bold cursor-pointer ${
+                      className={`flex-1 min-h-[44px] md:min-h-0 py-1.5 rounded-full text-[11px] font-bold cursor-pointer ${
                         !isEntrepreneur ? 'bg-[#5C2483] text-white' : 'bg-[#F7F7F9] text-[#52525B]'
                       }`}
                     >
@@ -217,7 +228,7 @@ export default function AppHeader({
                       setMenuOpen(false);
                       navigate('/');
                     }}
-                    className="w-full text-left px-4 py-2 text-xs font-semibold text-[#1E1E24] hover:bg-[#F7F7F9] flex items-center gap-2.5 cursor-pointer"
+                    className="w-full min-h-[44px] md:min-h-0 text-left px-4 py-2 text-xs font-semibold text-[#1E1E24] hover:bg-[#F7F7F9] flex items-center gap-2.5 cursor-pointer"
                   >
                     <Home size={14} className="text-[#52525B]" />
                     <span>Ir al inicio</span>
@@ -226,7 +237,7 @@ export default function AppHeader({
                   <button
                     type="button"
                     onClick={handleOpenSession}
-                    className="w-full text-left px-4 py-2 text-xs font-semibold text-[#1E1E24] hover:bg-[#F7F7F9] flex items-center gap-2.5 cursor-pointer"
+                    className="w-full min-h-[44px] md:min-h-0 text-left px-4 py-2 text-xs font-semibold text-[#1E1E24] hover:bg-[#F7F7F9] flex items-center gap-2.5 cursor-pointer"
                   >
                     <Lock size={14} className="text-[#5C2483]" />
                     <span>Iniciar sesión</span>
@@ -235,7 +246,7 @@ export default function AppHeader({
                   <Link
                     to="/admin"
                     onClick={() => setMenuOpen(false)}
-                    className="w-full text-left px-4 py-2 text-xs font-semibold text-[#1E1E24] hover:bg-[#F7F7F9] flex items-center gap-2.5"
+                    className="w-full min-h-[44px] md:min-h-0 text-left px-4 py-2 text-xs font-semibold text-[#1E1E24] hover:bg-[#F7F7F9] flex items-center gap-2.5"
                   >
                     <LayoutDashboard size={14} className="text-[#52525B]" />
                     <span>Panel de leads</span>
@@ -246,9 +257,9 @@ export default function AppHeader({
                     target="_blank"
                     rel="noreferrer"
                     onClick={() => setMenuOpen(false)}
-                    className="w-full text-left px-4 py-2 text-xs font-semibold text-[#1E1E24] hover:bg-[#F7F7F9] flex items-center gap-2.5"
+                    className="w-full min-h-[44px] md:min-h-0 text-left px-4 py-2 text-xs font-semibold text-[#1E1E24] hover:bg-[#F7F7F9] flex items-center gap-2.5"
                   >
-                    <MessageCircle size={14} className="text-emerald-600" />
+                    <MessageCircle size={14} className="text-[#047857]" />
                     <span>Ayuda WhatsApp</span>
                   </a>
                 </div>

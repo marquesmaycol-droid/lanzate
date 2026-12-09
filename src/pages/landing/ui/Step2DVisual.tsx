@@ -15,19 +15,21 @@ export default function Step2DVisual({ stepIndex, isEntrepreneur }: Step2DVisual
 
   return (
     <div
-      className="w-28 h-28 rounded-full flex items-center justify-center relative overflow-hidden border border-[#E5E7EB] shadow-sm"
+      className="w-24 h-24 sm:w-28 sm:h-28 lg:w-32 lg:h-32 rounded-full flex items-center justify-center relative overflow-hidden border border-[#E5E7EB] shadow-sm"
       style={{ backgroundColor: softBg }}
     >
       {stepIndex === 0 && (
         /* Step 1: 2D Animated Brief / Profile Card filling in */
-        <svg viewBox="0 0 100 100" className="w-20 h-20">
+        <svg viewBox="0 0 100 100" className="w-[74%] h-[74%]">
           <rect x="20" y="18" width="60" height="64" rx="12" fill="#FFFFFF" stroke="#E5E7EB" strokeWidth="2" />
           <motion.rect
             x="28"
             y="28"
+            width="18"
             height="7"
             rx="3.5"
             fill={accent}
+            initial={{ width: 18 }}
             animate={{ width: [18, 44, 18] }}
             transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut' }}
           />
@@ -67,7 +69,7 @@ export default function Step2DVisual({ stepIndex, isEntrepreneur }: Step2DVisual
 
       {stepIndex === 1 && (
         /* Step 2: 2D Radar Pulse + Creator Nodes matching */
-        <svg viewBox="0 0 100 100" className="w-20 h-20">
+        <svg viewBox="0 0 100 100" className="w-[74%] h-[74%]">
           <motion.circle
             cx="50"
             cy="50"
@@ -116,7 +118,7 @@ export default function Step2DVisual({ stepIndex, isEntrepreneur }: Step2DVisual
 
       {stepIndex === 2 && (
         /* Step 3: 2D Mobile Video Frame + Play & Approve Check */
-        <svg viewBox="0 0 100 100" className="w-20 h-20">
+        <svg viewBox="0 0 100 100" className="w-[74%] h-[74%]">
           <rect x="30" y="16" width="40" height="68" rx="10" fill="#1E1E24" />
           <rect x="34" y="22" width="32" height="52" rx="6" fill="#FFFFFF" />
           <motion.circle
@@ -141,7 +143,7 @@ export default function Step2DVisual({ stepIndex, isEntrepreneur }: Step2DVisual
 
       {stepIndex === 3 && (
         /* Step 4: 2D Animated Growth Bars / Earnings */
-        <svg viewBox="0 0 100 100" className="w-20 h-20">
+        <svg viewBox="0 0 100 100" className="w-[74%] h-[74%]">
           <rect x="20" y="72" width="60" height="4" rx="2" fill="#1E1E24" opacity="0.2" />
           <motion.rect
             x="26"
@@ -151,8 +153,9 @@ export default function Step2DVisual({ stepIndex, isEntrepreneur }: Step2DVisual
             rx="4"
             fill="#1E1E24"
             opacity="0.35"
-            animate={{ height: [14, 22, 14], y: [56, 48, 56] }}
-            transition={{ duration: 2.2, repeat: Infinity }}
+            animate={{ scaleY: [0.65, 1, 0.65] }}
+            transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
+            style={{ transformBox: 'fill-box', transformOrigin: '50% 100%' }}
           />
           <motion.rect
             x="45"
@@ -162,8 +165,9 @@ export default function Step2DVisual({ stepIndex, isEntrepreneur }: Step2DVisual
             rx="4"
             fill={accent}
             opacity="0.7"
-            animate={{ height: [24, 34, 24], y: [46, 36, 46] }}
-            transition={{ duration: 2.2, repeat: Infinity, delay: 0.25 }}
+            animate={{ scaleY: [0.65, 1, 0.65] }}
+            transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut', delay: 0.25 }}
+            style={{ transformBox: 'fill-box', transformOrigin: '50% 100%' }}
           />
           <motion.rect
             x="64"
@@ -172,8 +176,9 @@ export default function Step2DVisual({ stepIndex, isEntrepreneur }: Step2DVisual
             height="46"
             rx="4"
             fill={accent}
-            animate={{ height: [34, 46, 34], y: [36, 24, 36] }}
-            transition={{ duration: 2.2, repeat: Infinity, delay: 0.5 }}
+            animate={{ scaleY: [0.65, 1, 0.65] }}
+            transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut', delay: 0.5 }}
+            style={{ transformBox: 'fill-box', transformOrigin: '50% 100%' }}
           />
           <motion.path
             d="M28 42 L48 28 L68 18"

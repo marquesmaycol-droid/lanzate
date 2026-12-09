@@ -52,8 +52,14 @@ export default function AuthModal({
   const lastLookupRef = useRef<string | null>(null);
 
   useEffect(() => {
+    if (!isOpen) return;
     setTab(storeRole);
-  }, [storeRole]);
+    setError(null);
+    setFoundCampaigns(null);
+    setFoundCreator(null);
+    setGoogleWelcome(null);
+    lastLookupRef.current = null;
+  }, [isOpen, storeRole]);
 
   const handleGoogleLoginLookup = useCallback(
     async (user: { email: string; name: string }) => {
@@ -125,16 +131,15 @@ export default function AuthModal({
     };
   }, [isOpen, onClose]);
 
-  if (!isOpen) return null;
-
   const isEntrepreneur = tab === 'entrepreneur';
 
   const handleSwitchTab = (next: 'entrepreneur' | 'influencer') => {
     setTab(next);
-    setRole(next);
     setError(null);
     setFoundCampaigns(null);
     setFoundCreator(null);
+    setGoogleWelcome(null);
+    lastLookupRef.current = null;
   };
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -207,14 +212,23 @@ export default function AuthModal({
   };
 
   return (
-    <div className="fixed inset-0 z-[130] bg-black/55 backdrop-blur-xs flex items-center justify-center p-4">
-      <AnimatePresence>
+    <AnimatePresence>
+      {isOpen && (
         <motion.div
-          initial={{ scale: 0.96, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          exit={{ scale: 0.96, opacity: 0 }}
-          className="bg-white rounded-[32px] max-w-3xl w-full overflow-hidden shadow-2xl border border-[#E5E7EB] grid md:grid-cols-12"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="auth-modal-title"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          className="fixed inset-0 z-[130] bg-black/55 backdrop-blur-xs flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto"
         >
+          <motion.div
+            initial={{ scale: 0.96, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            exit={{ scale: 0.96, opacity: 0 }}
+            className="bg-white rounded-[32px] max-w-3xl w-full max-h-[92vh] overflow-y-auto my-auto shadow-2xl border border-[#E5E7EB] grid md:grid-cols-12"
+          >
           {/* Left: Clean Login Form */}
           <div className="md:col-span-7 p-6 sm:p-8 flex flex-col justify-between">
             <div>
@@ -230,7 +244,7 @@ export default function AuthModal({
                 </button>
               </div>
 
-              <h2 className="text-2xl font-black text-[#1E1E24] tracking-tight mb-1">
+              <h2 id="auth-modal-title" className="text-2xl font-black text-[#1E1E24] tracking-tight mb-1">
                 Ingresa a tu cuenta
               </h2>
               <p className="text-xs text-[#52525B] mb-5">
@@ -299,6 +313,7 @@ export default function AuthModal({
                     <button
                       type="button"
                       onClick={() => {
+                        setRole('entrepreneur');
                         onClose();
                         navigate('/negocio');
                       }}
@@ -335,6 +350,7 @@ export default function AuthModal({
                     <button
                       type="button"
                       onClick={() => {
+                        setRole('influencer');
                         onClose();
                         navigate('/creador');
                       }}
@@ -379,7 +395,7 @@ export default function AuthModal({
                           if (isEntrepreneur) onRegisterPyme();
                           else onRegisterCreator();
                         }}
-                        className={`w-full min-h-[40px] py-2 rounded-full text-white text-xs font-bold cursor-pointer ${
+                        className={`w-full min-h-[44px] py-2 rounded-full text-white text-xs font-bold cursor-pointer ${
                           isEntrepreneur ? 'bg-[#ED1E79]' : 'bg-[#5C2483]'
                         }`}
                       >
@@ -397,7 +413,7 @@ export default function AuthModal({
                   </div>
                   {!isEntrepreneur && (
                     <div>
-                      <label className="block text-xs font-bold text-[#1E1E24] mb-1.5">
+                      <label htmlFor="auth-handle" className="block text-xs font-bold text-[#1E1E24] mb-1.5">
                         Tu usuario de Instagram o TikTok
                       </label>
                       <div className="relative">
@@ -406,6 +422,8 @@ export default function AuthModal({
                           className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#71717A]"
                         />
                         <input
+                          id="auth-handle"
+                          name="handle"
                           type="text"
                           value={handle}
                           onChange={(e) => setHandle(e.target.value)}
@@ -417,7 +435,7 @@ export default function AuthModal({
                   )}
 
                   <div>
-                    <label className="block text-xs font-bold text-[#1E1E24] mb-1.5">
+                    <label htmlFor="auth-whatsapp" className="block text-xs font-bold text-[#1E1E24] mb-1.5">
                       {isEntrepreneur ? 'WhatsApp con el que registraste tu campaña' : 'Tu WhatsApp (opcional si pusiste usuario)'}
                     </label>
                     <div className="relative">
@@ -426,6 +444,8 @@ export default function AuthModal({
                         className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#71717A]"
                       />
                       <input
+                        id="auth-whatsapp"
+                        name="whatsapp"
                         type="tel"
                         value={whatsapp}
                         onChange={(e) => setWhatsapp(e.target.value)}
@@ -440,7 +460,7 @@ export default function AuthModal({
                   </div>
 
                   {error && (
-                    <div className="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-semibold space-y-2">
+                    <div role="alert" className="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-semibold space-y-2">
                       <p>{error}</p>
                       <button
                         type="button"
@@ -541,8 +561,9 @@ export default function AuthModal({
               </div>
             </div>
           </div>
+          </motion.div>
         </motion.div>
-      </AnimatePresence>
-    </div>
+      )}
+    </AnimatePresence>
   );
 }

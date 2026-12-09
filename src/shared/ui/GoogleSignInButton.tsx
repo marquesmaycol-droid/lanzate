@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, LogOut } from 'lucide-react';
 import { useAppStore } from '@entities/store';
 import {
@@ -32,12 +32,21 @@ export default function GoogleSignInButton({
   const setOAuthError = useAppStore((s) => s.setOAuthError);
 
   const [notice, setNotice] = useState(false);
+  const lastFiredEmailRef = useRef<string | null>(null);
+  const onSuccessRef = useRef(onSuccess);
+  onSuccessRef.current = onSuccess;
 
   useEffect(() => {
-    if (googleUser && onSuccess) {
-      onSuccess(googleUser);
+    const email = googleUser?.email || null;
+    if (!email) {
+      lastFiredEmailRef.current = null;
+      return;
     }
-  }, [googleUser, onSuccess]);
+    if (googleUser && onSuccessRef.current && lastFiredEmailRef.current !== email) {
+      lastFiredEmailRef.current = email;
+      onSuccessRef.current(googleUser);
+    }
+  }, [googleUser]);
 
   const handleClick = () => {
     setOAuthError(null);
@@ -65,7 +74,7 @@ export default function GoogleSignInButton({
             <p className="text-xs font-extrabold text-[#1E1E24] truncate">
               {googleUser.name}
             </p>
-            <p className="text-[11px] font-medium text-emerald-700 truncate">
+            <p className="text-[11px] font-medium text-emerald-800 truncate">
               {googleUser.email}
             </p>
           </div>
@@ -74,7 +83,7 @@ export default function GoogleSignInButton({
         <button
           type="button"
           onClick={() => setGoogleUser(null)}
-          className="inline-flex items-center gap-1 text-[11px] font-bold text-[#52525B] hover:text-[#1E1E24] px-2.5 py-1.5 rounded-full bg-white border border-[#E5E7EB] shrink-0 cursor-pointer"
+          className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-0 text-[11px] font-bold text-[#52525B] hover:text-[#1E1E24] px-3 py-1.5 rounded-full bg-white border border-[#E5E7EB] shrink-0 cursor-pointer"
         >
           <LogOut className="w-3 h-3" />
           <span>Cambiar</span>
@@ -117,7 +126,7 @@ export default function GoogleSignInButton({
       )}
       {notice && (
         <p className="text-[11px] text-[#5C2483] font-semibold text-center">
-          Acceso con Google disponible al configurar VITE_SUPABASE_URL. Completa tus datos abajo en 30 segundos.
+          El acceso con Google no está disponible ahora; completa tus datos abajo en 30 segundos.
         </p>
       )}
     </div>

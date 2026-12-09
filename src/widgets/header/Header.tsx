@@ -13,8 +13,7 @@ interface HeaderProps {
 }
 
 const SECTIONS = [
-  { id: 'about-section', label: '¿Qué es?' },
-  { id: 'how', label: 'Cómo funciona' },
+  { id: 'about-section', label: 'Qué es y cómo funciona' },
   { id: 'success', label: 'Casos' },
 ];
 
@@ -139,21 +138,22 @@ export default function Header({ role, setRole, onLaunchCampaign, onOpenAdmin }:
             )
           )}
 
-          <Button
-            variant={isEntrepreneur ? 'entrepreneur' : 'influencer'}
-            size="sm"
-            onClick={onLaunchCampaign}
-            className="hidden lg:inline-flex"
-          >
-            <span>
-              {isEntrepreneur
-                ? 'Lanzar campaña'
-                : creatorAccount
-                  ? 'Ir a Oportunidades'
-                  : 'Postularme'}
-            </span>
-            <ArrowRight size={14} strokeWidth={2} />
-          </Button>
+          <div className="hidden lg:inline-flex">
+            <Button
+              variant={isEntrepreneur ? 'entrepreneur' : 'influencer'}
+              size="sm"
+              onClick={onLaunchCampaign}
+            >
+              <span>
+                {isEntrepreneur
+                  ? 'Lanzar campaña'
+                  : creatorAccount
+                    ? 'Ir a Oportunidades'
+                    : 'Postularme'}
+              </span>
+              <ArrowRight size={14} strokeWidth={2} />
+            </Button>
+          </div>
 
           <button
             type="button"
@@ -183,6 +183,25 @@ export default function Header({ role, setRole, onLaunchCampaign, onOpenAdmin }:
           </div>
 
           <div className="pt-3 border-t border-[#F1F1F4] flex flex-col gap-2">
+            <Button
+              variant={isEntrepreneur ? 'entrepreneur' : 'influencer'}
+              size="md"
+              onClick={() => {
+                setMobileOpen(false);
+                onLaunchCampaign();
+              }}
+              className="w-full min-h-[44px]"
+            >
+              <span>
+                {isEntrepreneur
+                  ? 'Lanzar campaña'
+                  : creatorAccount
+                    ? 'Ir a Oportunidades'
+                    : 'Postularme'}
+              </span>
+              <ArrowRight size={14} strokeWidth={2} />
+            </Button>
+
             {activePortalPath ? (
               <button
                 type="button"

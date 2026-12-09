@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, FormEvent } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef, FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Briefcase,
@@ -74,12 +74,56 @@ export default function BusinessPortal() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [feedbackInputs, setFeedbackInputs] = useState<Record<string, string>>({});
   const [actionNotice, setActionNotice] = useState<string | null>(null);
+  const [creatorSearch, setCreatorSearch] = useState('');
+  const [showAllCreators, setShowAllCreators] = useState(false);
 
   // Quick inline login when entering /negocio directly without session
   const [loginWhatsapp, setLoginWhatsapp] = useState('');
   const [loginError, setLoginError] = useState<string | null>(null);
   const [checkingLogin, setCheckingLogin] = useState(false);
   const [googleWelcome, setGoogleWelcome] = useState<{ name: string; email: string } | null>(null);
+  const lastGoogleLookupRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const tab = searchParams.get('tab');
+    if (tab === 'explorar' || tab === 'pagos' || tab === 'campanas') {
+      setActiveTab(tab);
+    } else if (!tab) {
+      setActiveTab('campanas');
+    }
+  }, [searchParams]);
+
+  const handleGoogleLookup = useCallback(
+    async (user: { name: string; email: string }) => {
+      const emailKey = (user.email || '').trim().toLowerCase();
+      if (!emailKey || lastGoogleLookupRef.current === emailKey) return;
+      lastGoogleLookupRef.current = emailKey;
+
+      try {
+        const res = await fetch('/api/auth/lookup', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ role: 'entrepreneur', email: emailKey }),
+        });
+        const json = await res.json();
+        const matches = Array.isArray(json?.data) ? json.data : [];
+        if (matches.length > 0) {
+          const match = matches[0];
+          setBusinessAccount({
+            brandName: match.brand_name || match.title || user.name,
+            whatsapp: '',
+            email: user.email,
+            latestCampaignId: match.id,
+          });
+        } else {
+          setGoogleWelcome({ name: user.name, email: user.email });
+        }
+      } catch {
+        setLoginError('No pudimos consultar tus campañas. Intenta con tu WhatsApp.');
+      }
+    },
+    [setBusinessAccount]
+  );
 
   const selectTab = (tab: BusinessTab) => {
     setActiveTab(tab);
@@ -213,6 +257,10 @@ export default function BusinessPortal() {
     action: 'select' | 'request_changes' | 'approve_release'
   ) => {
     if (busyId === collabId) return;
+    if (action === 'request_changes' && !(feedbackInputs[collabId] || '').trim()) {
+      setActionNotice('Indica brevemente qué ajuste necesita el video antes de pedir cambios.');
+      return;
+    }
     setBusyId(collabId);
     setActionNotice(null);
     try {
@@ -311,7 +359,7 @@ export default function BusinessPortal() {
                 onClick={() => navigate('/creador')}
                 className="px-3 py-1.5 rounded-full bg-[#5C2483] text-white text-xs font-bold shrink-0 cursor-pointer"
               >
-                Ir a /creador
+                Ir a mi Panel de Creador
               </button>
             </div>
           )}
@@ -320,30 +368,7 @@ export default function BusinessPortal() {
             <GoogleSignInButton
               intent="business-portal"
               label="Entrar con Google"
-              onSuccess={async (user) => {
-                try {
-                  const res = await fetch('/api/auth/lookup', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ role: 'entrepreneur', email: user.email }),
-                  });
-                  const json = await res.json();
-                  const matches = Array.isArray(json?.data) ? json.data : [];
-                  if (matches.length > 0) {
-                    const match = matches[0];
-                    setBusinessAccount({
-                      brandName: match.brand_name || match.title || user.name,
-                      whatsapp: '',
-                      email: user.email,
-                      latestCampaignId: match.id,
-                    });
-                  } else {
-                    setGoogleWelcome({ name: user.name, email: user.email });
-                  }
-                } catch {
-                  setLoginError('No pudimos consultar tus campañas. Intenta con tu WhatsApp.');
-                }
-              }}
+              onSuccess={handleGoogleLookup}
             />
 
             {googleWelcome && (
@@ -365,12 +390,14 @@ export default function BusinessPortal() {
             )}
 
             <form onSubmit={handleQuickLogin} className="space-y-3">
-              <label className="block text-xs font-bold text-[#1E1E24]">
+              <label htmlFor="business-login-whatsapp" className="block text-xs font-bold text-[#1E1E24]">
                 WhatsApp de tu negocio
               </label>
               <div className="relative">
                 <Phone size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#71717A]" />
                 <input
+                  id="business-login-whatsapp"
+                  name="whatsapp"
                   type="tel"
                   value={loginWhatsapp}
                   onChange={(e) => setLoginWhatsapp(e.target.value)}
@@ -611,6 +638,33 @@ export default function BusinessPortal() {
               )}
             </div>
 
+            {creators.length > 0 && (
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <input
+                  id="business-creator-search"
+                  name="creatorSearch"
+                  type="search"
+                  value={creatorSearch}
+                  onChange={(e) => {
+                    setCreatorSearch(e.target.value);
+                    setShowAllCreators(false);
+                  }}
+                  placeholder="Buscar por nombre, @usuario, ciudad o especialidad..."
+                  aria-label="Buscar creadores"
+                  className="w-full sm:max-w-sm px-4 py-2.5 rounded-full border border-[#E5E7EB] bg-white text-xs sm:text-sm text-[#1E1E24] focus:outline-none focus:ring-2 focus:ring-[#ED1E79]/20 focus:border-[#ED1E79]"
+                />
+                {creators.length > 9 && !creatorSearch.trim() && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllCreators((v) => !v)}
+                    className="min-h-[44px] sm:min-h-0 px-4 py-2 rounded-full border border-[#E5E7EB] bg-white text-xs font-bold text-[#1E1E24] hover:bg-[#F7F7F9] cursor-pointer self-start sm:self-auto"
+                  >
+                    {showAllCreators ? 'Ver menos' : `Ver todos (${creators.length})`}
+                  </button>
+                )}
+              </div>
+            )}
+
             {loading ? (
               <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {[1, 2, 3].map((i) => (
@@ -635,76 +689,104 @@ export default function BusinessPortal() {
                 </a>
               </div>
             ) : (
-              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                {creators.slice(0, 9).map((cr) => {
-                  const alreadyLinked = collaborations.some((c) => c.creatorId === cr.id);
-                  return (
-                    <div
-                      key={cr.id}
-                      className="bg-white border border-[#E5E7EB] rounded-2xl p-4 flex flex-col justify-between gap-3"
+              (() => {
+                const q = creatorSearch.trim().toLowerCase();
+                const filteredCreators = q
+                  ? creators.filter((cr) =>
+                      `${cr.name || ''} ${cr.handle || ''} ${cr.location || ''} ${cr.specialty || ''}`
+                        .toLowerCase()
+                        .includes(q)
+                    )
+                  : showAllCreators
+                    ? creators
+                    : creators.slice(0, 9);
+
+                return filteredCreators.length === 0 ? (
+                  <div className="bg-white border border-[#E5E7EB] rounded-3xl p-8 text-center max-w-lg mx-auto space-y-3">
+                    <p className="text-sm font-extrabold text-[#1E1E24]">
+                      No encontramos creadores con "{creatorSearch}"
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setCreatorSearch('')}
+                      className="min-h-[44px] px-5 py-2 rounded-full border border-[#E5E7EB] text-xs font-bold text-[#1E1E24] hover:bg-[#F7F7F9] cursor-pointer"
                     >
-                      <div className="flex items-center gap-3">
-                        <div className="w-11 h-11 rounded-2xl lanzate-gradient text-white font-black text-xs flex items-center justify-center shrink-0">
-                          {(cr.name || 'CR').trim().slice(0, 2).toUpperCase()}
-                        </div>
-                        <div className="min-w-0">
-                          <p className="text-sm font-extrabold text-[#1E1E24] truncate">
-                            {cr.name}
-                          </p>
-                          <p className="text-xs font-bold text-[#5C2483] truncate">
-                            @{cr.handle}
-                          </p>
-                        </div>
-                      </div>
+                      Limpiar búsqueda
+                    </button>
+                  </div>
+                ) : (
+                  <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {filteredCreators.map((cr) => {
+                      const alreadyLinked = collaborations.some((c) => c.creatorId === cr.id);
+                      return (
+                        <div
+                          key={cr.id}
+                          className="bg-white border border-[#E5E7EB] rounded-2xl p-4 flex flex-col justify-between gap-3"
+                        >
+                          <div className="flex items-center gap-3">
+                            <div className="w-11 h-11 rounded-2xl lanzate-gradient text-white font-black text-xs flex items-center justify-center shrink-0">
+                              {(cr.name || 'CR').trim().slice(0, 2).toUpperCase()}
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-sm font-extrabold text-[#1E1E24] truncate">
+                                {cr.name}
+                              </p>
+                              <p className="text-xs font-bold text-[#5C2483] truncate">
+                                @{cr.handle}
+                              </p>
+                            </div>
+                          </div>
 
-                      <div className="flex flex-wrap gap-1.5 text-[11px]">
-                        <span className="px-2.5 py-1 rounded-full bg-[#F7F7F9] font-semibold text-[#1E1E24]">
-                          {cr.location}
-                        </span>
-                        <span className="px-2.5 py-1 rounded-full bg-[#F5EFFA] font-semibold text-[#5C2483]">
-                          {cr.specialty}
-                        </span>
-                        {cr.followers && (
-                          <span className="px-2.5 py-1 rounded-full bg-[#FDF2F7] font-bold text-[#ED1E79]">
-                            {cr.followers} seg.
-                          </span>
-                        )}
-                      </div>
+                          <div className="flex flex-wrap gap-1.5 text-[11px]">
+                            <span className="px-2.5 py-1 rounded-full bg-[#F7F7F9] font-semibold text-[#1E1E24]">
+                              {cr.location}
+                            </span>
+                            <span className="px-2.5 py-1 rounded-full bg-[#F5EFFA] font-semibold text-[#5C2483]">
+                              {cr.specialty}
+                            </span>
+                            {cr.followers && (
+                              <span className="px-2.5 py-1 rounded-full bg-[#FDF2F7] font-bold text-[#ED1E79]">
+                                {cr.followers} seg.
+                              </span>
+                            )}
+                          </div>
 
-                      <div className="pt-3 border-t border-[#F1F1F4] flex items-center justify-between gap-2">
-                        <span className="text-sm font-black text-[#1E1E24] tabular-nums">
-                          {cr.priceRange || `S/ ${cr.priceMin || 150}`}
-                        </span>
-                        <div className="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => navigate(`/creator/${cr.id}`)}
-                            className="min-h-[44px] md:min-h-0 px-3 py-1.5 rounded-full border border-[#E5E7EB] hover:bg-[#F7F7F9] text-xs font-bold text-[#1E1E24] cursor-pointer"
-                          >
-                            Ficha
-                          </button>
-                          <button
-                            type="button"
-                            disabled={alreadyLinked || busyId === cr.id}
-                            onClick={() => handleInviteCreator(cr)}
-                            className={`min-h-[44px] md:min-h-0 px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer ${
-                              alreadyLinked
-                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 cursor-default'
-                                : 'bg-[#ED1E79] hover:bg-[#D41669] text-white'
-                            }`}
-                          >
-                            {alreadyLinked
-                              ? 'Elegido'
-                              : busyId === cr.id
-                                ? '...'
-                                : 'Elegir'}
-                          </button>
+                          <div className="pt-3 border-t border-[#F1F1F4] flex items-center justify-between gap-2">
+                            <span className="text-sm font-black text-[#1E1E24] tabular-nums">
+                              {cr.priceRange || `S/ ${cr.priceMin || 150}`}
+                            </span>
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => navigate(`/creator/${cr.id}`)}
+                                className="min-h-[44px] md:min-h-0 px-3 py-1.5 rounded-full border border-[#E5E7EB] hover:bg-[#F7F7F9] text-xs font-bold text-[#1E1E24] cursor-pointer"
+                              >
+                                Ficha
+                              </button>
+                              <button
+                                type="button"
+                                disabled={alreadyLinked || busyId === cr.id}
+                                onClick={() => handleInviteCreator(cr)}
+                                className={`min-h-[44px] md:min-h-0 px-3.5 py-1.5 rounded-full text-xs font-bold ${
+                                  alreadyLinked
+                                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 cursor-default'
+                                    : 'bg-[#ED1E79] hover:bg-[#D41669] text-white cursor-pointer'
+                                }`}
+                              >
+                                {alreadyLinked
+                                  ? 'Elegido'
+                                  : busyId === cr.id
+                                    ? '...'
+                                    : 'Elegir'}
+                              </button>
+                            </div>
+                          </div>
                         </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()
             )}
           </div>
         )}
@@ -846,7 +928,7 @@ export default function BusinessPortal() {
                                   [col.id]: e.target.value,
                                 }))
                               }
-                              placeholder="Nota opcional si deseas algún cambio..."
+                              placeholder="Describe el ajuste (ej. cambiar primer texto)..."
                               className="w-full pl-9 pr-3 py-2.5 rounded-full border border-[#E5E7EB] bg-[#F7F7F9] text-xs text-[#1E1E24] focus:outline-none focus:border-[#5C2483]"
                             />
                           </div>
@@ -918,7 +1000,7 @@ export default function BusinessPortal() {
         )}
       </main>
 
-      {/* Mobile Bottom Dock — 3 clean evenly distributed tabs */}
+      {/* Mobile Bottom Dock — 3 clean evenly distributed tabs + quick CTA */}
       <div className="lg:hidden">
         <DynamicDock
           role="entrepreneur"
@@ -945,6 +1027,8 @@ export default function BusinessPortal() {
               onClick: () => selectTab('pagos'),
             },
           ]}
+          primaryLabel="+ Campaña"
+          onPrimaryClick={() => navigate('/create-campaign')}
         />
       </div>
     </div>

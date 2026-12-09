@@ -32,7 +32,7 @@ const ENTREPRENEUR_STORIES = [
     badge: '112 mensajes',
     caption: 'Try-on haul de temporada grabado por microcreadoras de Lima.',
     avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=75&w=150',
-    cover: 'https://images.unsplash.com/photo-1483985988635-7672835788b3?auto=format&fit=crop&q=75&w=650',
+    cover: 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&q=75&w=650',
   },
   {
     id: 'turismo',
@@ -90,6 +90,7 @@ export default function Hero({ role, onLaunchCampaign, onExploreCreators }: Hero
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const [likedIds, setLikedIds] = useState<Record<string, boolean>>({});
+  const [brokenCovers, setBrokenCovers] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     setActiveIndex(0);
@@ -187,7 +188,10 @@ export default function Hero({ role, onLaunchCampaign, onExploreCreators }: Hero
                       key={i}
                       src={`https://i.pravatar.cc/100?u=peru${i + (isEntrepreneur ? 0 : 8)}`}
                       alt="Usuario verificado"
-                      className="w-8 h-8 rounded-full border-2 border-white object-cover shadow-xs"
+                      onError={(e) => {
+                        e.currentTarget.style.display = 'none';
+                      }}
+                      className="w-8 h-8 rounded-full border-2 border-white object-cover shadow-xs bg-[#F7F7F9]"
                     />
                   ))}
                 </div>
@@ -232,7 +236,10 @@ export default function Hero({ role, onLaunchCampaign, onExploreCreators }: Hero
                         <img
                           src={story.avatar}
                           alt={story.name}
-                          className="w-11 h-11 rounded-full object-cover"
+                          onError={(e) => {
+                            e.currentTarget.style.opacity = '0';
+                          }}
+                          className="w-11 h-11 rounded-full object-cover bg-[#F5EFFA]"
                         />
                       </div>
                     </div>
@@ -246,26 +253,34 @@ export default function Hero({ role, onLaunchCampaign, onExploreCreators }: Hero
 
             {/* Organic Vertical Reel Frame */}
             <div className="relative w-full max-w-[360px]">
-              <motion.div
-                key={`badge-${current.id}`}
-                initial={{ opacity: 0, scale: 0.9 }}
-                animate={{ opacity: 1, scale: 1 }}
-                className={`absolute right-2 sm:-right-5 top-12 z-20 px-3 sm:px-3.5 py-2 rounded-full text-white text-xs font-extrabold shadow-lg ${
-                  isEntrepreneur ? 'bg-[#ED1E79]' : 'bg-[#5C2483]'
-                }`}
-              >
-                {current.badge}
-              </motion.div>
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={`metric-${current.id}`}
+                  initial={{ opacity: 0, scale: 0.92 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.92 }}
+                  transition={{ duration: 0.2 }}
+                  className="absolute left-2 sm:-left-5 top-11 z-20 px-3 sm:px-3.5 py-2 rounded-full bg-white border border-[#E5E7EB] text-[#1E1E24] text-xs font-extrabold shadow-lg inline-flex items-center gap-1.5 tabular-nums"
+                >
+                  <Eye size={14} className={isEntrepreneur ? 'text-[#ED1E79]' : 'text-[#5C2483]'} />
+                  <span>{current.metric}</span>
+                </motion.div>
+              </AnimatePresence>
 
-              <motion.div
-                key={`metric-${current.id}`}
-                initial={{ opacity: 0, scale: 0.9 }}
-                animate={{ opacity: 1, scale: 1 }}
-                className="absolute left-2 sm:-left-5 bottom-20 z-20 px-3 sm:px-3.5 py-2 rounded-full bg-white border border-[#E5E7EB] text-[#1E1E24] text-xs font-extrabold shadow-lg inline-flex items-center gap-1.5 tabular-nums"
-              >
-                <Eye size={14} className={isEntrepreneur ? 'text-[#ED1E79]' : 'text-[#5C2483]'} />
-                <span>{current.metric}</span>
-              </motion.div>
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={`badge-${current.id}`}
+                  initial={{ opacity: 0, scale: 0.92 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.92 }}
+                  transition={{ duration: 0.2 }}
+                  className={`absolute right-2 sm:-right-5 top-24 z-20 px-3 sm:px-3.5 py-2 rounded-full text-white text-xs font-extrabold shadow-lg ${
+                    isEntrepreneur ? 'bg-[#ED1E79]' : 'bg-[#5C2483]'
+                  }`}
+                >
+                  {current.badge}
+                </motion.div>
+              </AnimatePresence>
 
               <div className="rounded-[38px] p-2 bg-white border border-[#E5E7EB] shadow-2xl shadow-[#5C2483]/15">
                 <div className="relative rounded-[30px] overflow-hidden aspect-[4/5] bg-[#F7F7F9]">
@@ -297,16 +312,28 @@ export default function Hero({ role, onLaunchCampaign, onExploreCreators }: Hero
                   </div>
 
                   <AnimatePresence mode="wait">
-                    <motion.img
-                      key={current.id}
-                      src={current.cover}
-                      alt={current.name}
-                      initial={{ opacity: 0.4, scale: 1.03 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      exit={{ opacity: 0.4 }}
-                      transition={{ duration: 0.3 }}
-                      className="w-full h-full object-cover"
-                    />
+                    {brokenCovers[current.id] ? (
+                      <motion.div
+                        key={`fallback-${current.id}`}
+                        initial={{ opacity: 0.4 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0.4 }}
+                        transition={{ duration: 0.3 }}
+                        className="w-full h-full lanzate-gradient opacity-85"
+                      />
+                    ) : (
+                      <motion.img
+                        key={current.id}
+                        src={current.cover}
+                        alt={current.name}
+                        onError={() => setBrokenCovers((p) => ({ ...p, [current.id]: true }))}
+                        initial={{ opacity: 0.4, scale: 1.03 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        exit={{ opacity: 0.4 }}
+                        transition={{ duration: 0.3 }}
+                        className="w-full h-full object-cover"
+                      />
+                    )}
                   </AnimatePresence>
 
                   <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-black/25 pointer-events-none" />
@@ -327,7 +354,10 @@ export default function Hero({ role, onLaunchCampaign, onExploreCreators }: Hero
                         <img
                           src={current.avatar}
                           alt={current.name}
-                          className="w-8 h-8 rounded-full border-2 border-white object-cover"
+                          onError={(e) => {
+                            e.currentTarget.style.opacity = '0';
+                          }}
+                          className="w-8 h-8 rounded-full border-2 border-white object-cover bg-white/20"
                         />
                         <div className="min-w-0">
                           <p className="text-xs font-extrabold truncate">{current.handle}</p>

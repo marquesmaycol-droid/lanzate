@@ -10,20 +10,31 @@ interface ObjectiveCardProps {
   onClick: () => void;
 }
 
-export default function ObjectiveCard({ icon, iconColor, title, description, selected, onClick }: ObjectiveCardProps) {
+export default function ObjectiveCard({
+  icon,
+  iconBgColor,
+  iconColor,
+  title,
+  description,
+  selected,
+  onClick,
+}: ObjectiveCardProps) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className={`w-full text-left p-4 rounded-2xl transition-all flex items-center gap-4 border-2 cursor-pointer ${
+      className={`w-full text-left p-3.5 sm:p-4 rounded-2xl transition-all flex items-center gap-3.5 sm:gap-4 border-2 cursor-pointer ${
         selected
           ? 'border-[#ED1E79] bg-[#FDF2F7]/50 shadow-xs'
           : 'border-[#E5E7EB] bg-white hover:border-[#ED1E79]/40'
       }`}
     >
       <div
-        className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0"
-        style={{ backgroundColor: iconColor, color: '#FFFFFF' }}
+        className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 transition-colors"
+        style={{
+          backgroundColor: selected ? iconColor : iconBgColor,
+          color: selected ? '#FFFFFF' : iconColor,
+        }}
       >
         {icon}
       </div>

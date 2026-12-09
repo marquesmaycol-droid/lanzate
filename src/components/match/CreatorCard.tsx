@@ -63,7 +63,7 @@ export default function CreatorCard({
       <div className="relative w-full aspect-[3/4] bg-[#F7F7F9] overflow-hidden">
         <img
           src={photos[currentPhoto]}
-          alt={p.headline}
+          alt={p.headline || p.name || `@${mainPlatform?.handle || 'creador'}`}
           className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
         />
 
@@ -124,7 +124,7 @@ export default function CreatorCard({
                 e.stopPropagation();
                 setCurrentPhoto((c) => (c === 0 ? photos.length - 1 : c - 1));
               }}
-              className="absolute left-2 top-1/2 -translate-y-1/2 w-10 h-10 md:w-8 md:h-8 rounded-full bg-white/85 text-[#1E1E24] flex items-center justify-center opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity hover:bg-white z-10 cursor-pointer shadow-xs"
+              className="absolute left-2 top-1/2 -translate-y-1/2 w-11 h-11 md:w-8 md:h-8 rounded-full bg-white/85 text-[#1E1E24] flex items-center justify-center opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity hover:bg-white z-10 cursor-pointer shadow-xs"
             >
               <ChevronLeft size={16} strokeWidth={2.2} />
             </button>
@@ -135,7 +135,7 @@ export default function CreatorCard({
                 e.stopPropagation();
                 setCurrentPhoto((c) => (c === photos.length - 1 ? 0 : c + 1));
               }}
-              className="absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 md:w-8 md:h-8 rounded-full bg-white/85 text-[#1E1E24] flex items-center justify-center opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity hover:bg-white z-10 cursor-pointer shadow-xs"
+              className="absolute right-2 top-1/2 -translate-y-1/2 w-11 h-11 md:w-8 md:h-8 rounded-full bg-white/85 text-[#1E1E24] flex items-center justify-center opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity hover:bg-white z-10 cursor-pointer shadow-xs"
             >
               <ChevronRight size={16} strokeWidth={2.2} />
             </button>
@@ -165,7 +165,7 @@ export default function CreatorCard({
         </div>
 
         <div className="flex items-center justify-between mb-3">
-          <div className="text-[12px] font-bold text-[#10B981] flex items-center gap-1 tabular-nums">
+          <div className="text-[12px] font-bold text-[#047857] flex items-center gap-1 tabular-nums">
             {mainPlatform?.engagement_rate || '3.5'}% ER
           </div>
           <div
@@ -179,7 +179,7 @@ export default function CreatorCard({
 
         <div className="h-px bg-[#E5E7EB] w-full my-1" />
 
-        <div className="mt-auto pt-3 flex items-center justify-between gap-2">
+        <div className="mt-auto pt-3 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-baseline gap-1">
             <span className="text-[18px] font-extrabold text-[#1E1E24] tabular-nums">
               S/ {finalPrice}

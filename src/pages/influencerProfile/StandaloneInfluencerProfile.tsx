@@ -1,56 +1,72 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAppStore } from '@entities/store';
-import { ArrowLeft, X, Check, Star, Plus, MapPin } from 'lucide-react';
+import { ArrowLeft, X, Check, Star, Plus, MapPin, UserX } from 'lucide-react';
+import AppHeader from '@widgets/navigation/AppHeader';
 import DynamicDock from '@widgets/navigation/DynamicDock';
 import { BRAND_CONFIG } from '@shared/config/brand';
 
-export default function StandaloneInfluencerProfile({ influencerId: propInfluencerId, onClose }: { influencerId?: string, onClose?: () =>void }) {
+export default function StandaloneInfluencerProfile({
+  influencerId: propInfluencerId,
+  onClose,
+}: {
+  influencerId?: string;
+  onClose?: () => void;
+}) {
   const { id } = useParams();
   const navigate = useNavigate();
   const influencerId = propInfluencerId || id || '';
-  const role = useAppStore(s =>s.role);
-  const campaignData = useAppStore(s =>s.campaignData);
-  const businessAccount = useAppStore(s => s.businessAccount);
+  const role = useAppStore((s) => s.role);
+  const campaignData = useAppStore((s) => s.campaignData);
+  const businessAccount = useAppStore((s) => s.businessAccount);
+
   const [profile, setProfile] = useState<any>(null);
   const [matchScore, setMatchScore] = useState<number>(0);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<'metrics' | 'feed' | 'campaigns' | 'chat'>('metrics');
+  const [activeTab, setActiveTab] = useState<'metrics' | 'campaigns'>('metrics');
+  const [selecting, setSelecting] = useState(false);
+  const [selectError, setSelectError] = useState<string | null>(null);
 
   useEffect(() => {
+    let active = true;
     const fetchCreator = async () => {
       setLoading(true);
       try {
         let foundProfile = null;
         let foundScore = 0;
 
-        // 1. Try to get it from campaign matches to have the matchScore
         if (campaignData?.id) {
           try {
             const res = await fetch(`/api/campaigns/${campaignData.id}/matches`);
             const json = await res.json();
-            if (json.success && json.data) {
-              const match = json.data.find((m: any) =>m.profile.id === influencerId);
+            if (json.success && Array.isArray(json.data)) {
+              const match = json.data.find((m: any) => m.profile.id === influencerId);
               if (match) {
                 foundProfile = match.profile;
                 foundScore = match.matchScore;
               }
             }
-          } catch (e) {}
+          } catch {
+            // Continue to direct lookup
+          }
         }
 
-        // 2. Fallback to direct creator endpoint
-        if (!foundProfile) {
+        if (!foundProfile && influencerId) {
           try {
-            const res = await fetch(`/api/creators/${influencerId}`);
-            const json = await res.json();
-            if (json.success && json.data) {
-              foundProfile = json.data;
+            const res = await fetch(`/api/creators/${encodeURIComponent(influencerId)}`);
+            if (res.ok) {
+              const json = await res.json();
+              if (json.success && json.data) {
+                foundProfile = json.data;
+              }
             }
-          } catch (e) {}
+          } catch {
+            // Leave foundProfile null to show real not-found state
+          }
         }
 
-        // 3. Set normalized profile or mock if we still have nothing
+        if (!active) return;
+
         if (foundProfile) {
           const normalizedProfile = {
             ...foundProfile,
@@ -90,51 +106,89 @@ export default function StandaloneInfluencerProfile({ influencerId: propInfluenc
           setProfile(normalizedProfile);
           setMatchScore(foundScore || 95);
         } else {
-          // Ultimate mock data if nothing worked
-          setProfile({
-            id: influencerId,
-            headline: "Fiorella Ccori (Foodie Andina)",
-            niches: ["Gastronomía", "Comida"],
-            rating: 4.9,
-            location: { city: "Cusco" },
-            user_id: "fio.restaurantes.cusco",
-            photos: ["https://images.unsplash.com/photo-1524250502761-1ac6f2e30d43?q=80&w=400&auto=format&fit=crop"],
-            campaigns_completed: 24,
-            price_per_publication: 180,
-            social_accounts: [{
-              platform: "Instagram",
-              handle: "fio.restaurantes.cusco",
-              followers: 18500,
-              engagement_rate: 8.2
-            }]
-          });
-          setMatchScore(98);
+          setProfile(null);
         }
       } catch (e) {
         console.error(e);
+        if (active) setProfile(null);
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
-    fetchCreator();
+    void fetchCreator();
+    return () => {
+      active = false;
+    };
   }, [influencerId, campaignData]);
 
   if (loading) {
-    return <div className="p-20 text-center font-bold text-[#1E1B4B]">Cargando Ficha del Creador...</div>;
+    return (
+      <div className="min-h-screen bg-[#FAFBFD] font-sans">
+        {!onClose && <AppHeader showBack />}
+        <div className="max-w-[1400px] mx-auto px-4 sm:px-6 py-8 grid grid-cols-1 lg:grid-cols-[350px_1fr] gap-6">
+          <div className="h-[460px] rounded-[24px] bg-zinc-200/70 animate-pulse" />
+          <div className="space-y-5">
+            <div className="h-28 rounded-[24px] bg-zinc-200/60 animate-pulse" />
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="h-24 rounded-2xl bg-zinc-200/70 animate-pulse" />
+              ))}
+            </div>
+            <div className="h-44 rounded-2xl bg-zinc-200/60 animate-pulse" />
+          </div>
+        </div>
+      </div>
+    );
   }
 
   if (!profile) {
-    return <div className="p-20 text-center font-bold text-red-500">No se encontró el perfil.</div>;
+    return (
+      <div className="min-h-screen bg-[#FAFBFD] flex flex-col font-sans">
+        {!onClose && <AppHeader showBack />}
+        <div className="flex-1 flex flex-col items-center justify-center p-6 text-center max-w-md mx-auto">
+          <div className="w-16 h-16 rounded-3xl bg-[#F5EFFA] text-[#5C2483] flex items-center justify-center mb-4">
+            <UserX size={30} />
+          </div>
+          <h1 className="text-xl sm:text-2xl font-black text-[#1E1E24] mb-2">
+            No encontramos este perfil
+          </h1>
+          <p className="text-sm text-[#52525B] mb-6 leading-relaxed">
+            Es posible que el creador ya no esté disponible o el enlace esté desactualizado.
+          </p>
+          <div className="flex flex-col sm:flex-row gap-3 w-full">
+            <button
+              type="button"
+              onClick={() => navigate(businessAccount ? '/negocio?tab=explorar' : '/create-campaign')}
+              className="flex-1 min-h-[44px] px-5 py-3 rounded-full lanzate-gradient text-white text-xs sm:text-sm font-bold cursor-pointer"
+            >
+              {businessAccount ? 'Explorar creadores' : 'Buscar creadores'}
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('/')}
+              className="min-h-[44px] px-5 py-3 rounded-full border border-[#E5E7EB] bg-white text-[#1E1E24] text-xs sm:text-sm font-bold cursor-pointer"
+            >
+              Volver al inicio
+            </button>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   const mainPlatform = profile.social_accounts?.[0] || {};
-  const formatNum = (num: number) => num >= 1000 ? (num / 1000).toFixed(1) + 'K' : num.toString();
+  const formatNum = (num: number) =>
+    num >= 1000 ? `${(num / 1000).toFixed(1)}K` : num.toString();
 
   const handleSelectForCampaign = async () => {
+    if (selecting) return;
+    setSelectError(null);
     const targetCampaignId = campaignData?.id || businessAccount?.latestCampaignId;
+
     if (businessAccount && targetCampaignId) {
+      setSelecting(true);
       try {
-        await fetch('/api/collaborations', {
+        const res = await fetch('/api/collaborations', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -150,99 +204,130 @@ export default function StandaloneInfluencerProfile({ influencerId: propInfluenc
             initiatedBy: 'business',
           }),
         });
+        const json = await res.json();
+        if (!res.ok || !json?.success) {
+          setSelectError(json?.error || 'No pudimos asignar este creador. Intenta nuevamente.');
+          return;
+        }
+        navigate('/negocio?tab=pagos');
       } catch {
-        // Proceed to portal even if network hiccup
+        setSelectError('Error de conexión al asignar este creador. Intenta nuevamente.');
+      } finally {
+        setSelecting(false);
       }
-      navigate('/negocio?tab=pagos');
       return;
     }
+
     if (businessAccount) {
       navigate('/negocio?tab=pagos');
       return;
     }
+
     const msg = `Hola Lánzate, quiero elegir a @${mainPlatform.handle || profile.user_id} (${profile.headline}) para una campaña en ${profile.location?.city || 'Perú'}.`;
     window.open(`${BRAND_CONFIG.whatsappUrl}?text=${encodeURIComponent(msg)}`, '_blank', 'noreferrer');
   };
 
   return (
-    <div className="bg-[#FAFBFD] min-h-screen font-sans pb-28">
-      {/* HEADER */}
-      <div className="bg-white px-5 sm:px-8 py-5 border-b border-[#E5E7EB] flex justify-between items-center gap-3 sticky top-0 z-10 shadow-xs">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <h1 className="text-xl sm:text-[26px] font-black text-[#1E1E24] tracking-tight truncate">{profile.headline}</h1>
-            <div className="w-5 h-5 bg-[#5C2483] rounded-full flex items-center justify-center text-white shrink-0">
-              <Check size={12} strokeWidth={2.5} />
-            </div>
+    <div className="bg-[#FAFBFD] min-h-screen font-sans pb-28 lg:pb-12">
+      {!onClose ? (
+        <AppHeader
+          showBack
+          breadcrumbs={[
+            { label: 'Creadores', to: businessAccount ? '/negocio?tab=explorar' : '/' },
+            { label: profile.headline },
+          ]}
+        />
+      ) : (
+        <div className="bg-white px-5 sm:px-8 py-4 border-b border-[#E5E7EB] flex justify-between items-center gap-3 sticky top-0 z-10 shadow-xs">
+          <div className="min-w-0">
+            <h1 className="text-lg sm:text-xl font-black text-[#1E1E24] tracking-tight">
+              {profile.headline}
+            </h1>
+            <p className="text-xs font-bold text-[#52525B]">
+              {profile.niches?.join(' / ')} en {profile.location?.city}
+            </p>
           </div>
-          <p className="text-[13px] font-bold text-[#52525B] mt-1 truncate">
-            {profile.niches?.join(' / ')} en {profile.location?.city} · @{mainPlatform.handle || profile.user_id}
-          </p>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Cerrar perfil"
+            className="w-11 h-11 md:w-9 md:h-9 rounded-full border border-[#E5E7EB] flex items-center justify-center text-[#52525B] hover:bg-[#F7F7F9] font-bold transition-colors cursor-pointer shrink-0"
+          >
+            <X size={18} />
+          </button>
         </div>
-        <div className="flex items-center gap-4 shrink-0">
-          <div className="px-4 py-2 bg-emerald-50 text-emerald-700 font-bold text-xs rounded-full hidden sm:block">
-            Disponible en {profile.location?.city}
-          </div>
-          {onClose ? (
-            <button onClick={onClose} aria-label="Cerrar perfil" className="w-10 h-10 rounded-full border border-gray-200 flex items-center justify-center text-gray-500 hover:bg-gray-50 font-bold transition-colors cursor-pointer">
-              <X size={18} />
-            </button>
-          ) : (
-            <button
-              onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/'))}
-              aria-label="Volver"
-              className="inline-flex items-center gap-1.5 px-4 h-10 rounded-full border border-gray-200 text-[#1E1E24] hover:bg-gray-50 text-xs font-bold transition-colors cursor-pointer"
-            >
-              <ArrowLeft size={15} />
-              <span>Volver</span>
-            </button>
-          )}
-        </div>
-      </div>
+      )}
 
-      <div className="max-w-[1400px] mx-auto p-6 grid grid-cols-1 lg:grid-cols-[350px_1fr] gap-6 items-start">
+      <div className="max-w-[1400px] mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-[360px_1fr] gap-6 items-start">
         {/* LEFT PANEL */}
         <div className="space-y-6">
-          <div className="bg-white rounded-[24px] border border-[#E5E7EB] shadow-sm p-6 text-center relative">
-            <div className="absolute top-6 left-6 px-3 py-1 bg-amber-50 text-amber-600 border border-amber-100 rounded-lg text-[12px] font-black inline-flex items-center gap-1 shadow-2xs">
-              <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
-              <span>{profile.rating}</span>
+          <div className="bg-white rounded-[24px] border border-[#E5E7EB] shadow-sm p-5 sm:p-6 text-center">
+            <div className="flex items-center justify-between gap-2 mb-5">
+              <div className="px-3 py-1 bg-amber-50 text-amber-800 border border-amber-200 rounded-lg text-[12px] font-black inline-flex items-center gap-1">
+                <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
+                <span>{profile.rating}</span>
+              </div>
+              <div className="text-[#5C2483] text-[12px] font-black uppercase bg-[#F5EFFA] px-3 py-1 rounded-lg">
+                {matchScore}% MATCH
+              </div>
             </div>
-            <div className="absolute top-6 right-6 text-[#5C2483] text-[12px] font-black uppercase">
-              {matchScore}% MATCH
+
+            <div className="w-28 h-28 sm:w-32 sm:h-32 mx-auto rounded-full overflow-hidden mb-4 border-[4px] border-white shadow-xl bg-[#F7F7F9]">
+              <img
+                src={
+                  profile.photos?.[0] ||
+                  'https://images.unsplash.com/photo-1524250502761-1ac6f2e30d43?q=80&w=200&auto=format&fit=crop'
+                }
+                alt={profile.headline}
+                className="w-full h-full object-cover"
+              />
             </div>
-            
-            <div className="w-32 h-32 mx-auto rounded-full overflow-hidden mt-6 mb-4 border-[4px] border-white shadow-xl">
-              <img src={profile.photos?.[0] || 'https://images.unsplash.com/photo-1524250502761-1ac6f2e30d43?q=80&w=200&auto=format&fit=crop'} alt="Avatar" className="w-full h-full object-cover" />
+
+            <div className="flex items-center justify-center gap-2 mb-1">
+              <h1 className="text-xl sm:text-2xl font-black text-[#1E1E24] tracking-tight leading-snug">
+                {profile.headline}
+              </h1>
+              <span
+                className="w-5 h-5 bg-[#5C2483] rounded-full inline-flex items-center justify-center text-white shrink-0"
+                title="Perfil verificado"
+              >
+                <Check size={12} strokeWidth={2.5} />
+              </span>
             </div>
-            
-            <h2 className="text-[18px] font-black text-[#1E1E24]">@{mainPlatform.handle || profile.user_id}</h2>
-            <p className="text-[11px] font-bold text-[#5C2483] uppercase tracking-widest mt-1 mb-6">
-              {profile.niches?.[0]} · CREADOR
+
+            <p className="text-xs sm:text-sm font-bold text-[#5C2483]">
+              @{mainPlatform.handle || profile.user_id}
+            </p>
+            <p className="text-[11px] font-bold text-[#52525B] uppercase tracking-wider mt-1 mb-5">
+              {profile.niches?.[0]} · Creador en {profile.location?.city}
             </p>
 
-            <div className="bg-[#FAFAFC] rounded-2xl p-4 text-[13px] text-[#52525B] font-medium text-left mb-6 border border-[#E5E7EB] leading-relaxed">
+            <div className="bg-[#FAFAFC] rounded-2xl p-4 text-[13px] text-[#52525B] font-medium text-left mb-5 border border-[#E5E7EB] leading-relaxed">
               "Creador especializado en {profile.niches?.[0]?.toLowerCase() || 'contenido'} y recomendaciones locales en {profile.location?.city || 'Perú'}."
             </div>
 
             <div className="space-y-3 text-[12px] text-left">
               <div className="flex justify-between items-center border-b border-[#F1F1F4] pb-2">
-                <span className="text-[#71717A] font-bold">Ubicación principal:</span>
+                <span className="text-[#52525B] font-bold">Ubicación principal:</span>
                 <span className="font-bold text-[#1E1E24] inline-flex items-center gap-1">
                   <MapPin size={12} className="text-[#ED1E79]" />
                   {profile.location?.city}
                 </span>
               </div>
               <div className="flex justify-between items-center border-b border-[#F1F1F4] pb-2">
-                <span className="text-[#71717A] font-bold">Seguidores activos:</span>
-                <span className="font-bold text-[#1E1E24] tabular-nums">{formatNum(mainPlatform.followers || 0)} seguidores</span>
+                <span className="text-[#52525B] font-bold">Seguidores activos:</span>
+                <span className="font-bold text-[#1E1E24] tabular-nums">
+                  {formatNum(mainPlatform.followers || 0)} seguidores
+                </span>
               </div>
               <div className="flex justify-between items-center border-b border-[#F1F1F4] pb-2">
-                <span className="text-[#71717A] font-bold">Campañas completadas:</span>
-                <span className="font-bold text-[#1E1E24] tabular-nums">{profile.campaigns_completed || 0}</span>
+                <span className="text-[#52525B] font-bold">Campañas completadas:</span>
+                <span className="font-bold text-[#1E1E24] tabular-nums">
+                  {profile.campaigns_completed || 0}
+                </span>
               </div>
               <div className="flex justify-between items-center">
-                <span className="text-[#71717A] font-bold">Plataformas:</span>
+                <span className="text-[#52525B] font-bold">Plataformas:</span>
                 <span className="font-bold text-[#5C2483]">
                   {(profile.social_accounts || []).map((a: any) => a.platform).join(' + ') || 'TikTok'}
                 </span>
@@ -250,71 +335,106 @@ export default function StandaloneInfluencerProfile({ influencerId: propInfluenc
             </div>
           </div>
 
-          <div className="bg-gradient-to-br from-white to-[#FDF2F7]/50 rounded-[24px] border border-[#F7B8D4] shadow-sm p-6 relative overflow-hidden">
+          <div className="bg-gradient-to-br from-white to-[#FDF2F7]/50 rounded-[24px] border border-[#F7B8D4] shadow-sm p-5 sm:p-6 relative overflow-hidden">
             <div className="inline-block px-3 py-1 lanzate-gradient text-white text-[10px] font-black rounded-full uppercase tracking-wider mb-4 shadow-xs">
               TARIFA DIRECTA ASEGURADA
             </div>
-            <div className="flex items-baseline gap-1 mb-1">
-              <span className="text-[32px] font-black text-[#1E1E24] tabular-nums">S/ {profile.price_per_publication || 150}</span>
+            <div className="flex flex-wrap items-baseline gap-1.5 mb-1">
+              <span className="text-[32px] font-black text-[#1E1E24] tabular-nums">
+                S/ {profile.price_per_publication || 150}
+              </span>
               <span className="text-[12px] font-bold text-[#52525B]">/ tarifa base por video</span>
             </div>
-            <p className="text-[11px] text-[#71717A] font-bold mb-6">Promedio agencias tradicionales: <span className="line-through">S/ {(profile.price_per_publication || 150) + 120}</span></p>
+            <p className="text-[11px] text-[#52525B] font-bold mb-5">
+              Promedio agencias tradicionales:{' '}
+              <span className="line-through">S/ {(profile.price_per_publication || 150) + 120}</span>
+            </p>
 
-            <h4 className="text-[10px] font-bold text-[#71717A] uppercase tracking-widest mb-3">BENEFICIOS LÁNZATE INCLUIDOS</h4>
+            <h4 className="text-[10px] font-bold text-[#52525B] uppercase tracking-widest mb-3">
+              BENEFICIOS LÁNZATE INCLUIDOS
+            </h4>
             <div className="space-y-3 mb-6">
               <div className="flex items-start gap-2">
-                <Check size={14} className="text-emerald-600 mt-0.5 shrink-0" strokeWidth={2.5} />
-                <p className="text-[12px] leading-tight"><span className="font-bold text-[#1E1E24]">Pago protegido (Escrow):</span> <span className="text-[#52525B]">Solo se libera cuando apruebas el video final.</span></p>
+                <Check size={14} className="text-[#047857] mt-0.5 shrink-0" strokeWidth={2.5} />
+                <p className="text-[12px] leading-tight">
+                  <span className="font-bold text-[#1E1E24]">Pago protegido:</span>{' '}
+                  <span className="text-[#52525B]">Solo se libera cuando apruebas el video final.</span>
+                </p>
               </div>
               <div className="flex items-start gap-2">
-                <Check size={14} className="text-emerald-600 mt-0.5 shrink-0" strokeWidth={2.5} />
-                <p className="text-[12px] leading-tight"><span className="font-bold text-[#1E1E24]">Derechos de uso:</span> <span className="text-[#52525B]">Puedes publicar el video en tus redes por 90 días.</span></p>
+                <Check size={14} className="text-[#047857] mt-0.5 shrink-0" strokeWidth={2.5} />
+                <p className="text-[12px] leading-tight">
+                  <span className="font-bold text-[#1E1E24]">Derechos de uso:</span>{' '}
+                  <span className="text-[#52525B]">Puedes publicar el video en tus redes por 90 días.</span>
+                </p>
               </div>
               <div className="flex items-start gap-2">
-                <Check size={14} className="text-emerald-600 mt-0.5 shrink-0" strokeWidth={2.5} />
-                <p className="text-[12px] leading-tight"><span className="font-bold text-[#1E1E24]">Acompañamiento directo:</span> <span className="text-[#52525B]">Coordinación rápida con nuestro equipo por WhatsApp.</span></p>
+                <Check size={14} className="text-[#047857] mt-0.5 shrink-0" strokeWidth={2.5} />
+                <p className="text-[12px] leading-tight">
+                  <span className="font-bold text-[#1E1E24]">Acompañamiento directo:</span>{' '}
+                  <span className="text-[#52525B]">Coordinación rápida con nuestro equipo por WhatsApp.</span>
+                </p>
               </div>
             </div>
+
+            {selectError && (
+              <p role="alert" className="text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-2xl px-3.5 py-2.5 mb-3">
+                {selectError}
+              </p>
+            )}
 
             <button
               type="button"
+              disabled={selecting}
               onClick={handleSelectForCampaign}
-              className="w-full min-h-[48px] py-3.5 lanzate-gradient text-white text-[14px] font-black rounded-full hover:opacity-95 shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full min-h-[48px] py-3.5 lanzate-gradient text-white text-[14px] font-black rounded-full hover:opacity-95 disabled:opacity-60 shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
             >
               <Plus size={16} strokeWidth={2.5} />
-              <span>Elegir para mi Campaña</span>
+              <span>{selecting ? 'Asignando...' : 'Elegir para mi Campaña'}</span>
             </button>
           </div>
         </div>
 
         {/* RIGHT PANEL */}
         <div className="flex flex-col space-y-6">
-          {/* TABS */}
-          <div className="flex items-center gap-4 border-b border-[#E5E7EB] overflow-x-auto scrollbar-none shrink-0">
-            {[
-              { id: 'metrics', label: 'Resumen e Impacto' },
-              { id: 'campaigns', label: 'Cómo colaboran' },
-            ].map(t => (
-              <button 
-                key={t.id} 
+          <div className="flex items-center justify-between gap-3 border-b border-[#E5E7EB]">
+            <div className="flex items-center gap-4 overflow-x-auto scrollbar-none">
+              {[
+                { id: 'metrics', label: 'Resumen e Impacto' },
+                { id: 'campaigns', label: 'Cómo colaboran' },
+              ].map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setActiveTab(t.id as 'metrics' | 'campaigns')}
+                  className={`min-h-[44px] pb-3 px-2 text-xs sm:text-[13px] font-extrabold whitespace-nowrap border-b-2 transition-all cursor-pointer ${
+                    activeTab === t.id
+                      ? 'border-[#5C2483] text-[#5C2483]'
+                      : 'border-transparent text-[#52525B] hover:text-[#1E1E24]'
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+
+            {!onClose && (
+              <button
                 type="button"
-                onClick={() => setActiveTab(t.id as any)}
-                className={`pb-3 px-2 text-xs sm:text-[13px] font-extrabold whitespace-nowrap border-b-2 transition-all cursor-pointer ${
-                  activeTab === t.id
-                    ? 'border-[#5C2483] text-[#5C2483]'
-                    : 'border-transparent text-[#71717A] hover:text-[#1E1E24]'
-                }`}
+                onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/'))}
+                className="hidden sm:inline-flex items-center gap-1.5 text-xs font-bold text-[#52525B] hover:text-[#1E1E24] pb-2 cursor-pointer"
               >
-                {t.label}
+                <ArrowLeft size={14} />
+                <span>Volver</span>
               </button>
-            ))}
+            )}
           </div>
 
           {activeTab === 'metrics' ? (
             <div className="space-y-5">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="bg-white rounded-2xl border border-[#E5E7EB] p-5 text-center shadow-2xs">
-                  <h3 className="text-[11px] font-bold text-[#71717A] uppercase tracking-widest mb-1.5">
+                  <h3 className="text-[11px] font-bold text-[#52525B] uppercase tracking-widest mb-1.5">
                     SEGUIDORES
                   </h3>
                   <div className="text-2xl sm:text-[28px] font-black text-[#1E1E24] tabular-nums">
@@ -322,15 +442,15 @@ export default function StandaloneInfluencerProfile({ influencerId: propInfluenc
                   </div>
                 </div>
                 <div className="bg-white rounded-2xl border border-[#E5E7EB] p-5 text-center shadow-2xs">
-                  <h3 className="text-[11px] font-bold text-[#71717A] uppercase tracking-widest mb-1.5">
+                  <h3 className="text-[11px] font-bold text-[#52525B] uppercase tracking-widest mb-1.5">
                     INTERACCIÓN (ER)
                   </h3>
-                  <div className="text-2xl sm:text-[28px] font-black text-emerald-600 tabular-nums">
+                  <div className="text-2xl sm:text-[28px] font-black text-[#047857] tabular-nums">
                     {mainPlatform.engagement_rate || 4.8}%
                   </div>
                 </div>
                 <div className="bg-white rounded-2xl border border-[#E5E7EB] p-5 text-center shadow-2xs">
-                  <h3 className="text-[11px] font-bold text-[#71717A] uppercase tracking-widest mb-1.5">
+                  <h3 className="text-[11px] font-bold text-[#52525B] uppercase tracking-widest mb-1.5">
                     AFINIDAD MATCH
                   </h3>
                   <div className="text-2xl sm:text-[28px] font-black text-[#5C2483] tabular-nums">
@@ -346,15 +466,25 @@ export default function StandaloneInfluencerProfile({ influencerId: propInfluenc
                 <div className="space-y-2.5 text-[13px] text-[#1E1E24] font-medium">
                   <div className="flex items-start gap-2">
                     <Check size={15} className="text-[#5C2483] mt-0.5 shrink-0" strokeWidth={2.4} />
-                    <p>Especializado en <strong>{profile.niches?.join(', ')}</strong> con audiencia local activa en <strong>{profile.location?.city}</strong>.</p>
+                    <p>
+                      Especializado en <strong>{profile.niches?.join(', ')}</strong> con audiencia local activa en{' '}
+                      <strong>{profile.location?.city}</strong>.
+                    </p>
                   </div>
                   <div className="flex items-start gap-2">
                     <Check size={15} className="text-[#5C2483] mt-0.5 shrink-0" strokeWidth={2.4} />
-                    <p>Contenido grabado en formato corto vertical para <strong>{(profile.social_accounts || []).map((a: any) => a.platform).join(', ') || 'TikTok'}</strong>.</p>
+                    <p>
+                      Contenido grabado en formato corto vertical para{' '}
+                      <strong>
+                        {(profile.social_accounts || []).map((a: any) => a.platform).join(', ') || 'TikTok'}
+                      </strong>.
+                    </p>
                   </div>
                   <div className="flex items-start gap-2">
                     <Check size={15} className="text-[#5C2483] mt-0.5 shrink-0" strokeWidth={2.4} />
-                    <p>Tarifa clara y pago protegido en Escrow hasta que apruebes el video borrador.</p>
+                    <p>
+                      Tarifa clara y pago protegido en garantía hasta que apruebes el video borrador.
+                    </p>
                   </div>
                 </div>
               </div>
@@ -366,9 +496,18 @@ export default function StandaloneInfluencerProfile({ influencerId: propInfluenc
               </h3>
               <div className="grid sm:grid-cols-3 gap-3">
                 {[
-                  { title: '1. Invitación y Escrow', sub: 'Reservas la tarifa de forma segura antes de grabar.' },
-                  { title: '2. Revisión previa', sub: 'Ves el video borrador en tu portal /negocio antes de publicar.' },
-                  { title: '3. Publicación y pago', sub: 'Cuando das el OK final, Lánzate libera el pago al creador.' },
+                  {
+                    title: '1. Invitación y garantía',
+                    sub: 'Reservas la tarifa de forma segura antes de grabar.',
+                  },
+                  {
+                    title: '2. Revisión previa',
+                    sub: 'Ves el video borrador en tu Panel de Marca antes de publicar.',
+                  },
+                  {
+                    title: '3. Publicación y pago',
+                    sub: 'Cuando das el OK final, Lánzate libera el pago al creador.',
+                  },
                 ].map((s) => (
                   <div key={s.title} className="bg-[#FAFAFC] border border-[#E5E7EB] rounded-2xl p-4">
                     <p className="text-xs font-extrabold text-[#1E1E24] mb-1">{s.title}</p>
@@ -380,28 +519,31 @@ export default function StandaloneInfluencerProfile({ influencerId: propInfluenc
           )}
         </div>
       </div>
+
       {!onClose && (
-        <DynamicDock
-          role={role}
-          items={[
-            {
-              id: 'back',
-              label: 'Volver',
-              icon: 'back',
-              onClick: () => (window.history.length > 1 ? navigate(-1) : navigate('/')),
-            },
-            {
-              id: 'home',
-              label: 'Inicio',
-              icon: 'home',
-              onClick: () => navigate('/'),
-            },
-          ]}
-          primaryLabel={role === 'entrepreneur' ? 'Lanzar campaña' : 'Mi Panel'}
-          onPrimaryClick={() =>
-            role === 'entrepreneur' ? navigate('/create-campaign') : navigate('/creador')
-          }
-        />
+        <div className="lg:hidden">
+          <DynamicDock
+            role={role}
+            items={[
+              {
+                id: 'back',
+                label: 'Volver',
+                icon: 'back',
+                onClick: () => (window.history.length > 1 ? navigate(-1) : navigate('/')),
+              },
+              {
+                id: 'home',
+                label: 'Inicio',
+                icon: 'home',
+                onClick: () => navigate('/'),
+              },
+            ]}
+            primaryLabel={role === 'entrepreneur' ? 'Lanzar campaña' : 'Mi Panel'}
+            onPrimaryClick={() =>
+              role === 'entrepreneur' ? navigate('/create-campaign') : navigate('/creador')
+            }
+          />
+        </div>
       )}
     </div>
   );

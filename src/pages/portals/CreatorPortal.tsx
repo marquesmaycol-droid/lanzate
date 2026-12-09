@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, FormEvent } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef, FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Compass,
@@ -76,6 +76,33 @@ export default function CreatorPortal() {
   const [loginError, setLoginError] = useState<string | null>(null);
   const [checkingLogin, setCheckingLogin] = useState(false);
   const [googleWelcome, setGoogleWelcome] = useState<{ name: string; email: string } | null>(null);
+  const lastGoogleLookupRef = useRef<string | null>(null);
+
+  const handleGoogleLookup = useCallback(
+    async (user: { name: string; email: string }) => {
+      const emailKey = (user.email || '').trim().toLowerCase();
+      if (!emailKey || lastGoogleLookupRef.current === emailKey) return;
+      lastGoogleLookupRef.current = emailKey;
+
+      try {
+        const res = await fetch('/api/auth/lookup', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ role: 'influencer', email: emailKey }),
+        });
+        const json = await res.json();
+        const match = json?.data || null;
+        if (match) {
+          setCreatorAccount({ ...match, email: user.email });
+        } else {
+          setGoogleWelcome({ name: user.name, email: user.email });
+        }
+      } catch {
+        setLoginError('No pudimos consultar tu perfil. Intenta con tu @usuario o WhatsApp.');
+      }
+    },
+    [setCreatorAccount]
+  );
 
   useEffect(() => {
     if (!creatorAccount) return;
@@ -282,7 +309,7 @@ export default function CreatorPortal() {
                 onClick={() => navigate('/negocio')}
                 className="px-3 py-1.5 rounded-full bg-[#ED1E79] text-white text-xs font-bold shrink-0 cursor-pointer"
               >
-                Ir a /negocio
+                Ir a mi Panel de Marca
               </button>
             </div>
           )}
@@ -291,24 +318,7 @@ export default function CreatorPortal() {
             <GoogleSignInButton
               intent="creator-portal"
               label="Entrar con Google"
-              onSuccess={async (user) => {
-                try {
-                  const res = await fetch('/api/auth/lookup', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ role: 'influencer', email: user.email }),
-                  });
-                  const json = await res.json();
-                  const match = json?.data || null;
-                  if (match) {
-                    setCreatorAccount({ ...match, email: user.email });
-                  } else {
-                    setGoogleWelcome({ name: user.name, email: user.email });
-                  }
-                } catch {
-                  setLoginError('No pudimos consultar tu perfil. Intenta con tu @usuario o WhatsApp.');
-                }
-              }}
+              onSuccess={handleGoogleLookup}
             />
 
             {googleWelcome && (
@@ -331,12 +341,14 @@ export default function CreatorPortal() {
 
             <form onSubmit={handleQuickLogin} className="space-y-3">
               <div>
-                <label className="block text-xs font-bold text-[#1E1E24] mb-1">
+                <label htmlFor="creator-login-handle" className="block text-xs font-bold text-[#1E1E24] mb-1">
                   Tu @usuario de TikTok o Instagram
                 </label>
                 <div className="relative">
                   <AtSign size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#71717A]" />
                   <input
+                    id="creator-login-handle"
+                    name="handle"
                     type="text"
                     value={loginHandle}
                     onChange={(e) => setLoginHandle(e.target.value)}
@@ -347,12 +359,14 @@ export default function CreatorPortal() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-[#1E1E24] mb-1">
+                <label htmlFor="creator-login-whatsapp" className="block text-xs font-bold text-[#1E1E24] mb-1">
                   O tu WhatsApp
                 </label>
                 <div className="relative">
                   <Phone size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#71717A]" />
                   <input
+                    id="creator-login-whatsapp"
+                    name="whatsapp"
                     type="tel"
                     value={loginWhatsapp}
                     onChange={(e) => setLoginWhatsapp(e.target.value)}
@@ -454,7 +468,7 @@ export default function CreatorPortal() {
                 <button
                   type="button"
                   onClick={() => setFilterMode('all')}
-                  className={`min-h-[36px] px-3.5 py-1 rounded-full text-xs font-bold cursor-pointer ${
+                  className={`min-h-[44px] sm:min-h-[36px] px-3.5 py-1 rounded-full text-xs font-bold cursor-pointer ${
                     filterMode === 'all' ? 'bg-[#5C2483] text-white' : 'text-[#52525B]'
                   }`}
                 >
@@ -463,7 +477,7 @@ export default function CreatorPortal() {
                 <button
                   type="button"
                   onClick={() => setFilterMode('recommended')}
-                  className={`min-h-[36px] px-3.5 py-1 rounded-full text-xs font-bold cursor-pointer ${
+                  className={`min-h-[44px] sm:min-h-[36px] px-3.5 py-1 rounded-full text-xs font-bold cursor-pointer ${
                     filterMode === 'recommended' ? 'bg-[#5C2483] text-white' : 'text-[#52525B]'
                   }`}
                 >
@@ -798,7 +812,7 @@ export default function CreatorPortal() {
         initialCreator={creatorAccount}
       />
 
-      {/* Mobile Bottom Dock — 3 clean evenly distributed tabs */}
+      {/* Mobile Bottom Dock — 3 clean tabs + quick ficha shortcut */}
       <div className="lg:hidden">
         <DynamicDock
           role="influencer"
@@ -825,6 +839,8 @@ export default function CreatorPortal() {
               onClick: () => setActiveTab('perfil'),
             },
           ]}
+          primaryLabel="Mi ficha"
+          onPrimaryClick={() => navigate(`/creator/${creatorAccount.id}`)}
         />
       </div>
     </div>

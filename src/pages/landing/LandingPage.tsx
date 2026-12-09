@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import { useAppStore } from '@entities/store';
 import Header from '@widgets/header/Header';
 import Hero from '@pages/landing/ui/Hero';
-import ValueProp from '@pages/landing/ui/ValueProp';
 import HowItWorks from '@pages/landing/ui/HowItWorks';
 import Testimonials from '@pages/landing/ui/Testimonials';
 import CTA from '@pages/landing/ui/CTA';
@@ -37,7 +36,7 @@ export default function LandingPage() {
   };
 
   const handleExploreCreators = () => {
-    document.getElementById('how')?.scrollIntoView({ behavior: 'smooth' });
+    document.getElementById('about-section')?.scrollIntoView({ behavior: 'smooth' });
   };
 
   return (
@@ -56,7 +55,6 @@ export default function LandingPage() {
           onLaunchCampaign={handlePrimaryAction}
           onExploreCreators={handleExploreCreators}
         />
-        <ValueProp role={role} />
         <HowItWorks role={role} setRole={setRole} />
         <Testimonials role={role} />
         <CTA role={role} onLaunchCampaign={handlePrimaryAction} />

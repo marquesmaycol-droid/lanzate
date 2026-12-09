@@ -84,6 +84,9 @@ export default function InfluencerRegisterForm({
 
   useEffect(() => {
     if (!isOpen) return;
+    setStep(1);
+    setIsDone(false);
+    setErrors({});
     setDuplicateCreator(null);
     setSubmitError(null);
     if (initialCreator) {
@@ -123,8 +126,6 @@ export default function InfluencerRegisterForm({
     }));
   }, []);
 
-  if (!isOpen) return null;
-
   const validateStep1 = () => {
     const next: Record<string, string> = {};
     if (!formData.name.trim()) next.name = 'Ingresa tu nombre o apodo.';
@@ -135,7 +136,8 @@ export default function InfluencerRegisterForm({
 
   const validateStep2 = () => {
     const next: Record<string, string> = {};
-    if (!formData.whatsapp.trim() || formData.whatsapp.replace(/\D/g, '').length < 7) {
+    const digits = formData.whatsapp.replace(/\D/g, '').replace(/^51(?=\d{9})/, '');
+    if (!digits || digits.length < 9) {
       next.whatsapp = 'Ingresa un número de WhatsApp válido (9 dígitos).';
     }
     setErrors(next);
@@ -270,9 +272,19 @@ export default function InfluencerRegisterForm({
   const previewFollowers = `${Math.round(formData.followersCount / 1000)}K`;
 
   return (
-    <div className="fixed inset-0 z-[120] bg-black/55 backdrop-blur-xs flex items-center justify-center p-4">
-      <AnimatePresence mode="wait">
-        {!isDone ? (
+    <AnimatePresence>
+      {isOpen && (
+        <motion.div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="creator-register-title"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          className="fixed inset-0 z-[120] bg-black/55 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <AnimatePresence mode="wait">
+            {!isDone ? (
           <motion.div
             key="form"
             initial={{ scale: 0.96, opacity: 0 }}
@@ -287,7 +299,7 @@ export default function InfluencerRegisterForm({
                   <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#F5EFFA] text-[#5C2483] text-[10px] font-extrabold uppercase tracking-wider mb-1">
                     Paso {step} de 2 · Registro de Creador
                   </span>
-                  <h3 className="text-lg font-black text-[#1E1E24]">
+                  <h3 id="creator-register-title" className="text-lg font-black text-[#1E1E24]">
                     {step === 1 ? 'Crea tu perfil en Lánzate' : 'Tu tarifa y WhatsApp'}
                   </h3>
                 </div>
@@ -295,7 +307,7 @@ export default function InfluencerRegisterForm({
                   type="button"
                   onClick={onClose}
                   aria-label="Cerrar"
-                  className="w-9 h-9 rounded-full border border-[#E5E7EB] flex items-center justify-center text-[#52525B] hover:text-[#1E1E24] hover:bg-[#F7F7F9] cursor-pointer"
+                  className="w-11 h-11 md:w-9 md:h-9 rounded-full border border-[#E5E7EB] flex items-center justify-center text-[#52525B] hover:text-[#1E1E24] hover:bg-[#F7F7F9] cursor-pointer"
                 >
                   <X size={17} />
                 </button>
@@ -324,12 +336,14 @@ export default function InfluencerRegisterForm({
                     </div>
 
                     <div>
-                      <label className="block text-xs font-bold text-[#1E1E24] mb-1.5">
+                      <label htmlFor="creator-name" className="block text-xs font-bold text-[#1E1E24] mb-1.5">
                         Tu nombre o nombre artístico *
                       </label>
                       <div className="relative">
                         <User size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#71717A]" />
                         <input
+                          id="creator-name"
+                          name="name"
                           type="text"
                           value={formData.name}
                           onChange={(e) => setFormData({ ...formData, name: e.target.value })}
@@ -367,12 +381,14 @@ export default function InfluencerRegisterForm({
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
-                        <label className="block text-xs font-bold text-[#1E1E24] mb-1.5">
+                        <label htmlFor="creator-handle" className="block text-xs font-bold text-[#1E1E24] mb-1.5">
                           Tu @usuario *
                         </label>
                         <div className="relative">
                           <AtSign size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#71717A]" />
                           <input
+                            id="creator-handle"
+                            name="handle"
                             type="text"
                             value={formData.handle}
                             onChange={(e) => setFormData({ ...formData, handle: e.target.value })}
@@ -384,12 +400,14 @@ export default function InfluencerRegisterForm({
                       </div>
 
                       <div>
-                        <label className="block text-xs font-bold text-[#1E1E24] mb-1.5">
+                        <label htmlFor="creator-location" className="block text-xs font-bold text-[#1E1E24] mb-1.5">
                           Ciudad
                         </label>
                         <div className="relative">
                           <MapPin size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#71717A]" />
                           <select
+                            id="creator-location"
+                            name="location"
                             value={formData.location}
                             onChange={(e) => setFormData({ ...formData, location: e.target.value })}
                             className="w-full pl-10 pr-4 py-3 rounded-2xl border border-[#E5E7EB] bg-[#F9FAFB] text-sm text-[#1E1E24] focus:outline-none focus:ring-2 focus:ring-[#5C2483]/20 focus:border-[#5C2483]"
@@ -483,7 +501,7 @@ export default function InfluencerRegisterForm({
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
-                        <label className="block text-xs font-bold text-[#1E1E24] mb-1.5">
+                        <label htmlFor="creator-whatsapp" className="block text-xs font-bold text-[#1E1E24] mb-1.5">
                           WhatsApp de contacto *
                         </label>
                         <div className="flex items-center rounded-2xl border border-[#E5E7EB] bg-[#F9FAFB] focus-within:ring-2 focus-within:ring-[#5C2483]/20 focus-within:border-[#5C2483] overflow-hidden">
@@ -491,6 +509,8 @@ export default function InfluencerRegisterForm({
                             +51
                           </span>
                           <input
+                            id="creator-whatsapp"
+                            name="whatsapp"
                             type="tel"
                             value={formData.whatsapp}
                             onChange={(e) => setFormData({ ...formData, whatsapp: e.target.value })}
@@ -502,12 +522,14 @@ export default function InfluencerRegisterForm({
                       </div>
 
                       <div>
-                        <label className="block text-xs font-bold text-[#1E1E24] mb-1.5">
+                        <label htmlFor="creator-email" className="block text-xs font-bold text-[#1E1E24] mb-1.5">
                           Correo (opcional)
                         </label>
                         <div className="relative">
                           <Mail size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#71717A]" />
                           <input
+                            id="creator-email"
+                            name="email"
                             type="email"
                             value={formData.email}
                             onChange={(e) => setFormData({ ...formData, email: e.target.value })}
@@ -554,7 +576,7 @@ export default function InfluencerRegisterForm({
                   <button
                     type="button"
                     onClick={() => setStep(1)}
-                    className="text-xs font-bold text-[#52525B] hover:text-[#1E1E24] px-3 py-2 cursor-pointer"
+                    className="min-h-[44px] md:min-h-0 text-xs font-bold text-[#52525B] hover:text-[#1E1E24] px-3 py-2 cursor-pointer"
                   >
                     ← Volver
                   </button>
@@ -679,8 +701,10 @@ export default function InfluencerRegisterForm({
               <ArrowRight size={16} />
             </Button>
           </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
+            )}
+          </AnimatePresence>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

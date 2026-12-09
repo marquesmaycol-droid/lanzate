@@ -37,7 +37,7 @@ export default function BackToTop({ role = 'entrepreneur' }: BackToTopProps) {
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.85, y: 10 }}
           transition={{ duration: 0.2 }}
-          className={`fixed bottom-20 right-4 lg:bottom-6 lg:right-6 z-40 w-11 h-11 rounded-full text-white shadow-lg flex items-center justify-center transition-colors cursor-pointer ${
+          className={`fixed bottom-24 right-4 lg:bottom-6 lg:right-6 z-40 w-11 h-11 rounded-full text-white shadow-lg flex items-center justify-center transition-colors cursor-pointer ${
             isEntrepreneur
               ? 'bg-[#ED1E79] hover:bg-[#D41669] shadow-[#ED1E79]/25'
               : 'bg-[#5C2483] hover:bg-[#4A1C6B] shadow-[#5C2483]/25'

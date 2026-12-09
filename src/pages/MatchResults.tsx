@@ -21,6 +21,13 @@ import {
   MessageCircle,
 } from 'lucide-react';
 
+const OBJECTIVE_LABELS: Record<string, string> = {
+  awareness: 'Reconocimiento',
+  leads: 'Atraer clientes',
+  content: 'Material visual',
+  local: 'Visitas al local',
+};
+
 export default function MatchResults() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -148,7 +155,7 @@ export default function MatchResults() {
     if (campaign) {
       setCampaignData(campaign);
     }
-    navigate('/negocio?tab=pagos');
+    navigate(role === 'influencer' ? '/creador' : '/negocio?tab=pagos');
   };
 
   const handleViewProfile = (creatorId: string, headline: string) => {
@@ -170,25 +177,41 @@ export default function MatchResults() {
     if (!campaign) return [];
     
     return matches.filter(m => {
-      const p = m.profile;
-      const mainPlatform = p.social_accounts[0];
-      const price = p.price_per_publication || 150;
+      const p = m.profile as any;
+      const accounts = Array.isArray(p.social_accounts) ? p.social_accounts : [];
+      const price = p.price_per_publication || p.priceMin || 150;
       const finalPrice = igvEnabled ? Math.round(price * 1.18) : price;
 
       // Quick Filters
-      if (filterBudget && finalPrice >campaign.estimated_budget) return false;
+      if (filterBudget && finalPrice > campaign.estimated_budget) return false;
       if (filterLocal) {
-        const isLocal = p.location.city === campaign.region || p.location.region === campaign.region;
+        const campReg = (campaign.region || '').toLowerCase();
+        const locCity = typeof p.location === 'string' ? p.location : (p.location?.city || '');
+        const locRegion = typeof p.location === 'string' ? p.location : (p.location?.region || '');
+        const isLocal =
+          locCity.toLowerCase() === campReg ||
+          locRegion.toLowerCase() === campReg;
         if (!isLocal) return false;
       }
       if (filterFavorites && !favorites.has(p.id)) return false;
 
-      // Advanced Filters (Client-side logic)
-      if (advActiveCount >0) {
-        if (advPlats.length >0 && mainPlatform && !advPlats.includes(mainPlatform.platform)) return false;
-        if (finalPrice < advBudget[0] || finalPrice >advBudget[1]) return false;
-        if (mainPlatform && (mainPlatform.engagement_rate || 0) < advER) return false;
-        if (p.rating < advRating) return false;
+      // Advanced Filters (Client-side logic across all creator channels)
+      if (advActiveCount > 0) {
+        if (advPlats.length > 0) {
+          const matchesPlat =
+            accounts.some((a: any) => advPlats.includes(a.platform)) ||
+            (Array.isArray(p.platforms) && p.platforms.some((pl: string) => advPlats.includes(pl)));
+          if (!matchesPlat) return false;
+        }
+        if (finalPrice < advBudget[0] || finalPrice > advBudget[1]) return false;
+        if (advER > 0) {
+          const maxEr =
+            accounts.length > 0
+              ? Math.max(...accounts.map((a: any) => Number(a.engagement_rate || 0)))
+              : Number(p.engagement || 0);
+          if (maxEr < advER) return false;
+        }
+        if ((p.rating || 0) < advRating) return false;
       }
       
       return true;
@@ -259,8 +282,10 @@ export default function MatchResults() {
         <div className="container-custom flex items-center justify-between flex-wrap gap-3">
           <div className="flex items-center gap-2 sm:gap-3 bg-[#F7F7F9] rounded-full border border-[#E5E7EB] p-1 pl-4 flex-1 max-w-2xl min-w-[260px]">
             <div className="flex flex-col flex-1 border-r border-[#E5E7EB] pr-2 sm:pr-4">
-              <label className="text-[9px] font-bold text-[#71717A] uppercase tracking-widest">Dónde</label>
+              <label htmlFor="match-region" className="text-[9px] font-bold text-[#52525B] uppercase tracking-widest">Dónde</label>
               <select
+                id="match-region"
+                name="region"
                 className="bg-transparent text-xs font-bold text-[#1E1E24] outline-none cursor-pointer w-full"
                 value={searchRegion}
                 onChange={e => setSearchRegion(e.target.value)}
@@ -269,8 +294,10 @@ export default function MatchResults() {
               </select>
             </div>
             <div className="flex flex-col flex-1 pr-2 sm:pr-4">
-              <label className="text-[9px] font-bold text-[#71717A] uppercase tracking-widest">Rubro</label>
+              <label htmlFor="match-category" className="text-[9px] font-bold text-[#52525B] uppercase tracking-widest">Rubro</label>
               <select
+                id="match-category"
+                name="category"
                 className="bg-transparent text-xs font-bold text-[#1E1E24] outline-none cursor-pointer w-full"
                 value={searchCategory}
                 onChange={e => setSearchCategory(e.target.value)}
@@ -366,7 +393,7 @@ export default function MatchResults() {
             <div className="pt-4 border-t border-[#E5E7EB] flex flex-wrap items-center gap-3">
               <div className="px-3.5 py-2.5 bg-[#FDF2F7] rounded-xl border border-[#ED1E79]/15 flex-1 min-w-[130px]">
                 <div className="text-[10px] text-[#52525B] font-bold uppercase tracking-wider mb-0.5">OBJETIVO</div>
-                <div className="text-[13px] text-[#1E1E24] font-bold capitalize">{campaign.objective}</div>
+                <div className="text-[13px] text-[#1E1E24] font-bold">{OBJECTIVE_LABELS[campaign.objective] || campaign.objective}</div>
               </div>
               <div className="px-3.5 py-2.5 bg-[#F5EFFA] rounded-xl border border-[#5C2483]/15 flex-1 min-w-[130px]">
                 <div className="text-[10px] text-[#52525B] font-bold uppercase tracking-wider mb-0.5">CANALES</div>
@@ -568,11 +595,11 @@ export default function MatchResults() {
         </div>
       </div>
 
-      {/* 10. Help FAB */}
+      {/* 10. Help FAB (elevated above centered bar on md tablet so it never collides) */}
       <button
         type="button"
         onClick={() => setHelpModalOpen(true)}
-        className="hidden md:flex fixed bottom-6 right-6 z-40 lanzate-gradient text-white px-5 py-3 rounded-full font-bold text-[13px] shadow-xl hover:opacity-95 transition-all items-center gap-2 cursor-pointer"
+        className="hidden md:flex fixed bottom-24 lg:bottom-6 right-6 z-40 lanzate-gradient text-white px-5 py-3 rounded-full font-bold text-[13px] shadow-xl hover:opacity-95 transition-all items-center gap-2 cursor-pointer"
       >
         <MessageCircle className="w-4 h-4" />
         <span>¿Tienes preguntas?</span>
@@ -580,7 +607,7 @@ export default function MatchResults() {
 
       {/* 7. Drawer Filtros Avanzados */}
       {drawerOpen && (
-        <div className="fixed inset-0 z-[100] flex justify-end">
+        <div role="dialog" aria-modal="true" aria-label="Filtros Avanzados" className="fixed inset-0 z-[100] flex justify-end">
           <div className="absolute inset-0 bg-[#1E1E24]/45 backdrop-blur-sm" onClick={() => setDrawerOpen(false)} />
           <div className="relative w-full max-w-[400px] bg-white h-full shadow-2xl flex flex-col animate-in slide-in-from-right duration-300">
             <div className="p-6 border-b border-[#E5E7EB] flex items-center justify-between">
@@ -596,7 +623,7 @@ export default function MatchResults() {
             </div>
             <div className="flex-1 overflow-y-auto p-6 space-y-8">
               <div>
-                <label className="block text-[11px] font-bold text-[#52525B] uppercase tracking-wider mb-3">Plataformas</label>
+                <p className="block text-[11px] font-bold text-[#52525B] uppercase tracking-wider mb-3">Plataformas</p>
                 <div className="flex flex-wrap gap-2">
                   {['Instagram', 'TikTok', 'YouTube'].map(p => (
                     <button
@@ -615,22 +642,22 @@ export default function MatchResults() {
                 </div>
               </div>
               <div>
-                <label className="block text-[11px] font-bold text-[#52525B] uppercase tracking-wider mb-3">Rango de Presupuesto (S/)</label>
+                <label htmlFor="adv-budget-min" className="block text-[11px] font-bold text-[#52525B] uppercase tracking-wider mb-3">Rango de Presupuesto (S/)</label>
                 <div className="flex items-center gap-4">
-                  <input type="number" value={advBudget[0]} onChange={e => setAdvBudget([Number(e.target.value), advBudget[1]])} className="w-full bg-[#F7F7F9] border border-[#E5E7EB] rounded-xl px-4 py-3 text-[14px] font-bold text-[#1E1E24]" />
+                  <input id="adv-budget-min" type="number" aria-label="Presupuesto mínimo" value={advBudget[0]} onChange={e => setAdvBudget([Number(e.target.value), advBudget[1]])} className="w-full bg-[#F7F7F9] border border-[#E5E7EB] rounded-xl px-4 py-3 text-[14px] font-bold text-[#1E1E24]" />
                   <span>-</span>
-                  <input type="number" value={advBudget[1]} onChange={e => setAdvBudget([advBudget[0], Number(e.target.value)])} className="w-full bg-[#F7F7F9] border border-[#E5E7EB] rounded-xl px-4 py-3 text-[14px] font-bold text-[#1E1E24]" />
+                  <input id="adv-budget-max" type="number" aria-label="Presupuesto máximo" value={advBudget[1]} onChange={e => setAdvBudget([advBudget[0], Number(e.target.value)])} className="w-full bg-[#F7F7F9] border border-[#E5E7EB] rounded-xl px-4 py-3 text-[14px] font-bold text-[#1E1E24]" />
                 </div>
               </div>
               <div>
-                <label className="block text-[11px] font-bold text-[#52525B] uppercase tracking-wider mb-3">ER Mínimo (%)</label>
-                <input type="range" min="0" max="15" step="0.5" value={advER} onChange={e => setAdvER(Number(e.target.value))} className="w-full accent-[#ED1E79]" />
-                <div className="text-right text-[14px] font-bold text-[#10B981] tabular-nums">{advER}%+</div>
+                <label htmlFor="adv-er" className="block text-[11px] font-bold text-[#52525B] uppercase tracking-wider mb-3">ER Mínimo (%)</label>
+                <input id="adv-er" type="range" min="0" max="15" step="0.5" value={advER} onChange={e => setAdvER(Number(e.target.value))} className="w-full accent-[#ED1E79]" />
+                <div className="text-right text-[14px] font-bold text-[#047857] tabular-nums">{advER}%+</div>
               </div>
               <div>
-                <label className="block text-[11px] font-bold text-[#52525B] uppercase tracking-wider mb-3">Rating Mínimo</label>
-                <input type="range" min="0" max="5" step="0.1" value={advRating} onChange={e => setAdvRating(Number(e.target.value))} className="w-full accent-[#5C2483]" />
-                <div className="text-right text-[14px] font-bold text-[#F59E0B] inline-flex items-center justify-end w-full gap-1 tabular-nums">
+                <label htmlFor="adv-rating" className="block text-[11px] font-bold text-[#52525B] uppercase tracking-wider mb-3">Rating Mínimo</label>
+                <input id="adv-rating" type="range" min="0" max="5" step="0.1" value={advRating} onChange={e => setAdvRating(Number(e.target.value))} className="w-full accent-[#5C2483]" />
+                <div className="text-right text-[14px] font-bold text-[#B45309] inline-flex items-center justify-end w-full gap-1 tabular-nums">
                   <Star className="w-3.5 h-3.5 fill-[#F59E0B] text-[#F59E0B]" />
                   <span>{advRating}+</span>
                 </div>
@@ -646,7 +673,7 @@ export default function MatchResults() {
 
       {/* 4. Comparador Modal */}
       {compareModalOpen && (
-        <div className="fixed inset-0 z-[120] flex items-center justify-center p-4">
+        <div role="dialog" aria-modal="true" aria-label="Comparativa de Creadores" className="fixed inset-0 z-[120] flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-[#1E1E24]/60 backdrop-blur-sm" onClick={() => setCompareModalOpen(false)} />
           <div className="relative bg-white rounded-[24px] shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-200">
             <div className="p-6 border-b border-[#E5E7EB] flex items-center justify-between">
@@ -675,7 +702,7 @@ export default function MatchResults() {
                   </tr>
                   <tr>
                     <td className="p-3 border-b border-[#E5E7EB] font-bold text-[#52525B] text-[12px] uppercase">Engagement Rate</td>
-                    {comparedCreators.map(c => <td key={c.profile.id} className="p-3 border-b border-[#E5E7EB] font-bold text-[#10B981] tabular-nums">{c.profile.social_accounts?.[0]?.engagement_rate ?? 4.8}%</td>)}
+                    {comparedCreators.map(c => <td key={c.profile.id} className="p-3 border-b border-[#E5E7EB] font-bold text-[#047857] tabular-nums">{c.profile.social_accounts?.[0]?.engagement_rate ?? 4.8}%</td>)}
                   </tr>
                   <tr>
                     <td className="p-3 border-b border-[#E5E7EB] font-bold text-[#52525B] text-[12px] uppercase">Seguidores</td>
@@ -688,7 +715,7 @@ export default function MatchResults() {
                   <tr>
                     <td className="p-3 font-bold text-[#52525B] text-[12px] uppercase">Rating</td>
                     {comparedCreators.map(c => (
-                      <td key={c.profile.id} className="p-3 font-bold text-[#F59E0B] tabular-nums">
+                      <td key={c.profile.id} className="p-3 font-bold text-[#B45309] tabular-nums">
                         <span className="inline-flex items-center gap-1">
                           <Star className="w-3.5 h-3.5 fill-[#F59E0B] text-[#F59E0B]" />
                           {c.profile.rating}
@@ -705,7 +732,7 @@ export default function MatchResults() {
 
       {/* 10. Help Modal */}
       {helpModalOpen && (
-        <div className="fixed inset-0 z-[150] flex items-center justify-center p-4">
+        <div role="dialog" aria-modal="true" aria-label="Soporte Lánzate" className="fixed inset-0 z-[150] flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-[#1E1E24]/60 backdrop-blur-sm" onClick={() => setHelpModalOpen(false)} />
           <div className="relative bg-white rounded-[24px] p-8 text-center max-w-sm w-full animate-in zoom-in-95 shadow-2xl">
             <div className="w-14 h-14 mx-auto rounded-2xl bg-[#FDF2F7] text-[#ED1E79] flex items-center justify-center mb-4">

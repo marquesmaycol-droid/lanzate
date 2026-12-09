@@ -9,7 +9,7 @@ interface FooterProps {
 
 export default function Footer({ onOpenAdmin }: FooterProps) {
   return (
-    <footer className="bg-white pt-12 pb-8 border-t border-[#E5E7EB]">
+    <footer className="bg-white pt-12 pb-40 lg:pb-8 border-t border-[#E5E7EB]">
       <div className="container-custom px-6">
         <div className="grid md:grid-cols-4 gap-8 mb-10">
           <div className="md:col-span-2 text-left">
@@ -24,7 +24,7 @@ export default function Footer({ onOpenAdmin }: FooterProps) {
           <div>
             <h4 className="font-bold text-xs uppercase tracking-wider text-[#1E1E24] mb-3">Plataforma</h4>
             <ul className="flex flex-col gap-2.5 text-xs text-[#52525B]">
-              <li><a href="#about-section" className="hover:text-[#1E1E24] transition-colors">Propuesta de valor</a></li>
+              <li><a href="#about-section" className="hover:text-[#1E1E24] transition-colors">¿Qué es Lánzate?</a></li>
               <li><a href="#how" className="hover:text-[#1E1E24] transition-colors">Cómo funciona</a></li>
               <li><a href="#success" className="hover:text-[#1E1E24] transition-colors">Casos de éxito</a></li>
             </ul>

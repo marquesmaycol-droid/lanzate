@@ -25,6 +25,7 @@ export default function AdminLeads() {
   const [search, setSearch] = useState('');
   const [data, setData] = useState<LeadsResponse | null>(null);
   const [loading, setLoading] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const fetchLeads = async (keyToUse: string) => {
@@ -65,6 +66,34 @@ export default function AdminLeads() {
     void fetchLeads(keyInput.trim());
   };
 
+  const handleExportCsv = async () => {
+    if (!adminKey || exporting) return;
+    setExporting(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/admin/leads/export?type=${encodeURIComponent(activeTab)}`, {
+        headers: { 'x-admin-key': adminKey },
+      });
+      if (!res.ok) {
+        setError('No se pudo exportar el archivo CSV.');
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `lanzate-${activeTab}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      setError('Error de conexión al exportar CSV.');
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const filteredCampaigns = useMemo(() => {
     const list = data?.campaigns || [];
     const q = search.trim().toLowerCase();
@@ -91,9 +120,9 @@ export default function AdminLeads() {
     return (
       <div className="min-h-screen bg-[#FAFBFD] p-4 sm:p-8">
         <div className="max-w-6xl mx-auto space-y-6">
-          <div className="h-24 rounded-3xl bg-gray-200/70 animate-pulse" />
-          <div className="h-12 w-72 rounded-2xl bg-gray-200/60 animate-pulse" />
-          <div className="h-72 rounded-3xl bg-gray-200/70 animate-pulse" />
+          <div className="h-24 rounded-3xl bg-zinc-200/70 animate-pulse" />
+          <div className="h-12 w-72 rounded-2xl bg-zinc-200/60 animate-pulse" />
+          <div className="h-72 rounded-3xl bg-zinc-200/70 animate-pulse" />
         </div>
       </div>
     );
@@ -101,34 +130,42 @@ export default function AdminLeads() {
 
   if (!adminKey || !data) {
     return (
-      <div className="min-h-screen bg-[#FAFBFD] flex items-center justify-center p-4">
+      <div className="min-h-screen bg-[#FAFBFD] flex items-center justify-center p-4 font-sans">
         <div className="w-full max-w-md bg-white rounded-3xl shadow-xl border border-[#E5E7EB] p-8">
-          <div className="w-12 h-12 rounded-2xl bg-[#F8F3FC] text-[#5C2483] flex items-center justify-center mb-4">
+          <div className="w-12 h-12 rounded-2xl bg-[#F5EFFA] text-[#5C2483] flex items-center justify-center mb-4">
             <Lock size={22} />
           </div>
           <h1 className="text-2xl font-extrabold text-[#1E1E24] mb-1">Panel de Leads</h1>
-          <p className="text-sm text-gray-500 mb-6">
-            Ingresa tu clave de administrador (`ADMIN_KEY`) para ver campañas y creadores registrados.
+          <p className="text-sm text-[#52525B] mb-6">
+            Ingresa tu clave de acceso de equipo para ver campañas y creadores registrados.
           </p>
           <form onSubmit={handleLogin} className="space-y-4">
-            <input
-              type="password"
-              value={keyInput}
-              onChange={(e) => setKeyInput(e.target.value)}
-              placeholder="Clave de administrador"
-              className="w-full px-4 py-3 rounded-2xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#5B21B6]/20 focus:border-[#5B21B6]"
-            />
-            {error && <p className="text-sm text-red-600 font-medium">{error}</p>}
+            <div>
+              <label htmlFor="admin-key-input" className="block text-xs font-bold text-[#1E1E24] mb-1.5">
+                Clave de acceso
+              </label>
+              <input
+                id="admin-key-input"
+                name="adminKey"
+                type="password"
+                autoComplete="current-password"
+                value={keyInput}
+                onChange={(e) => setKeyInput(e.target.value)}
+                placeholder="Ingresa la clave del equipo"
+                className="w-full px-4 py-3 rounded-2xl border border-[#E5E7EB] bg-[#F7F7F9] text-sm text-[#1E1E24] focus:outline-none focus:ring-2 focus:ring-[#5C2483]/20 focus:border-[#5C2483]"
+              />
+            </div>
+            {error && <p role="alert" className="text-sm text-rose-600 font-medium">{error}</p>}
             <button
               type="submit"
               disabled={loading || !keyInput.trim()}
-              className="w-full py-3 rounded-2xl bg-[#5B21B6] text-white font-bold text-sm hover:bg-[#4C1D95] disabled:opacity-50 transition-colors"
+              className="w-full min-h-[44px] py-3 rounded-2xl bg-[#5C2483] text-white font-bold text-sm hover:bg-[#4A1C6B] disabled:bg-[#E5E7EB] disabled:text-[#52525B] disabled:cursor-not-allowed transition-colors cursor-pointer"
             >
               {loading ? 'Verificando...' : 'Entrar al panel'}
             </button>
           </form>
           <div className="mt-6 text-center">
-            <Link to="/" className="text-xs font-semibold text-gray-500 hover:text-[#5B21B6]">
+            <Link to="/" className="inline-flex items-center min-h-[44px] px-3 text-xs font-semibold text-[#52525B] hover:text-[#5C2483]">
               Volver a la landing
             </Link>
           </div>
@@ -138,47 +175,58 @@ export default function AdminLeads() {
   }
 
   return (
-    <div className="min-h-screen bg-[#FAFBFD] text-[#1E1B4B] p-4 sm:p-8">
+    <div className="min-h-screen bg-[#FAFBFD] text-[#1E1E24] p-4 sm:p-8 font-sans">
       <div className="max-w-6xl mx-auto space-y-6">
-        <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white p-6 rounded-3xl border border-gray-100 shadow-sm">
+        <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white p-6 rounded-3xl border border-[#E5E7EB] shadow-sm">
           <div>
-            <Link to="/" className="inline-flex items-center gap-1.5 text-xs font-semibold text-gray-500 hover:text-[#5B21B6] mb-2">
+            <Link to="/" className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 text-xs font-semibold text-[#52525B] hover:text-[#5C2483] mb-1">
               <ArrowLeft size={14} /> Volver al inicio
             </Link>
-            <h1 className="text-2xl font-extrabold">Leads Manuales — Lánzate</h1>
-            <p className="text-sm text-gray-500">
+            <h1 className="text-2xl font-extrabold text-[#1E1E24]">Leads Manuales — Lánzate</h1>
+            <p className="text-sm text-[#52525B]">
               {data.totals.campaigns} campañas · {data.totals.creators} creadores registrados
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <button
+              type="button"
               onClick={() => void fetchLeads(adminKey)}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-gray-200 text-sm font-semibold hover:bg-gray-50"
+              className="inline-flex items-center gap-2 min-h-[44px] md:min-h-0 px-4 py-2.5 rounded-xl border border-[#E5E7EB] text-sm font-semibold text-[#1E1E24] hover:bg-[#F7F7F9] cursor-pointer"
             >
               <RefreshCw size={15} className={loading ? 'animate-spin' : ''} /> Actualizar
             </button>
-            <a
-              href={`/api/admin/leads/export?type=${activeTab}&key=${encodeURIComponent(adminKey)}`}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl lanzate-gradient text-white text-sm font-semibold hover:opacity-95"
+            <button
+              type="button"
+              disabled={exporting}
+              onClick={() => void handleExportCsv()}
+              className="inline-flex items-center gap-2 min-h-[44px] md:min-h-0 px-4 py-2.5 rounded-xl lanzate-gradient text-white text-sm font-semibold hover:opacity-95 disabled:opacity-60 cursor-pointer"
             >
-              <Download size={15} /> Exportar CSV
-            </a>
+              <Download size={15} /> {exporting ? 'Exportando...' : 'Exportar CSV'}
+            </button>
           </div>
         </header>
+
+        {error && (
+          <p role="alert" className="text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-2xl px-4 py-2.5">
+            {error}
+          </p>
+        )}
 
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="inline-flex bg-white p-1 rounded-2xl border border-[#E5E7EB] shadow-sm">
             <button
+              type="button"
               onClick={() => setActiveTab('campaigns')}
-              className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-colors ${
+              className={`inline-flex items-center gap-2 min-h-[44px] md:min-h-0 px-4 py-2 rounded-xl text-sm font-bold transition-colors cursor-pointer ${
                 activeTab === 'campaigns' ? 'bg-[#ED1E79] text-white' : 'text-[#52525B] hover:text-[#1E1E24]'
               }`}
             >
               <Briefcase size={16} /> Campañas ({data.totals.campaigns})
             </button>
             <button
+              type="button"
               onClick={() => setActiveTab('creators')}
-              className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-colors ${
+              className={`inline-flex items-center gap-2 min-h-[44px] md:min-h-0 px-4 py-2 rounded-xl text-sm font-bold transition-colors cursor-pointer ${
                 activeTab === 'creators' ? 'bg-[#5C2483] text-white' : 'text-[#52525B] hover:text-[#1E1E24]'
               }`}
             >
@@ -187,21 +235,26 @@ export default function AdminLeads() {
           </div>
 
           <div className="relative w-full sm:w-80">
-            <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+            <label htmlFor="admin-leads-search" className="sr-only">
+              Buscar leads
+            </label>
+            <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#52525B]" />
             <input
-              type="text"
+              id="admin-leads-search"
+              name="search"
+              type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Buscar por nombre, ciudad, rubro..."
-              className="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-white border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#5B21B6]/20"
+              className="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-white border border-[#E5E7EB] text-sm text-[#1E1E24] focus:outline-none focus:ring-2 focus:ring-[#5C2483]/20 focus:border-[#5C2483]"
             />
           </div>
         </div>
 
-        <div className="bg-white rounded-3xl border border-gray-100 shadow-sm overflow-x-auto">
+        <div className="bg-white rounded-3xl border border-[#E5E7EB] shadow-sm overflow-x-auto">
           {activeTab === 'campaigns' ? (
             <table className="w-full text-left text-sm">
-              <thead className="bg-gray-50 text-xs uppercase text-gray-500">
+              <thead className="bg-[#F7F7F9] text-xs uppercase text-[#52525B]">
                 <tr>
                   <th className="px-5 py-3.5">Emprendimiento</th>
                   <th className="px-5 py-3.5">Rubro / Región</th>
@@ -210,10 +263,10 @@ export default function AdminLeads() {
                   <th className="px-5 py-3.5">Contacto</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-100">
+              <tbody className="divide-y divide-[#E5E7EB]/60">
                 {filteredCampaigns.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="px-5 py-10 text-center text-gray-400">
+                    <td colSpan={5} className="px-5 py-10 text-center text-[#52525B] font-medium">
                       No hay solicitudes de campaña registradas todavía.
                     </td>
                   </tr>
@@ -221,17 +274,17 @@ export default function AdminLeads() {
                   filteredCampaigns.map((c) => {
                     const waUrl = formatWhatsAppUrl(c.contact_whatsapp);
                     return (
-                      <tr key={c.id} className="hover:bg-gray-50/60">
+                      <tr key={c.id} className="hover:bg-[#FAFBFD]">
                         <td className="px-5 py-4">
-                          <div className="font-bold">{c.brand_name || c.title}</div>
-                          {c.brand_social && <div className="text-xs text-gray-500">{c.brand_social}</div>}
+                          <div className="font-bold text-[#1E1E24]">{c.brand_name || c.title}</div>
+                          {c.brand_social && <div className="text-xs text-[#52525B]">{c.brand_social}</div>}
                         </td>
                         <td className="px-5 py-4">
                           <div>{c.product_service || c.category || '-'}</div>
-                          <div className="text-xs text-gray-500">{c.region || '-'}</div>
+                          <div className="text-xs text-[#52525B]">{c.region || '-'}</div>
                         </td>
-                        <td className="px-5 py-4 font-semibold">S/ {c.estimated_budget ?? '-'}</td>
-                        <td className="px-5 py-4 text-xs text-gray-600">
+                        <td className="px-5 py-4 font-semibold tabular-nums">S/ {c.estimated_budget ?? '-'}</td>
+                        <td className="px-5 py-4 text-xs text-[#52525B]">
                           {Array.isArray(c.target_platforms) ? c.target_platforms.join(', ') : '-'}
                         </td>
                         <td className="px-5 py-4">
@@ -241,14 +294,14 @@ export default function AdminLeads() {
                                 href={waUrl}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="inline-flex items-center gap-1 text-emerald-700 font-semibold hover:underline"
+                                className="inline-flex items-center gap-1 text-[#047857] font-semibold hover:underline"
                               >
                                 {c.contact_whatsapp} <ExternalLink size={12} />
                               </a>
                             ) : (
                               <span>{c.contact_whatsapp || '-'}</span>
                             )}
-                            {c.contact_email && <span className="text-xs text-gray-500">{c.contact_email}</span>}
+                            {c.contact_email && <span className="text-xs text-[#52525B]">{c.contact_email}</span>}
                           </div>
                         </td>
                       </tr>
@@ -259,7 +312,7 @@ export default function AdminLeads() {
             </table>
           ) : (
             <table className="w-full text-left text-sm">
-              <thead className="bg-gray-50 text-xs uppercase text-gray-500">
+              <thead className="bg-[#F7F7F9] text-xs uppercase text-[#52525B]">
                 <tr>
                   <th className="px-5 py-3.5">Creador</th>
                   <th className="px-5 py-3.5">Nicho / Región</th>
@@ -268,10 +321,10 @@ export default function AdminLeads() {
                   <th className="px-5 py-3.5">Contacto</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-100">
+              <tbody className="divide-y divide-[#E5E7EB]/60">
                 {filteredCreators.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="px-5 py-10 text-center text-gray-400">
+                    <td colSpan={5} className="px-5 py-10 text-center text-[#52525B] font-medium">
                       No hay creadores registrados todavía.
                     </td>
                   </tr>
@@ -279,17 +332,17 @@ export default function AdminLeads() {
                   filteredCreators.map((cr) => {
                     const waUrl = formatWhatsAppUrl(cr.whatsapp);
                     return (
-                      <tr key={cr.id} className="hover:bg-gray-50/60">
+                      <tr key={cr.id} className="hover:bg-[#FAFBFD]">
                         <td className="px-5 py-4">
-                          <div className="font-bold">{cr.name}</div>
-                          <div className="text-xs text-gray-500">@{cr.handle}</div>
+                          <div className="font-bold text-[#1E1E24]">{cr.name}</div>
+                          <div className="text-xs text-[#5C2483] font-semibold">@{cr.handle}</div>
                         </td>
                         <td className="px-5 py-4">
                           <div>{cr.specialty || '-'}</div>
-                          <div className="text-xs text-gray-500">{cr.location || '-'}</div>
+                          <div className="text-xs text-[#52525B]">{cr.location || '-'}</div>
                         </td>
-                        <td className="px-5 py-4">{cr.followers || '-'}</td>
-                        <td className="px-5 py-4 font-semibold">{cr.priceRange || '-'}</td>
+                        <td className="px-5 py-4 tabular-nums">{cr.followers || '-'}</td>
+                        <td className="px-5 py-4 font-semibold tabular-nums">{cr.priceRange || '-'}</td>
                         <td className="px-5 py-4">
                           <div className="flex flex-col gap-1">
                             {waUrl ? (
@@ -297,14 +350,14 @@ export default function AdminLeads() {
                                 href={waUrl}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="inline-flex items-center gap-1 text-emerald-700 font-semibold hover:underline"
+                                className="inline-flex items-center gap-1 text-[#047857] font-semibold hover:underline"
                               >
                                 {cr.whatsapp} <ExternalLink size={12} />
                               </a>
                             ) : (
                               <span>{cr.whatsapp || '-'}</span>
                             )}
-                            {cr.email && <span className="text-xs text-gray-500">{cr.email}</span>}
+                            {cr.email && <span className="text-xs text-[#52525B]">{cr.email}</span>}
                           </div>
                         </td>
                       </tr>
@@ -319,4 +372,3 @@ export default function AdminLeads() {
     </div>
   );
 }
-

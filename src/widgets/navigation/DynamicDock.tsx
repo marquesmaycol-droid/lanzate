@@ -50,7 +50,7 @@ export default function DynamicDock({
   const useEvenSplit = !primaryLabel && items.length <= 4;
 
   return (
-    <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 w-[calc(100vw-24px)] max-w-md flex justify-center pointer-events-none">
+    <div className="fixed bottom-[max(16px,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-50 w-[calc(100vw-24px)] max-w-md flex justify-center pointer-events-none">
       <div
         className={`pointer-events-auto flex items-center gap-1 p-1.5 rounded-full bg-[#1E1E24]/95 backdrop-blur-md text-white shadow-2xl shadow-black/25 border border-white/10 overflow-hidden ${
           useEvenSplit ? 'w-full' : 'w-auto max-w-full'
@@ -63,7 +63,7 @@ export default function DynamicDock({
               key={item.id}
               type="button"
               onClick={item.onClick}
-              className={`relative min-h-[40px] px-3 py-2 rounded-full text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap min-w-0 ${
+              className={`relative min-h-[44px] px-2.5 sm:px-3 py-2 rounded-full text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap min-w-0 ${
                 useEvenSplit ? 'flex-1' : ''
               } ${item.active ? 'text-white' : 'text-zinc-300 hover:text-white'}`}
             >
@@ -92,7 +92,7 @@ export default function DynamicDock({
           <button
             type="button"
             onClick={onPrimaryClick}
-            className="ml-0.5 min-h-[40px] px-3.5 py-2 rounded-full text-xs font-extrabold text-[#1E1E24] bg-white hover:bg-zinc-100 transition-colors flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
+            className="ml-0.5 min-h-[44px] px-3.5 py-2 rounded-full text-xs font-extrabold text-[#1E1E24] bg-white hover:bg-zinc-100 transition-colors flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
           >
             <span>{primaryLabel}</span>
             <ArrowRight size={13} strokeWidth={2.3} />

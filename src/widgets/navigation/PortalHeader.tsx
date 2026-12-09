@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   ChevronDown,
@@ -67,6 +67,15 @@ export default function PortalHeader<T extends string>({
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
 
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [menuOpen]);
+
   const isBusiness = portalType === 'business';
   const accentBg = isBusiness ? 'bg-[#ED1E79]' : 'bg-[#5C2483]';
   const accentSoft = isBusiness
@@ -125,6 +134,8 @@ export default function PortalHeader<T extends string>({
           <div className="relative">
             <button
               type="button"
+              aria-expanded={menuOpen}
+              aria-haspopup="menu"
               onClick={() => setMenuOpen((p) => !p)}
               className="min-h-[44px] md:min-h-0 flex items-center gap-2 pl-1.5 pr-2.5 py-1.5 rounded-full border border-[#E5E7EB] hover:border-[#1E1E24]/25 bg-white transition-colors cursor-pointer"
             >

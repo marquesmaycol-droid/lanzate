@@ -47,7 +47,7 @@ export default function BudgetSlider({ value, onChange }: BudgetSliderProps) {
   return (
     <div className="w-full">
       {/* Header with Amount */}
-      <div className="flex items-center justify-between mb-7">
+      <div className="flex flex-wrap items-start sm:items-center justify-between gap-3 mb-6">
         <div>
           <h3
             className="text-[11px] font-bold text-[#1E1E24] uppercase tracking-wider ml-1"
@@ -56,12 +56,12 @@ export default function BudgetSlider({ value, onChange }: BudgetSliderProps) {
             5. INVERSIÓN ESTIMADA
           </h3>
         </div>
-        <div className="text-right flex flex-col items-end">
-          <span className="text-[26px] font-extrabold text-[#1E1E24] leading-none tabular-nums">
+        <div className="text-right flex flex-col items-end ml-auto">
+          <span className="text-2xl sm:text-[26px] font-extrabold text-[#1E1E24] leading-none tabular-nums">
             {formatPriceLabel(PRICE_STEPS[stepIndex])}
           </span>
-          <span className="text-[10px] font-bold text-[#ED1E79] uppercase mt-1.5 tracking-wider bg-[#FDF2F7] px-2.5 py-0.5 rounded-full">
-            Presupuesto Sugerido
+          <span className="text-[10px] font-bold text-[#ED1E79] uppercase mt-1.5 tracking-wider bg-[#FDF2F7] px-2.5 py-0.5 rounded-full whitespace-nowrap">
+            Presupuesto sugerido
           </span>
         </div>
       </div>
