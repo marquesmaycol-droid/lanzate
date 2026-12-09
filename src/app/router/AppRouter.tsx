@@ -1,11 +1,10 @@
 import { lazy, Suspense, useEffect } from 'react';
-import { BrowserRouter as Router, Routes, Route, useNavigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import LandingPage from '@pages/landing/LandingPage';
 import BrandLogo from '@shared/ui/BrandLogo';
 import { useAppStore } from '@entities/store';
 import { completeOAuthFromUrl } from '@shared/lib/supabaseAuth';
 
-const Workspace = lazy(() => import('@pages/workspace/Workspace'));
 const BusinessPortal = lazy(() => import('@pages/portals/BusinessPortal'));
 const CreatorPortal = lazy(() => import('@pages/portals/CreatorPortal'));
 const CreateCampaign = lazy(() => import('@pages/CreateCampaign'));
@@ -92,7 +91,7 @@ export default function App() {
       >
         <Routes>
           <Route path="/" element={<LandingPage />} />
-          <Route path="/workspace/*" element={<Workspace />} />
+          <Route path="/workspace/*" element={<Navigate to="/negocio" replace />} />
           <Route path="/negocio/*" element={<BusinessPortal />} />
           <Route path="/creador/*" element={<CreatorPortal />} />
           <Route path="/create-campaign" element={<CreateCampaign />} />

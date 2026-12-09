@@ -11,7 +11,6 @@ import Footer from '@widgets/footer/Footer';
 import DynamicDock from '@widgets/navigation/DynamicDock';
 import BackToTop from '@shared/ui/BackToTop';
 
-const CampaignForm = lazy(() => import('@features/campaigns/CampaignForm'));
 const InfluencerRegisterForm = lazy(() => import('@features/influencers/InfluencerRegisterForm'));
 const AuthModal = lazy(() => import('@features/auth/AuthModal'));
 
@@ -24,8 +23,6 @@ export default function LandingPage() {
     setIsFormOpen,
     isAdminOpen,
     setIsAdminOpen,
-    campaignData,
-    setCampaignData,
     creatorAccount,
   } = useAppStore();
 
@@ -41,11 +38,6 @@ export default function LandingPage() {
 
   const handleExploreCreators = () => {
     document.getElementById('how')?.scrollIntoView({ behavior: 'smooth' });
-  };
-
-  const handleCampaignComplete = (data: any) => {
-    setCampaignData(data);
-    navigate(`/campaign/${data.id || 'demo'}/match`);
   };
 
   return (
@@ -98,17 +90,9 @@ export default function LandingPage() {
       </div>
 
       <Suspense fallback={null}>
-        {isFormOpen &&
-          (role === 'entrepreneur' ? (
-            <CampaignForm
-              isOpen={isFormOpen}
-              onClose={() => setIsFormOpen(false)}
-              onComplete={handleCampaignComplete}
-              initialData={campaignData || undefined}
-            />
-          ) : (
-            <InfluencerRegisterForm isOpen={isFormOpen} onClose={() => setIsFormOpen(false)} />
-          ))}
+        {isFormOpen && role === 'influencer' && (
+          <InfluencerRegisterForm isOpen={isFormOpen} onClose={() => setIsFormOpen(false)} />
+        )}
         {isAdminOpen && (
           <AuthModal
             isOpen={isAdminOpen}

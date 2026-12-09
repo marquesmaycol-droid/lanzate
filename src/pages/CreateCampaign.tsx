@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { RUBROS, Rubro } from '../constants/rubros';
 import { REGIONS, Region } from '../constants/regions';
@@ -26,6 +26,7 @@ export default function CreateCampaign() {
 
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
+  const isSubmittingRef = useRef(false);
 
   // STEP 1 STATE
   const [productService, setProductService] = useState<Rubro | ''>(''); // Renamed to productService internally
@@ -130,6 +131,8 @@ export default function CreateCampaign() {
   };
 
   const handleSubmit = async () => {
+    if (!isStep3Valid || isSubmittingRef.current) return;
+    isSubmittingRef.current = true;
     setLoading(true);
     setSubmitError(null);
 
@@ -176,6 +179,7 @@ export default function CreateCampaign() {
       console.error(e);
       setSubmitError('Error de red al enviar la solicitud. Intenta nuevamente.');
     } finally {
+      isSubmittingRef.current = false;
       setLoading(false);
     }
   };
@@ -378,12 +382,17 @@ export default function CreateCampaign() {
         )}
       </div>
 
-      <div className="mt-6 flex flex-col gap-3">
+      <div className="mt-6 flex flex-col gap-2">
         <CtaButton 
           text={loading ? "Enviando solicitud..." : "Enviar Solicitud de Campaña"} 
           onClick={handleSubmit} 
           disabled={!isStep3Valid || loading} 
         />
+        {!isStep3Valid && (
+          <p className="text-[11px] font-medium text-[#71717A] text-center">
+            Ingresa el nombre de tu marca y un WhatsApp válido para enviar.
+          </p>
+        )}
         <button 
           type="button"
           onClick={handleBack} 
