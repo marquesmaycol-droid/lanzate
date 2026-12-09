@@ -17,6 +17,7 @@ import {
 import { UserRole, useAppStore } from '@entities/store';
 import BrandLogo from '@shared/ui/BrandLogo';
 import GoogleSignInButton from '@shared/ui/GoogleSignInButton';
+import { fetchWithTimeout } from '@shared/lib/fetchWithTimeout';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -41,6 +42,7 @@ export default function AuthModal({
   const storeRole = useAppStore((s) => s.role);
   const setBusinessAccount = useAppStore((s) => s.setBusinessAccount);
   const setCreatorAccount = useAppStore((s) => s.setCreatorAccount);
+  const setAuthTransitioning = useAppStore((s) => s.setAuthTransitioning);
   const [tab, setTab] = useState<'entrepreneur' | 'influencer'>(storeRole);
   const [whatsapp, setWhatsapp] = useState('');
   const [handle, setHandle] = useState('');
@@ -72,9 +74,11 @@ export default function AuthModal({
       setLoading(true);
       setError(null);
       setGoogleWelcome(null);
+      setAuthTransitioning(true);
+      let navigatedToPortal = false;
       try {
         if (tab === 'entrepreneur') {
-          const res = await fetch('/api/auth/lookup', {
+          const res = await fetchWithTimeout('/api/auth/lookup', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ role: 'entrepreneur', email: emailKey }),
@@ -83,18 +87,21 @@ export default function AuthModal({
           const matches = Array.isArray(json?.data) ? json.data : [];
           if (matches.length > 0) {
             const first = matches[0];
+            setRole('entrepreneur');
             setBusinessAccount({
               brandName: first.brand_name || first.title || user.name,
               whatsapp: '',
               email: user.email,
               latestCampaignId: first.id,
             });
-            setFoundCampaigns(matches);
+            navigatedToPortal = true;
+            onClose();
+            navigate('/negocio');
           } else {
             setGoogleWelcome({ name: user.name, email: user.email });
           }
         } else {
-          const res = await fetch('/api/auth/lookup', {
+          const res = await fetchWithTimeout('/api/auth/lookup', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ role: 'influencer', email: emailKey }),
@@ -102,19 +109,29 @@ export default function AuthModal({
           const json = await res.json();
           const match = json?.data || null;
           if (match) {
+            setRole('influencer');
             setCreatorAccount({ ...match, email: user.email });
-            setFoundCreator(match);
+            navigatedToPortal = true;
+            onClose();
+            navigate('/creador');
           } else {
             setGoogleWelcome({ name: user.name, email: user.email });
           }
         }
-      } catch {
-        setError('No pudimos consultar tus registros con Google. Intenta por WhatsApp.');
+      } catch (err: any) {
+        setError(
+          err?.name === 'AbortError'
+            ? 'La conexión tardó demasiado. Intenta nuevamente.'
+            : 'No pudimos consultar tus registros con Google. Intenta por WhatsApp.'
+        );
       } finally {
         setLoading(false);
+        if (!navigatedToPortal) {
+          setAuthTransitioning(false);
+        }
       }
     },
-    [tab, setBusinessAccount, setCreatorAccount]
+    [tab, navigate, onClose, setAuthTransitioning, setBusinessAccount, setCreatorAccount, setRole]
   );
 
   useEffect(() => {
@@ -145,17 +162,29 @@ export default function AuthModal({
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+
+    if (isEntrepreneur) {
+      const phoneKey = normalizePhone(whatsapp);
+      if (phoneKey.length < 6) {
+        setError('Ingresa tu número de WhatsApp para buscar tus campañas.');
+        return;
+      }
+    } else {
+      const cleanHandle = handle.replace(/^@/, '').trim().toLowerCase();
+      const phoneKey = normalizePhone(whatsapp);
+      if (!cleanHandle && phoneKey.length < 6) {
+        setError('Ingresa tu @usuario o WhatsApp para encontrar tu perfil.');
+        return;
+      }
+    }
+
     setLoading(true);
+    setAuthTransitioning(true);
+    let navigatedToPortal = false;
 
     try {
       if (isEntrepreneur) {
-        const phoneKey = normalizePhone(whatsapp);
-        if (phoneKey.length < 6) {
-          setError('Ingresa tu número de WhatsApp para buscar tus campañas.');
-          setLoading(false);
-          return;
-        }
-        const res = await fetch('/api/auth/lookup', {
+        const res = await fetchWithTimeout('/api/auth/lookup', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ role: 'entrepreneur', whatsapp }),
@@ -167,22 +196,20 @@ export default function AuthModal({
           setFoundCampaigns(null);
         } else {
           const first = matches[0];
+          setRole('entrepreneur');
           setBusinessAccount({
             brandName: first.brand_name || first.title || 'Mi Marca',
             whatsapp: whatsapp.trim(),
             latestCampaignId: first.id,
           });
-          setFoundCampaigns(matches);
+          navigatedToPortal = true;
+          onClose();
+          navigate('/negocio');
         }
       } else {
         const cleanHandle = handle.replace(/^@/, '').trim().toLowerCase();
         const phoneKey = normalizePhone(whatsapp);
-        if (!cleanHandle && phoneKey.length < 6) {
-          setError('Ingresa tu @usuario o WhatsApp para encontrar tu perfil.');
-          setLoading(false);
-          return;
-        }
-        const res = await fetch('/api/auth/lookup', {
+        const res = await fetchWithTimeout('/api/auth/lookup', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -197,17 +224,27 @@ export default function AuthModal({
           setError('No encontramos un perfil con esos datos todavía.');
           setFoundCreator(null);
         } else {
+          setRole('influencer');
           setCreatorAccount({
             ...match,
             ...(phoneKey.length >= 6 ? { whatsapp: whatsapp.trim() } : {}),
           });
-          setFoundCreator(match);
+          navigatedToPortal = true;
+          onClose();
+          navigate('/creador');
         }
       }
-    } catch {
-      setError('No pudimos conectar con el servidor. Intenta nuevamente.');
+    } catch (err: any) {
+      setError(
+        err?.name === 'AbortError'
+          ? 'La conexión tardó demasiado. Intenta nuevamente.'
+          : 'No pudimos conectar con el servidor. Intenta nuevamente.'
+      );
     } finally {
       setLoading(false);
+      if (!navigatedToPortal) {
+        setAuthTransitioning(false);
+      }
     }
   };
 

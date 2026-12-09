@@ -92,6 +92,17 @@ function decodeJwtPayload(token: string): Record<string, any> | null {
   }
 }
 
+export function hasPendingOAuthCallback(): boolean {
+  if (typeof window === 'undefined') return false;
+  const hash = window.location.hash || '';
+  const search = window.location.search || '';
+  return (
+    hash.includes('access_token=') ||
+    hash.includes('error=') ||
+    search.includes('error=')
+  );
+}
+
 export async function completeOAuthFromUrl(): Promise<{
   user: GoogleAuthUser | null;
   intent?: OAuthIntent;
@@ -129,12 +140,15 @@ export async function completeOAuthFromUrl(): Promise<{
   let user: GoogleAuthUser | null = null;
 
   if (cfg?.anonKey) {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 10000);
     try {
       const res = await fetch(`${cfg.url}/auth/v1/user`, {
         headers: {
           apikey: cfg.anonKey,
           Authorization: `Bearer ${accessToken}`,
         },
+        signal: controller.signal,
       });
       if (res.ok) {
         const data = await res.json();
@@ -150,6 +164,8 @@ export async function completeOAuthFromUrl(): Promise<{
       }
     } catch {
       // Fall back to decoding token payload below
+    } finally {
+      window.clearTimeout(timer);
     }
   }
 

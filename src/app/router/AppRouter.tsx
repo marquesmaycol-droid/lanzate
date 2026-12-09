@@ -1,9 +1,9 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import LandingPage from '@pages/landing/LandingPage';
-import BrandLogo from '@shared/ui/BrandLogo';
+import AuthLoadingOverlay from '@shared/ui/AuthLoadingOverlay';
 import { useAppStore } from '@entities/store';
-import { completeOAuthFromUrl } from '@shared/lib/supabaseAuth';
+import { completeOAuthFromUrl, hasPendingOAuthCallback } from '@shared/lib/supabaseAuth';
 
 const BusinessPortal = lazy(() => import('@pages/portals/BusinessPortal'));
 const CreatorPortal = lazy(() => import('@pages/portals/CreatorPortal'));
@@ -19,76 +19,94 @@ function OAuthCallbackHandler() {
   const setIsAdminOpen = useAppStore((s) => s.setIsAdminOpen);
   const setGoogleUser = useAppStore((s) => s.setGoogleUser);
   const setOAuthError = useAppStore((s) => s.setOAuthError);
+  const setAuthTransitioning = useAppStore((s) => s.setAuthTransitioning);
 
   useEffect(() => {
     let active = true;
-    completeOAuthFromUrl().then((res) => {
-      if (!active) return;
+    const pendingOAuth = hasPendingOAuthCallback();
+    if (pendingOAuth) {
+      setAuthTransitioning(true);
+    }
 
-      if (res.error) {
-        setOAuthError(res.error);
-        if (res.intent === 'creator-register') {
-          setRole('influencer');
-          setIsFormOpen(true);
-        } else if (res.intent === 'create-campaign') {
-          setRole('entrepreneur');
-          navigate('/create-campaign');
-        } else if (res.intent === 'business-portal') {
-          setRole('entrepreneur');
-          navigate('/negocio');
-        } else if (res.intent === 'creator-portal') {
-          setRole('influencer');
-          navigate('/creador');
-        } else if (res.intent === 'auth-modal') {
-          if (res.role) setRole(res.role);
-          setIsAdminOpen(true);
-        }
-        return;
-      }
+    completeOAuthFromUrl()
+      .then((res) => {
+        if (!active) return;
 
-      if (res.user) {
-        setOAuthError(null);
-        setGoogleUser(res.user);
-        if (res.intent === 'creator-register') {
-          setRole('influencer');
-          setIsFormOpen(true);
-        } else if (res.intent === 'create-campaign') {
-          setRole('entrepreneur');
-          navigate('/create-campaign');
-        } else if (res.intent === 'business-portal') {
-          setRole('entrepreneur');
-          navigate('/negocio');
-        } else if (res.intent === 'creator-portal') {
-          setRole('influencer');
-          navigate('/creador');
-        } else if (res.intent === 'auth-modal') {
-          if (res.role) setRole(res.role);
-          setIsAdminOpen(true);
+        if (res.error) {
+          setOAuthError(res.error);
+          setAuthTransitioning(false);
+          if (res.intent === 'creator-register') {
+            setRole('influencer');
+            setIsFormOpen(true);
+          } else if (res.intent === 'create-campaign') {
+            setRole('entrepreneur');
+            navigate('/create-campaign');
+          } else if (res.intent === 'business-portal') {
+            setRole('entrepreneur');
+            navigate('/negocio');
+          } else if (res.intent === 'creator-portal') {
+            setRole('influencer');
+            navigate('/creador');
+          } else if (res.intent === 'auth-modal') {
+            if (res.role) setRole(res.role);
+            setIsAdminOpen(true);
+          }
+          return;
         }
-      }
-    });
+
+        if (res.user) {
+          setOAuthError(null);
+          setGoogleUser(res.user);
+          if (res.intent === 'business-portal') {
+            setRole('entrepreneur');
+            setAuthTransitioning(true);
+            navigate('/negocio');
+          } else if (res.intent === 'creator-portal') {
+            setRole('influencer');
+            setAuthTransitioning(true);
+            navigate('/creador');
+          } else if (res.intent === 'auth-modal') {
+            if (res.role) setRole(res.role);
+            setAuthTransitioning(true);
+            setIsAdminOpen(true);
+          } else if (res.intent === 'creator-register') {
+            setRole('influencer');
+            setAuthTransitioning(false);
+            setIsFormOpen(true);
+          } else if (res.intent === 'create-campaign') {
+            setRole('entrepreneur');
+            setAuthTransitioning(false);
+            navigate('/create-campaign');
+          } else {
+            setAuthTransitioning(false);
+          }
+        } else if (pendingOAuth) {
+          setAuthTransitioning(false);
+        }
+      })
+      .catch(() => {
+        if (!active) return;
+        setOAuthError('No pudimos completar el acceso con Google. Intenta nuevamente.');
+        setAuthTransitioning(false);
+      });
 
     return () => {
       active = false;
     };
-  }, [navigate, setGoogleUser, setIsAdminOpen, setIsFormOpen, setOAuthError, setRole]);
+  }, [navigate, setAuthTransitioning, setGoogleUser, setIsAdminOpen, setIsFormOpen, setOAuthError, setRole]);
 
   return null;
 }
 
 export default function App() {
+  const role = useAppStore((s) => s.role);
+  const authTransitioning = useAppStore((s) => s.authTransitioning);
+
   return (
     <Router>
       <OAuthCallbackHandler />
-      <Suspense
-        fallback={
-          <div className="min-h-screen bg-white flex items-center justify-center">
-            <div className="animate-pulse">
-              <BrandLogo />
-            </div>
-          </div>
-        }
-      >
+      <AuthLoadingOverlay visible={authTransitioning} role={role} />
+      <Suspense fallback={<AuthLoadingOverlay visible role={role} />}>
         <Routes>
           <Route path="/" element={<LandingPage />} />
           <Route path="/workspace/*" element={<Navigate to="/negocio" replace />} />

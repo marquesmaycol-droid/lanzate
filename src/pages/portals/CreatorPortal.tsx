@@ -23,6 +23,7 @@ import DynamicDock from '@widgets/navigation/DynamicDock';
 import GoogleSignInButton from '@shared/ui/GoogleSignInButton';
 import InfluencerRegisterForm from '@features/influencers/InfluencerRegisterForm';
 import BrandLogo from '@shared/ui/BrandLogo';
+import { fetchWithTimeout } from '@shared/lib/fetchWithTimeout';
 
 type CreatorTab = 'oportunidades' | 'trabajos' | 'perfil';
 
@@ -58,12 +59,14 @@ export default function CreatorPortal() {
     setCreatorAccount,
     businessAccount,
     signOutSession,
+    setAuthTransitioning,
   } = useAppStore();
 
   const [activeTab, setActiveTab] = useState<CreatorTab>('oportunidades');
   const [campaigns, setCampaigns] = useState<any[]>([]);
   const [collaborations, setCollaborations] = useState<CollaborationItem[]>([]);
   const [loading, setLoading] = useState(false);
+  const [hydrated, setHydrated] = useState(false);
   const [filterMode, setFilterMode] = useState<'recommended' | 'all'>('all');
   const [isRegisterOpen, setIsRegisterOpen] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -84,8 +87,13 @@ export default function CreatorPortal() {
       if (!emailKey || lastGoogleLookupRef.current === emailKey) return;
       lastGoogleLookupRef.current = emailKey;
 
+      setCheckingLogin(true);
+      setLoginError(null);
+      setAuthTransitioning(true);
+      let foundAccount = false;
+
       try {
-        const res = await fetch('/api/auth/lookup', {
+        const res = await fetchWithTimeout('/api/auth/lookup', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ role: 'influencer', email: emailKey }),
@@ -93,24 +101,38 @@ export default function CreatorPortal() {
         const json = await res.json();
         const match = json?.data || null;
         if (match) {
+          foundAccount = true;
           setCreatorAccount({ ...match, email: user.email });
         } else {
           setGoogleWelcome({ name: user.name, email: user.email });
         }
-      } catch {
-        setLoginError('No pudimos consultar tu perfil. Intenta con tu @usuario o WhatsApp.');
+      } catch (err: any) {
+        setLoginError(
+          err?.name === 'AbortError'
+            ? 'La conexión tardó demasiado. Intenta nuevamente.'
+            : 'No pudimos consultar tu perfil. Intenta con tu @usuario o WhatsApp.'
+        );
+      } finally {
+        setCheckingLogin(false);
+        if (!foundAccount) {
+          setAuthTransitioning(false);
+        }
       }
     },
-    [setCreatorAccount]
+    [setAuthTransitioning, setCreatorAccount]
   );
 
   useEffect(() => {
-    if (!creatorAccount) return;
+    if (!creatorAccount) {
+      setHydrated(false);
+      return;
+    }
     let active = true;
     setLoading(true);
+    setAuthTransitioning(true);
     Promise.all([
-      fetch('/api/campaigns').then((r) => r.json()).catch(() => ({ data: [] })),
-      fetch(`/api/collaborations?creatorId=${encodeURIComponent(creatorAccount.id)}`)
+      fetchWithTimeout('/api/campaigns').then((r) => r.json()).catch(() => ({ data: [] })),
+      fetchWithTimeout(`/api/collaborations?creatorId=${encodeURIComponent(creatorAccount.id)}`)
         .then((r) => r.json())
         .catch(() => ({ data: [] })),
     ])
@@ -120,13 +142,17 @@ export default function CreatorPortal() {
         setCollaborations(Array.isArray(colJson?.data) ? colJson.data : []);
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (active) {
+          setLoading(false);
+          setHydrated(true);
+          setAuthTransitioning(false);
+        }
       });
 
     return () => {
       active = false;
     };
-  }, [creatorAccount]);
+  }, [creatorAccount, setAuthTransitioning]);
 
   const rankedCampaigns = useMemo(() => {
     if (!creatorAccount) return [];
@@ -251,8 +277,11 @@ export default function CreatorPortal() {
 
     setCheckingLogin(true);
     setLoginError(null);
+    setAuthTransitioning(true);
+    let foundAccount = false;
+
     try {
-      const res = await fetch('/api/auth/lookup', {
+      const res = await fetchWithTimeout('/api/auth/lookup', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -267,15 +296,23 @@ export default function CreatorPortal() {
       if (!match) {
         setLoginError('No encontramos un perfil con esos datos todavía.');
       } else {
+        foundAccount = true;
         setCreatorAccount({
           ...match,
           ...(phoneKey.length >= 6 ? { whatsapp: loginWhatsapp.trim() } : {}),
         });
       }
-    } catch {
-      setLoginError('No pudimos conectar con el servidor. Intenta nuevamente.');
+    } catch (err: any) {
+      setLoginError(
+        err?.name === 'AbortError'
+          ? 'La conexión tardó demasiado. Intenta nuevamente.'
+          : 'No pudimos conectar con el servidor. Intenta nuevamente.'
+      );
     } finally {
       setCheckingLogin(false);
+      if (!foundAccount) {
+        setAuthTransitioning(false);
+      }
     }
   };
 
@@ -413,6 +450,10 @@ export default function CreatorPortal() {
         />
       </div>
     );
+  }
+
+  if (!hydrated) {
+    return null;
   }
 
   return (
@@ -812,7 +853,7 @@ export default function CreatorPortal() {
         initialCreator={creatorAccount}
       />
 
-      {/* Mobile Bottom Dock — 3 clean tabs + quick ficha shortcut */}
+      {/* Mobile Bottom Dock — 3 clean evenly distributed tabs */}
       <div className="lg:hidden">
         <DynamicDock
           role="influencer"
@@ -839,8 +880,6 @@ export default function CreatorPortal() {
               onClick: () => setActiveTab('perfil'),
             },
           ]}
-          primaryLabel="Mi ficha"
-          onPrimaryClick={() => navigate(`/creator/${creatorAccount.id}`)}
         />
       </div>
     </div>

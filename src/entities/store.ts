@@ -1,5 +1,10 @@
 import { create } from 'zustand';
-import { GoogleAuthUser, getStoredGoogleUser, storeGoogleUser } from '@shared/lib/supabaseAuth';
+import {
+  GoogleAuthUser,
+  getStoredGoogleUser,
+  hasPendingOAuthCallback,
+  storeGoogleUser,
+} from '@shared/lib/supabaseAuth';
 
 export type UserRole = 'entrepreneur' | 'influencer';
 export interface AppTab {
@@ -67,6 +72,9 @@ interface AppState {
   oauthError: string | null;
   setOAuthError: (msg: string | null) => void;
 
+  authTransitioning: boolean;
+  setAuthTransitioning: (active: boolean) => void;
+
   businessAccount: BusinessAccount | null;
   setBusinessAccount: (account: BusinessAccount | null) => void;
 
@@ -106,6 +114,9 @@ export const useAppStore = create<AppState>((set) => ({
   oauthError: null,
   setOAuthError: (msg) => set({ oauthError: msg }),
 
+  authTransitioning: hasPendingOAuthCallback(),
+  setAuthTransitioning: (active) => set({ authTransitioning: active }),
+
   businessAccount: readStoredJson<BusinessAccount>(BUSINESS_STORAGE_KEY),
   setBusinessAccount: (account) => {
     writeStoredJson(BUSINESS_STORAGE_KEY, account);
@@ -133,6 +144,7 @@ export const useAppStore = create<AppState>((set) => ({
       creatorAccount: null,
       googleUser: null,
       campaignData: null,
+      authTransitioning: false,
     });
   },
 

@@ -30,6 +30,7 @@ export default function GoogleSignInButton({
   const setGoogleUser = useAppStore((s) => s.setGoogleUser);
   const oauthError = useAppStore((s) => s.oauthError);
   const setOAuthError = useAppStore((s) => s.setOAuthError);
+  const setAuthTransitioning = useAppStore((s) => s.setAuthTransitioning);
 
   const [notice, setNotice] = useState(false);
   const lastFiredEmailRef = useRef<string | null>(null);
@@ -51,10 +52,15 @@ export default function GoogleSignInButton({
   const handleClick = () => {
     setOAuthError(null);
     onBeforeRedirect?.();
+    setAuthTransitioning(true);
     const started = startGoogleOAuth(intent, role);
     if (!started) {
+      setAuthTransitioning(false);
       setNotice(true);
+      return;
     }
+    // Safety net in case the browser blocks or cancels external navigation
+    window.setTimeout(() => setAuthTransitioning(false), 10000);
   };
 
   if (googleUser) {

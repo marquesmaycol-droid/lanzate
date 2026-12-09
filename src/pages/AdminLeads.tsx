@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { Download, Lock, RefreshCw, Search, Users, Briefcase, ExternalLink, ArrowLeft } from 'lucide-react';
+import AuthLoadingOverlay from '@shared/ui/AuthLoadingOverlay';
+import { fetchWithTimeout } from '@shared/lib/fetchWithTimeout';
 
 interface LeadsResponse {
   creators: any[];
@@ -33,7 +35,7 @@ export default function AdminLeads() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch('/api/admin/leads', {
+      const res = await fetchWithTimeout('/api/admin/leads', {
         headers: { 'x-admin-key': keyToUse },
       });
       const json = await res.json();
@@ -48,8 +50,12 @@ export default function AdminLeads() {
       sessionStorage.setItem('lanzate_admin_key', keyToUse);
       setAdminKey(keyToUse);
       setData(json.data);
-    } catch {
-      setError('Error de conexión con el servidor.');
+    } catch (err: any) {
+      setError(
+        err?.name === 'AbortError'
+          ? 'La conexión tardó demasiado. Intenta nuevamente.'
+          : 'Error de conexión con el servidor.'
+      );
     } finally {
       setLoading(false);
     }
@@ -116,21 +122,11 @@ export default function AdminLeads() {
     );
   }, [data, search]);
 
-  if (adminKey && loading && !data) {
-    return (
-      <div className="min-h-screen bg-[#FAFBFD] p-4 sm:p-8">
-        <div className="max-w-6xl mx-auto space-y-6">
-          <div className="h-24 rounded-3xl bg-zinc-200/70 animate-pulse" />
-          <div className="h-12 w-72 rounded-2xl bg-zinc-200/60 animate-pulse" />
-          <div className="h-72 rounded-3xl bg-zinc-200/70 animate-pulse" />
-        </div>
-      </div>
-    );
-  }
-
   if (!adminKey || !data) {
     return (
-      <div className="min-h-screen bg-[#FAFBFD] flex items-center justify-center p-4 font-sans">
+      <>
+        <AuthLoadingOverlay visible={loading && !data} role="influencer" />
+        <div className="min-h-screen bg-[#FAFBFD] flex items-center justify-center p-4 font-sans">
         <div className="w-full max-w-md bg-white rounded-3xl shadow-xl border border-[#E5E7EB] p-8">
           <div className="w-12 h-12 rounded-2xl bg-[#F5EFFA] text-[#5C2483] flex items-center justify-center mb-4">
             <Lock size={22} />
@@ -171,6 +167,7 @@ export default function AdminLeads() {
           </div>
         </div>
       </div>
+      </>
     );
   }
 

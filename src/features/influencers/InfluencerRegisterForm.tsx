@@ -61,6 +61,7 @@ export default function InfluencerRegisterForm({
 }: InfluencerRegisterFormProps) {
   const navigate = useNavigate();
   const setCreatorAccount = useAppStore((s) => s.setCreatorAccount);
+  const setAuthTransitioning = useAppStore((s) => s.setAuthTransitioning);
   const isEditMode = Boolean(initialCreator?.id);
   const [step, setStep] = useState(1);
   const [saving, setSaving] = useState(false);
@@ -264,6 +265,7 @@ export default function InfluencerRegisterForm({
     if (onRegisterSuccess) {
       onRegisterSuccess();
     } else {
+      setAuthTransitioning(true);
       navigate('/creador');
     }
   };
@@ -553,6 +555,7 @@ export default function InfluencerRegisterForm({
                           onClick={() => {
                             setCreatorAccount(duplicateCreator);
                             setDuplicateCreator(null);
+                            setAuthTransitioning(true);
                             onClose();
                             navigate('/creador');
                           }}

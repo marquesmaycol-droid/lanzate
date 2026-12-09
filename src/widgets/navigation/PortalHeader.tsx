@@ -162,6 +162,21 @@ export default function PortalHeader<T extends string>({
                   </div>
 
                   <div className="py-1">
+                    {primaryAction && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          primaryAction.onClick();
+                        }}
+                        className={`sm:hidden w-full min-h-[44px] text-left px-4 py-2 text-xs font-extrabold hover:bg-[#F7F7F9] flex items-center gap-2.5 cursor-pointer ${
+                          isBusiness ? 'text-[#ED1E79]' : 'text-[#5C2483]'
+                        }`}
+                      >
+                        <span>{primaryAction.label}</span>
+                      </button>
+                    )}
+
                     <button
                       type="button"
                       onClick={() => {

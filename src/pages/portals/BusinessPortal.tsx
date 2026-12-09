@@ -23,6 +23,7 @@ import DynamicDock from '@widgets/navigation/DynamicDock';
 import GoogleSignInButton from '@shared/ui/GoogleSignInButton';
 import BrandLogo from '@shared/ui/BrandLogo';
 import { BRAND_CONFIG } from '@shared/config/brand';
+import { fetchWithTimeout } from '@shared/lib/fetchWithTimeout';
 
 type BusinessTab = 'campanas' | 'explorar' | 'pagos';
 
@@ -61,6 +62,7 @@ export default function BusinessPortal() {
     setBusinessAccount,
     creatorAccount,
     signOutSession,
+    setAuthTransitioning,
   } = useAppStore();
 
   const paramTab = searchParams.get('tab');
@@ -71,6 +73,7 @@ export default function BusinessPortal() {
   const [creators, setCreators] = useState<any[]>([]);
   const [collaborations, setCollaborations] = useState<CollaborationItem[]>([]);
   const [loading, setLoading] = useState(false);
+  const [hydrated, setHydrated] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [feedbackInputs, setFeedbackInputs] = useState<Record<string, string>>({});
   const [actionNotice, setActionNotice] = useState<string | null>(null);
@@ -99,8 +102,13 @@ export default function BusinessPortal() {
       if (!emailKey || lastGoogleLookupRef.current === emailKey) return;
       lastGoogleLookupRef.current = emailKey;
 
+      setCheckingLogin(true);
+      setLoginError(null);
+      setAuthTransitioning(true);
+      let foundAccount = false;
+
       try {
-        const res = await fetch('/api/auth/lookup', {
+        const res = await fetchWithTimeout('/api/auth/lookup', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ role: 'entrepreneur', email: emailKey }),
@@ -109,6 +117,7 @@ export default function BusinessPortal() {
         const matches = Array.isArray(json?.data) ? json.data : [];
         if (matches.length > 0) {
           const match = matches[0];
+          foundAccount = true;
           setBusinessAccount({
             brandName: match.brand_name || match.title || user.name,
             whatsapp: '',
@@ -118,11 +127,20 @@ export default function BusinessPortal() {
         } else {
           setGoogleWelcome({ name: user.name, email: user.email });
         }
-      } catch {
-        setLoginError('No pudimos consultar tus campañas. Intenta con tu WhatsApp.');
+      } catch (err: any) {
+        setLoginError(
+          err?.name === 'AbortError'
+            ? 'La conexión tardó demasiado. Intenta nuevamente.'
+            : 'No pudimos consultar tus campañas. Intenta con tu WhatsApp.'
+        );
+      } finally {
+        setCheckingLogin(false);
+        if (!foundAccount) {
+          setAuthTransitioning(false);
+        }
       }
     },
-    [setBusinessAccount]
+    [setAuthTransitioning, setBusinessAccount]
   );
 
   const selectTab = (tab: BusinessTab) => {
@@ -131,12 +149,16 @@ export default function BusinessPortal() {
   };
 
   useEffect(() => {
-    if (!businessAccount) return;
+    if (!businessAccount) {
+      setHydrated(false);
+      return;
+    }
     let active = true;
     setLoading(true);
+    setAuthTransitioning(true);
 
     Promise.all([
-      fetch('/api/auth/lookup', {
+      fetchWithTimeout('/api/auth/lookup', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -148,7 +170,7 @@ export default function BusinessPortal() {
       })
         .then((r) => r.json())
         .catch(() => ({ data: [] })),
-      fetch('/api/creators').then((r) => r.json()).catch(() => ({ data: [] })),
+      fetchWithTimeout('/api/creators').then((r) => r.json()).catch(() => ({ data: [] })),
     ])
       .then(async ([campJson, creatorJson]) => {
         if (!active) return;
@@ -159,7 +181,7 @@ export default function BusinessPortal() {
         const ids = mine.map((c: any) => c.id).filter(Boolean);
         if (ids.length > 0) {
           try {
-            const colRes = await fetch(
+            const colRes = await fetchWithTimeout(
               `/api/collaborations?campaignIds=${encodeURIComponent(ids.join(','))}`
             );
             const colJson = await colRes.json();
@@ -172,13 +194,17 @@ export default function BusinessPortal() {
         }
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (active) {
+          setLoading(false);
+          setHydrated(true);
+          setAuthTransitioning(false);
+        }
       });
 
     return () => {
       active = false;
     };
-  }, [businessAccount]);
+  }, [businessAccount, setAuthTransitioning]);
 
   const activeCampaign = campaigns[0] || null;
   const totalBudget = useMemo(
@@ -304,8 +330,11 @@ export default function BusinessPortal() {
 
     setCheckingLogin(true);
     setLoginError(null);
+    setAuthTransitioning(true);
+    let foundAccount = false;
+
     try {
-      const res = await fetch('/api/auth/lookup', {
+      const res = await fetchWithTimeout('/api/auth/lookup', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ role: 'entrepreneur', whatsapp: loginWhatsapp }),
@@ -316,16 +345,24 @@ export default function BusinessPortal() {
         setLoginError('No encontramos campañas registradas con ese WhatsApp.');
       } else {
         const first = matches[0];
+        foundAccount = true;
         setBusinessAccount({
           brandName: first.brand_name || first.title || 'Mi Marca',
           whatsapp: loginWhatsapp.trim(),
           latestCampaignId: first.id,
         });
       }
-    } catch {
-      setLoginError('No pudimos conectar con el servidor. Intenta nuevamente.');
+    } catch (err: any) {
+      setLoginError(
+        err?.name === 'AbortError'
+          ? 'La conexión tardó demasiado. Intenta nuevamente.'
+          : 'No pudimos conectar con el servidor. Intenta nuevamente.'
+      );
     } finally {
       setCheckingLogin(false);
+      if (!foundAccount) {
+        setAuthTransitioning(false);
+      }
     }
   };
 
@@ -438,6 +475,10 @@ export default function BusinessPortal() {
         </div>
       </div>
     );
+  }
+
+  if (!hydrated) {
+    return null;
   }
 
   return (
@@ -600,7 +641,7 @@ export default function BusinessPortal() {
                         <button
                           type="button"
                           onClick={() => navigate(`/campaign/${camp.id}/match`)}
-                          className="min-h-[44px] md:min-h-0 px-4 py-2 rounded-full bg-[#1E1E24] hover:bg-black text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                          className="min-h-[44px] md:min-h-0 px-4 py-2 rounded-full bg-[#1E1E24] hover:bg-black text-white text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
                         >
                           <span>Ver creadores</span>
                           <ArrowRight size={13} />
@@ -1000,7 +1041,7 @@ export default function BusinessPortal() {
         )}
       </main>
 
-      {/* Mobile Bottom Dock — 3 clean evenly distributed tabs + quick CTA */}
+      {/* Mobile Bottom Dock — 3 clean evenly distributed tabs */}
       <div className="lg:hidden">
         <DynamicDock
           role="entrepreneur"
@@ -1027,8 +1068,6 @@ export default function BusinessPortal() {
               onClick: () => selectTab('pagos'),
             },
           ]}
-          primaryLabel="+ Campaña"
-          onPrimaryClick={() => navigate('/create-campaign')}
         />
       </div>
     </div>

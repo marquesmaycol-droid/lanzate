@@ -91,6 +91,7 @@ export default function SelectField({
         }}
         onKeyDown={(e) => {
           if (e.key === 'Escape') {
+            if (isOpen) e.stopPropagation();
             setIsOpen(false);
             setSearchTerm(value);
             setIsFiltering(false);

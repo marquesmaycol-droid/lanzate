@@ -17,6 +17,7 @@ export default function CreateCampaign() {
   const navigate = useNavigate();
   const businessAccount = useAppStore((s) => s.businessAccount);
   const setBusinessAccount = useAppStore((s) => s.setBusinessAccount);
+  const setAuthTransitioning = useAppStore((s) => s.setAuthTransitioning);
   const [searchParams] = useSearchParams();
   const initialBudgetParam = Number(searchParams.get('budget'));
   const initialBudget =
@@ -477,7 +478,10 @@ export default function CreateCampaign() {
       <div className="flex flex-col sm:flex-row gap-3 w-full max-w-md">
         <button
           type="button"
-          onClick={() => navigate('/negocio')}
+          onClick={() => {
+            setAuthTransitioning(true);
+            navigate('/negocio');
+          }}
           className="flex-1 min-h-[44px] px-5 py-3.5 rounded-2xl lanzate-gradient text-white font-bold text-sm hover:opacity-95 transition-opacity cursor-pointer"
         >
           Ir a mi Panel de Marca
