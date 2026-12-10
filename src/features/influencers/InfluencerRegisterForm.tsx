@@ -129,7 +129,7 @@ export default function InfluencerRegisterForm({
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        role: 'creator',
+        role: 'influencer',
         email: googleUser.email,
         oauthAccessToken: googleUser.accessToken,
       }),
@@ -137,7 +137,7 @@ export default function InfluencerRegisterForm({
       .then((res) => (res.ok ? res.json() : null))
       .then((json) => {
         if (cancelled) return;
-        const match = json?.matches?.[0];
+        const match = json?.data || null;
         if (json?.success && match) {
           setDuplicateCreator({ ...match, token: json.token });
           setDuplicateGoogleOwned(true);
@@ -186,6 +186,10 @@ export default function InfluencerRegisterForm({
     const digits = formData.whatsapp.replace(/\D/g, '').replace(/^51(?=\d{9})/, '');
     if (!digits || digits.length < 9) {
       next.whatsapp = 'Ingresa un número de WhatsApp válido (9 dígitos).';
+    }
+    const emailTrim = formData.email.trim();
+    if (!emailTrim || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailTrim)) {
+      next.email = 'Ingresa un correo electrónico válido.';
     }
     if (!isEditMode && formData.password.trim().length < 6) {
       next.password = 'Crea una contraseña de al menos 6 caracteres.';
@@ -605,7 +609,7 @@ export default function InfluencerRegisterForm({
 
                       <div>
                         <label htmlFor="creator-email" className="block text-xs font-bold text-[#1E1E24] mb-1.5">
-                          Correo (opcional)
+                          Correo electrónico *
                         </label>
                         <div className="relative">
                           <Mail size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#71717A]" />
@@ -613,12 +617,14 @@ export default function InfluencerRegisterForm({
                             id="creator-email"
                             name="email"
                             type="email"
+                            required
                             value={formData.email}
                             onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                             placeholder="tu@correo.com"
                             className="w-full pl-10 pr-4 py-3 rounded-2xl border border-[#E5E7EB] bg-[#F9FAFB] text-sm text-[#1E1E24] focus:outline-none focus:ring-2 focus:ring-[#5C2483]/20 focus:border-[#5C2483]"
                           />
                         </div>
+                        {errors.email && <p className="text-xs text-rose-600 font-semibold mt-1">{errors.email}</p>}
                       </div>
                     </div>
 
@@ -649,7 +655,7 @@ export default function InfluencerRegisterForm({
                           </button>
                         </div>
                         <p className="text-[11px] text-[#71717A] mt-1">
-                          La usarás si inicias sesión manualmente con tu @usuario o WhatsApp.
+                          La usarás para iniciar sesión manualmente con tu correo electrónico o WhatsApp.
                         </p>
                         {errors.password && (
                           <p className="text-xs text-rose-600 font-semibold mt-1">{errors.password}</p>

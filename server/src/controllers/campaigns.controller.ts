@@ -8,12 +8,12 @@ import { hashPassword } from '../lib/password.js';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'secret';
 
-function getAuthenticatedBusinessSession(req: Request): { id?: string; role?: string } | null {
+function getAuthenticatedBusinessSession(req: Request): { id?: string; role?: string; email?: string } | null {
   const authHeader = req.headers.authorization;
   const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
   if (!token) return null;
   try {
-    const decoded = jwt.verify(token, JWT_SECRET) as { id?: string; role?: string };
+    const decoded = jwt.verify(token, JWT_SECRET) as { id?: string; role?: string; email?: string };
     return decoded?.role === 'entrepreneur' ? decoded : null;
   } catch {
     return null;
@@ -45,12 +45,32 @@ export const createCampaign = async (req: AuthRequest, res: Response, next: Next
     const existingSession = getAuthenticatedBusinessSession(req);
     const brandId = req.user?.id || existingSession?.id || 'lead_public_user';
 
+    const phoneDigits = String(body.contact_whatsapp || '').replace(/\D/g, '');
+    if (phoneDigits.length < 9) {
+      return res.status(400).json({
+        success: false,
+        error: 'Ingresa un número de WhatsApp válido (9 dígitos).',
+      });
+    }
+
+    const rawEmail =
+      (typeof body.contact_email === 'string' && body.contact_email.trim()) ||
+      existingSession?.email ||
+      '';
+    const normalizedEmail = rawEmail.trim().toLowerCase();
+    if (!normalizedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      return res.status(400).json({
+        success: false,
+        error: 'Ingresa un correo electrónico válido.',
+      });
+    }
+
     let passwordHashToStore: string | undefined;
 
     if (!existingSession) {
       const existingBusiness = await leadsRepository.findDuplicateBusiness({
         whatsapp: body.contact_whatsapp,
-        email: body.contact_email,
+        email: normalizedEmail,
       });
 
       if (existingBusiness) {
@@ -80,6 +100,7 @@ export const createCampaign = async (req: AuthRequest, res: Response, next: Next
     const { password: _plain, ...cleanBody } = body;
     const newCamp = await leadsRepository.saveCampaign({
       ...cleanBody,
+      contact_email: normalizedEmail,
       brand_id: brandId,
       ...(passwordHashToStore ? { password_hash: passwordHashToStore } : {}),
     });

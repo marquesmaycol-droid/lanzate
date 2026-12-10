@@ -72,36 +72,67 @@ export const login = async (req: Request, res: Response) => {
 };
 
 /**
+ * Parses a manual login identifier (`email` or phone/WhatsApp number).
+ * Does not accept @handle so manual login works strictly via email or WhatsApp.
+ */
+function parseLoginIdentifier(input: {
+  identifier?: unknown;
+  email?: unknown;
+  whatsapp?: unknown;
+}): { email?: string; whatsapp?: string } | null {
+  const raw = typeof input.identifier === 'string' ? input.identifier.trim() : '';
+  const candidate = raw || String(input.email || input.whatsapp || '').trim();
+  if (!candidate) return null;
+
+  if (candidate.includes('@') && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(candidate)) {
+    return { email: candidate.toLowerCase() };
+  }
+
+  // Only treat as phone if it doesn't start with '@' (avoid matching handle digits as phone)
+  if (!candidate.startsWith('@')) {
+    const digits = candidate.replace(/\D/g, '');
+    if (digits.length >= 6) {
+      return { whatsapp: candidate };
+    }
+  }
+
+  return null;
+}
+
+/**
  * Authenticated account lookup:
  * - Google OAuth: verified via `oauthAccessToken` matching `email`
- * - Manual login (WhatsApp / @handle): requires `password` verified against `password_hash`
+ * - Manual login (Email or WhatsApp): requires `password` verified against `password_hash`
  * - Portal refresh/hydration: verified via Bearer JWT or unguessable `campaignId`
  */
 export const lookupAccount = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const {
       role,
+      identifier,
       whatsapp,
       email,
-      handle,
       password,
       oauthAccessToken,
       campaignId,
       id,
     } = req.body || {};
 
+    const normalizedRole = role === 'creator' ? 'influencer' : role;
     const session = verifyBearerSession(req);
     const hasGoogleAuth = Boolean(email && oauthAccessToken && (await verifyOAuthEmail(oauthAccessToken, email)));
 
-    if (role === 'entrepreneur') {
+    if (normalizedRole === 'entrepreneur') {
       const hasValidSession =
         (session && session.role === 'entrepreneur') || Boolean(campaignId);
 
+      let parsedManual: { email?: string; whatsapp?: string } | null = null;
       if (!hasGoogleAuth && !hasValidSession) {
-        if (!whatsapp || String(whatsapp).replace(/\D/g, '').length < 6) {
+        parsedManual = parseLoginIdentifier({ identifier, email, whatsapp });
+        if (!parsedManual) {
           return res.status(400).json({
             success: false,
-            error: 'Ingresa el número de WhatsApp de tu negocio.',
+            error: 'Ingresa un correo electrónico válido o número de WhatsApp.',
           });
         }
         if (!password || typeof password !== 'string' || !password.trim()) {
@@ -113,8 +144,8 @@ export const lookupAccount = async (req: Request, res: Response, next: NextFunct
       }
 
       const campaigns = await leadsRepository.lookupBusinessCampaigns({
-        whatsapp,
-        email,
+        whatsapp: parsedManual?.whatsapp ?? whatsapp,
+        email: parsedManual?.email ?? email,
         campaignId,
       });
 
@@ -144,8 +175,8 @@ export const lookupAccount = async (req: Request, res: Response, next: NextFunct
       const token = signAccountToken({
         id: first.id,
         role: 'entrepreneur',
-        whatsapp: first.contact_whatsapp || whatsapp,
-        email: first.contact_email || email,
+        whatsapp: first.contact_whatsapp || parsedManual?.whatsapp || whatsapp,
+        email: first.contact_email || parsedManual?.email || email,
       });
 
       return res.json({
@@ -155,16 +186,16 @@ export const lookupAccount = async (req: Request, res: Response, next: NextFunct
       });
     }
 
-    if (role === 'influencer') {
+    if (normalizedRole === 'influencer') {
       const hasValidSession = session && session.role === 'influencer';
 
+      let parsedManual: { email?: string; whatsapp?: string } | null = null;
       if (!hasGoogleAuth && !hasValidSession) {
-        const cleanHandle = String(handle || '').replace(/^@/, '').trim();
-        const phoneLen = String(whatsapp || '').replace(/\D/g, '').length;
-        if (!cleanHandle && phoneLen < 6) {
+        parsedManual = parseLoginIdentifier({ identifier, email, whatsapp });
+        if (!parsedManual) {
           return res.status(400).json({
             success: false,
-            error: 'Ingresa tu @usuario o WhatsApp para encontrar tu perfil.',
+            error: 'Ingresa un correo electrónico válido o número de WhatsApp.',
           });
         }
         if (!password || typeof password !== 'string' || !password.trim()) {
@@ -176,9 +207,8 @@ export const lookupAccount = async (req: Request, res: Response, next: NextFunct
       }
 
       const creator = await leadsRepository.lookupCreatorAccount({
-        handle,
-        whatsapp,
-        email,
+        whatsapp: parsedManual?.whatsapp ?? whatsapp,
+        email: parsedManual?.email ?? email,
         id,
       });
 

@@ -151,7 +151,7 @@ export default function CreateCampaign() {
       .then((res) => (res.ok ? res.json() : null))
       .then((json) => {
         if (cancelled) return;
-        const match = json?.matches?.[0];
+        const match = Array.isArray(json?.data) ? json.data[0] : null;
         if (json?.success && match) {
           setExistingGoogleBrand({
             id: match.id,
@@ -171,12 +171,15 @@ export default function CreateCampaign() {
   }, [businessAccount, googleUser?.email, googleUser?.accessToken]);
 
   const whatsappDigits = contactWhatsapp.replace(/\D/g, '').replace(/^51(?=\d{9})/, '');
+  const emailTrimmed = contactEmail.trim();
+  const isEmailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailTrimmed);
   const needsAccountPassword = !businessAccount;
   const isStep1Valid = productService !== '' && region !== '' && objective !== '';
   const isStep2Valid = platforms.length > 0;
   const isStep3Valid =
     brandName.trim().length >= 2 &&
     whatsappDigits.length >= 9 &&
+    isEmailValid &&
     (!needsAccountPassword || password.trim().length >= 6);
 
   const handleNext = () => {
@@ -489,19 +492,25 @@ export default function CreateCampaign() {
           </div>
 
           <div>
-            <FieldLabel htmlFor="campaign-email" text="9. CORREO (OPCIONAL)" />
+            <FieldLabel htmlFor="campaign-email" text="9. CORREO ELECTRÓNICO *" />
             <div className="relative mt-1">
               <Mail size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#52525B]" />
               <input
                 id="campaign-email"
                 name="contactEmail"
                 type="email"
+                required
                 value={contactEmail}
                 onChange={(e) => setContactEmail(e.target.value)}
                 placeholder="hola@tunegocio.com"
                 className="w-full pl-11 pr-4 py-3 rounded-2xl border border-[#E5E7EB] bg-[#F7F7F9] text-[#1E1E24] text-sm focus:outline-none focus:ring-2 focus:ring-[#5C2483]/20 focus:border-[#5C2483]"
               />
             </div>
+            {contactEmail.trim().length > 0 && !isEmailValid && (
+              <p className="text-[11px] font-semibold text-rose-600 mt-1">
+                Ingresa un correo electrónico válido.
+              </p>
+            )}
           </div>
         </div>
 
@@ -543,7 +552,7 @@ export default function CreateCampaign() {
               </button>
             </div>
             <p className="text-[11px] text-[#71717A] mt-1">
-              La usarás para entrar a tu Panel de Marca cuando inicies sesión con tu WhatsApp.
+              La usarás para entrar a tu Panel de Marca con tu correo electrónico o WhatsApp.
             </p>
           </div>
         )}
@@ -574,8 +583,8 @@ export default function CreateCampaign() {
         {!isStep3Valid && (
           <p className="text-[11px] font-medium text-[#71717A] text-center">
             {needsAccountPassword
-              ? 'Ingresa tu marca, WhatsApp válido (9 dígitos) y una contraseña de mínimo 6 caracteres.'
-              : 'Ingresa el nombre de tu marca y un WhatsApp válido (9 dígitos) para enviar.'}
+              ? 'Ingresa tu marca, WhatsApp (9 dígitos), correo electrónico y contraseña de mínimo 6 caracteres.'
+              : 'Ingresa el nombre de tu marca, WhatsApp (9 dígitos) y un correo electrónico válido.'}
           </p>
         )}
         <button 

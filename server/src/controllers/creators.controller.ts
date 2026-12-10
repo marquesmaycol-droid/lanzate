@@ -34,7 +34,23 @@ export const registerCreator = async (req: Request, res: Response, next: NextFun
     if (!payload || typeof payload !== 'object' || !payload.name || !payload.handle) {
       return res.status(400).json({
         success: false,
-        error: 'Se requiere al menos nombre y usuario/handle del creador.',
+        error: 'Se requiere al menos nombre y usuario del creador.',
+      });
+    }
+
+    const phoneDigits = String(payload.whatsapp || '').replace(/\D/g, '');
+    if (phoneDigits.length < 9) {
+      return res.status(400).json({
+        success: false,
+        error: 'Ingresa un número de WhatsApp válido (9 dígitos).',
+      });
+    }
+
+    const normalizedEmail = typeof payload.email === 'string' ? payload.email.trim().toLowerCase() : '';
+    if (!normalizedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      return res.status(400).json({
+        success: false,
+        error: 'Ingresa un correo electrónico válido.',
       });
     }
 
@@ -49,7 +65,7 @@ export const registerCreator = async (req: Request, res: Response, next: NextFun
     const existing = await leadsRepository.findDuplicateCreator({
       handle: payload.handle,
       whatsapp: payload.whatsapp,
-      email: payload.email,
+      email: normalizedEmail,
     });
 
     if (existing) {
@@ -64,6 +80,7 @@ export const registerCreator = async (req: Request, res: Response, next: NextFun
     const { password: _plain, ...restPayload } = payload;
     const saved = await leadsRepository.saveCreator({
       ...restPayload,
+      email: normalizedEmail,
       password_hash: hashPassword(rawPassword),
     });
     notificationService.notifyNewCreator(saved);

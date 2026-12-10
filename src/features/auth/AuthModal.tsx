@@ -5,8 +5,7 @@ import {
   X,
   Building2,
   Video,
-  Phone,
-  AtSign,
+  Mail,
   ArrowRight,
   CheckCircle2,
   Clock,
@@ -46,8 +45,7 @@ export default function AuthModal({
   const setCreatorAccount = useAppStore((s) => s.setCreatorAccount);
   const setAuthTransitioning = useAppStore((s) => s.setAuthTransitioning);
   const [tab, setTab] = useState<'entrepreneur' | 'influencer'>(storeRole);
-  const [whatsapp, setWhatsapp] = useState('');
-  const [handle, setHandle] = useState('');
+  const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -180,19 +178,12 @@ export default function AuthModal({
     e.preventDefault();
     setError(null);
 
-    if (isEntrepreneur) {
-      const phoneKey = normalizePhone(whatsapp);
-      if (phoneKey.length < 6) {
-        setError('Ingresa tu número de WhatsApp para buscar tus campañas.');
-        return;
-      }
-    } else {
-      const cleanHandle = handle.replace(/^@/, '').trim().toLowerCase();
-      const phoneKey = normalizePhone(whatsapp);
-      if (!cleanHandle && phoneKey.length < 6) {
-        setError('Ingresa tu @usuario o WhatsApp para encontrar tu perfil.');
-        return;
-      }
+    const rawId = identifier.trim();
+    const isEmail = rawId.includes('@') && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawId);
+    const phoneKey = !rawId.startsWith('@') ? normalizePhone(rawId) : '';
+    if (!isEmail && phoneKey.length < 6) {
+      setError('Ingresa un correo electrónico válido o tu número de WhatsApp.');
+      return;
     }
 
     if (!password.trim()) {
@@ -205,27 +196,29 @@ export default function AuthModal({
     let navigatedToPortal = false;
 
     try {
+      const res = await fetchWithTimeout('/api/auth/lookup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role: tab, identifier: rawId, password }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json?.success) {
+        setError(json?.error || 'Credenciales incorrectas.');
+        return;
+      }
+
       if (isEntrepreneur) {
-        const res = await fetchWithTimeout('/api/auth/lookup', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ role: 'entrepreneur', whatsapp, password }),
-        });
-        const json = await res.json();
-        if (!res.ok || !json?.success) {
-          setError(json?.error || 'Credenciales incorrectas.');
-          return;
-        }
         const matches = Array.isArray(json?.data) ? json.data : [];
         if (matches.length === 0) {
-          setError('No encontramos campañas con ese WhatsApp todavía.');
+          setError('No encontramos campañas con ese correo o WhatsApp todavía.');
           setFoundCampaigns(null);
         } else {
           const first = matches[0];
           setRole('entrepreneur');
           setBusinessAccount({
             brandName: first.brand_name || first.title || 'Mi Marca',
-            whatsapp: whatsapp.trim(),
+            whatsapp: isEmail ? '' : rawId,
+            email: isEmail ? rawId.toLowerCase() : undefined,
             latestCampaignId: first.id,
             token: json.token,
           });
@@ -234,33 +227,16 @@ export default function AuthModal({
           navigate('/negocio');
         }
       } else {
-        const cleanHandle = handle.replace(/^@/, '').trim().toLowerCase();
-        const phoneKey = normalizePhone(whatsapp);
-        const res = await fetchWithTimeout('/api/auth/lookup', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            role: 'influencer',
-            handle: cleanHandle,
-            whatsapp,
-            password,
-          }),
-        });
-        const json = await res.json();
-        if (!res.ok || !json?.success) {
-          setError(json?.error || 'Credenciales incorrectas.');
-          return;
-        }
         const match = json?.data || null;
         if (!match) {
-          setError('No encontramos un perfil con esos datos todavía.');
+          setError('No encontramos un perfil con ese correo o WhatsApp todavía.');
           setFoundCreator(null);
         } else {
           setRole('influencer');
           setCreatorAccount({
             ...match,
             token: json.token,
-            ...(phoneKey.length >= 6 ? { whatsapp: whatsapp.trim() } : {}),
+            ...(isEmail ? { email: rawId.toLowerCase() } : { whatsapp: rawId }),
           });
           navigatedToPortal = true;
           onClose();
@@ -300,29 +276,29 @@ export default function AuthModal({
             className="bg-white rounded-[32px] max-w-3xl w-full max-h-[92vh] overflow-y-auto my-auto shadow-2xl border border-[#E5E7EB] grid md:grid-cols-12"
           >
           {/* Left: Clean Login Form */}
-          <div className="md:col-span-7 p-6 sm:p-8 flex flex-col justify-between">
+          <div className="md:col-span-7 p-5 sm:p-6 flex flex-col justify-between">
             <div>
-              <div className="flex items-center justify-between mb-6">
+              <div className="flex items-center justify-between mb-3.5">
                 <BrandLogo size="sm" />
                 <button
                   type="button"
                   onClick={onClose}
                   aria-label="Cerrar"
-                  className="w-11 h-11 md:w-9 md:h-9 rounded-full border border-[#E5E7EB] flex items-center justify-center text-[#52525B] hover:text-[#1E1E24] hover:bg-[#F7F7F9] cursor-pointer"
+                  className="w-10 h-10 md:w-9 md:h-9 rounded-full border border-[#E5E7EB] flex items-center justify-center text-[#52525B] hover:text-[#1E1E24] hover:bg-[#F7F7F9] cursor-pointer"
                 >
                   <X size={17} />
                 </button>
               </div>
 
-              <h2 id="auth-modal-title" className="text-2xl font-black text-[#1E1E24] tracking-tight mb-1">
+              <h2 id="auth-modal-title" className="text-xl sm:text-2xl font-black text-[#1E1E24] tracking-tight mb-0.5">
                 Ingresa a tu cuenta
               </h2>
-              <p className="text-xs text-[#52525B] mb-5">
-                Consulta el estado de tus campañas o perfil sin contraseñas complicadas.
+              <p className="text-xs text-[#52525B] mb-3.5">
+                Entra con Google o con tu correo electrónico o WhatsApp.
               </p>
 
               {/* Role Tabs */}
-              <div className="flex bg-[#F7F7F9] p-1 rounded-full border border-[#E5E7EB] mb-6">
+              <div className="flex bg-[#F7F7F9] p-1 rounded-full border border-[#E5E7EB] mb-3">
                 <button
                   type="button"
                   onClick={() => handleSwitchTab('entrepreneur')}
@@ -342,6 +318,33 @@ export default function AuthModal({
                 >
                   <Video size={14} />
                   <span>Soy Creador</span>
+                </button>
+              </div>
+
+              {/* Register CTA visible above the fold without scrolling */}
+              <div
+                className={`mb-3.5 px-3.5 py-2.5 rounded-2xl border flex items-center justify-between gap-2 ${
+                  isEntrepreneur
+                    ? 'bg-[#FDF2F7] border-[#ED1E79]/25'
+                    : 'bg-[#F5EFFA] border-[#5C2483]/25'
+                }`}
+              >
+                <span className="text-xs font-semibold text-[#1E1E24]">
+                  ¿Aún no tienes cuenta?
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    if (isEntrepreneur) onRegisterPyme();
+                    else onRegisterCreator();
+                  }}
+                  className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-white text-xs font-bold shrink-0 cursor-pointer transition-opacity hover:opacity-95 ${
+                    isEntrepreneur ? 'bg-[#ED1E79]' : 'bg-[#5C2483]'
+                  }`}
+                >
+                  <span>{isEntrepreneur ? 'Crear cuenta / campaña' : 'Registrarme gratis'}</span>
+                  <ArrowRight size={13} />
                 </button>
               </div>
 
@@ -439,12 +442,12 @@ export default function AuthModal({
                 </div>
               ) : (
                 /* Login Form */
-                <form onSubmit={handleLogin} className="space-y-4">
+                <form onSubmit={handleLogin} className="space-y-3">
                   <GoogleSignInButton intent="auth-modal" onSuccess={handleGoogleLoginLookup} />
 
                   {googleWelcome && (
                     <div
-                      className={`p-3.5 rounded-2xl border space-y-2 ${
+                      className={`p-3 rounded-2xl border space-y-2 ${
                         isEntrepreneur
                           ? 'bg-[#FDF2F7] border-[#ED1E79]/25'
                           : 'bg-[#F5EFFA] border-[#5C2483]/25'
@@ -465,7 +468,7 @@ export default function AuthModal({
                           if (isEntrepreneur) onRegisterPyme();
                           else onRegisterCreator();
                         }}
-                        className={`w-full min-h-[44px] py-2 rounded-full text-white text-xs font-bold cursor-pointer ${
+                        className={`w-full min-h-[40px] py-2 rounded-full text-white text-xs font-bold cursor-pointer ${
                           isEntrepreneur ? 'bg-[#ED1E79]' : 'bg-[#5C2483]'
                         }`}
                       >
@@ -478,49 +481,28 @@ export default function AuthModal({
 
                   <div className="flex items-center gap-3 text-[11px] font-semibold text-[#71717A]">
                     <div className="flex-1 h-[1px] bg-[#E5E7EB]" />
-                    <span>o ingresa con tus datos</span>
+                    <span>o ingresa con tu correo o número</span>
                     <div className="flex-1 h-[1px] bg-[#E5E7EB]" />
                   </div>
-                  {!isEntrepreneur && (
-                    <div>
-                      <label htmlFor="auth-handle" className="block text-xs font-bold text-[#1E1E24] mb-1.5">
-                        Tu usuario de Instagram o TikTok
-                      </label>
-                      <div className="relative">
-                        <AtSign
-                          size={16}
-                          className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#71717A]"
-                        />
-                        <input
-                          id="auth-handle"
-                          name="handle"
-                          type="text"
-                          value={handle}
-                          onChange={(e) => setHandle(e.target.value)}
-                          placeholder="camilafoodie"
-                          className="w-full pl-10 pr-4 py-3 rounded-2xl border border-[#E5E7EB] bg-[#F9FAFB] text-sm text-[#1E1E24] focus:outline-none focus:ring-2 focus:ring-[#5C2483]/20 focus:border-[#5C2483]"
-                        />
-                      </div>
-                    </div>
-                  )}
 
                   <div>
-                    <label htmlFor="auth-whatsapp" className="block text-xs font-bold text-[#1E1E24] mb-1.5">
-                      {isEntrepreneur ? 'WhatsApp con el que registraste tu campaña' : 'Tu WhatsApp (opcional si pusiste usuario)'}
+                    <label htmlFor="auth-identifier" className="block text-xs font-bold text-[#1E1E24] mb-1">
+                      Correo electrónico o WhatsApp
                     </label>
                     <div className="relative">
-                      <Phone
+                      <Mail
                         size={16}
                         className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#71717A]"
                       />
                       <input
-                        id="auth-whatsapp"
-                        name="whatsapp"
-                        type="tel"
-                        value={whatsapp}
-                        onChange={(e) => setWhatsapp(e.target.value)}
-                        placeholder="+51 984 123 456"
-                        className={`w-full pl-10 pr-4 py-3 rounded-2xl border border-[#E5E7EB] bg-[#F9FAFB] text-sm text-[#1E1E24] focus:outline-none focus:ring-2 ${
+                        id="auth-identifier"
+                        name="identifier"
+                        type="text"
+                        autoComplete="username"
+                        value={identifier}
+                        onChange={(e) => setIdentifier(e.target.value)}
+                        placeholder={isEntrepreneur ? 'hola@tunegocio.com o 984 123 456' : 'tu@correo.com o 984 123 456'}
+                        className={`w-full pl-10 pr-4 py-2.5 rounded-2xl border border-[#E5E7EB] bg-[#F9FAFB] text-sm text-[#1E1E24] focus:outline-none focus:ring-2 ${
                           isEntrepreneur
                             ? 'focus:ring-[#ED1E79]/20 focus:border-[#ED1E79]'
                             : 'focus:ring-[#5C2483]/20 focus:border-[#5C2483]'
@@ -530,7 +512,7 @@ export default function AuthModal({
                   </div>
 
                   <div>
-                    <label htmlFor="auth-password" className="block text-xs font-bold text-[#1E1E24] mb-1.5">
+                    <label htmlFor="auth-password" className="block text-xs font-bold text-[#1E1E24] mb-1">
                       Contraseña
                     </label>
                     <div className="relative">
@@ -546,7 +528,7 @@ export default function AuthModal({
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         placeholder="Tu contraseña"
-                        className={`w-full pl-10 pr-11 py-3 rounded-2xl border border-[#E5E7EB] bg-[#F9FAFB] text-sm text-[#1E1E24] focus:outline-none focus:ring-2 ${
+                        className={`w-full pl-10 pr-11 py-2.5 rounded-2xl border border-[#E5E7EB] bg-[#F9FAFB] text-sm text-[#1E1E24] focus:outline-none focus:ring-2 ${
                           isEntrepreneur
                             ? 'focus:ring-[#ED1E79]/20 focus:border-[#ED1E79]'
                             : 'focus:ring-[#5C2483]/20 focus:border-[#5C2483]'
@@ -564,7 +546,7 @@ export default function AuthModal({
                   </div>
 
                   {error && (
-                    <div role="alert" className="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-semibold space-y-2">
+                    <div role="alert" className="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-semibold space-y-1.5">
                       <p>{error}</p>
                       <button
                         type="button"
@@ -587,11 +569,11 @@ export default function AuthModal({
                   <button
                     type="submit"
                     disabled={loading}
-                    className={`w-full py-3.5 rounded-full text-white text-sm font-bold flex items-center justify-center gap-2 transition-opacity hover:opacity-95 disabled:opacity-50 cursor-pointer ${
+                    className={`w-full py-3 rounded-full text-white text-sm font-bold flex items-center justify-center gap-2 transition-opacity hover:opacity-95 disabled:opacity-50 cursor-pointer ${
                       isEntrepreneur ? 'bg-[#ED1E79]' : 'bg-[#5C2483]'
                     }`}
                   >
-                    <span>{loading ? 'Buscando...' : 'Ingresar'}</span>
+                    <span>{loading ? 'Ingresando...' : 'Ingresar'}</span>
                     <ArrowRight size={16} />
                   </button>
                 </form>
@@ -599,21 +581,7 @@ export default function AuthModal({
             </div>
 
             {/* Footer Links */}
-            <div className="mt-6 pt-4 border-t border-[#F1F1F4] flex flex-wrap items-center justify-between gap-2 text-xs">
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  if (isEntrepreneur) onRegisterPyme();
-                  else onRegisterCreator();
-                }}
-                className={`font-bold hover:underline cursor-pointer ${
-                  isEntrepreneur ? 'text-[#ED1E79]' : 'text-[#5C2483]'
-                }`}
-              >
-                {isEntrepreneur ? '¿Primera vez? Lanza tu campaña' : '¿Nuevo creador? Regístrate gratis'}
-              </button>
-
+            <div className="mt-4 pt-3 border-t border-[#F1F1F4] flex items-center justify-end text-xs">
               <button
                 type="button"
                 onClick={() => {

@@ -11,7 +11,7 @@ import {
   CheckCircle2,
   Lock,
   Sparkles,
-  Phone,
+  Mail,
   Building2,
   ExternalLink,
   Video,
@@ -83,7 +83,7 @@ export default function BusinessPortal() {
   const [showAllCreators, setShowAllCreators] = useState(false);
 
   // Quick inline login when entering /negocio directly without session
-  const [loginWhatsapp, setLoginWhatsapp] = useState('');
+  const [loginIdentifier, setLoginIdentifier] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
@@ -140,7 +140,7 @@ export default function BusinessPortal() {
         setLoginError(
           err?.name === 'AbortError'
             ? 'La conexión tardó demasiado. Intenta nuevamente.'
-            : 'No pudimos consultar tus campañas. Intenta con tu WhatsApp.'
+            : 'No pudimos consultar tus campañas. Intenta con tu correo electrónico o WhatsApp.'
         );
       } finally {
         setCheckingLogin(false);
@@ -334,9 +334,11 @@ export default function BusinessPortal() {
 
   const handleQuickLogin = async (e: FormEvent) => {
     e.preventDefault();
-    const phoneKey = normalizePhone(loginWhatsapp);
-    if (phoneKey.length < 6) {
-      setLoginError('Ingresa el número de WhatsApp de tu negocio (mín. 6 dígitos).');
+    const rawId = loginIdentifier.trim();
+    const isEmail = rawId.includes('@') && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawId);
+    const phoneKey = !rawId.startsWith('@') ? normalizePhone(rawId) : '';
+    if (!isEmail && phoneKey.length < 6) {
+      setLoginError('Ingresa un correo electrónico válido o el número de WhatsApp de tu negocio.');
       return;
     }
     if (!loginPassword.trim()) {
@@ -355,7 +357,7 @@ export default function BusinessPortal() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           role: 'entrepreneur',
-          whatsapp: loginWhatsapp,
+          identifier: rawId,
           password: loginPassword,
         }),
       });
@@ -366,13 +368,14 @@ export default function BusinessPortal() {
       }
       const matches = Array.isArray(json?.data) ? json.data : [];
       if (matches.length === 0) {
-        setLoginError('No encontramos campañas registradas con ese WhatsApp.');
+        setLoginError('No encontramos campañas registradas con ese correo o WhatsApp.');
       } else {
         const first = matches[0];
         foundAccount = true;
         setBusinessAccount({
           brandName: first.brand_name || first.title || 'Mi Marca',
-          whatsapp: loginWhatsapp.trim(),
+          whatsapp: isEmail ? '' : rawId,
+          email: isEmail ? rawId.toLowerCase() : undefined,
           latestCampaignId: first.id,
           token: json.token,
         });
@@ -394,24 +397,39 @@ export default function BusinessPortal() {
   // Portal Gate if no Business Session
   if (!businessAccount) {
     return (
-      <div className="min-h-screen bg-[#FAFBFD] flex flex-col items-center justify-center p-5 font-sans">
-        <div className="w-full max-w-md bg-white border border-[#E5E7EB] rounded-3xl p-6 sm:p-8 shadow-sm">
-          <div className="flex items-center justify-between mb-6">
+      <div className="min-h-screen bg-[#FAFBFD] flex flex-col items-center justify-center p-4 sm:p-5 font-sans">
+        <div className="w-full max-w-md bg-white border border-[#E5E7EB] rounded-3xl p-5 sm:p-7 shadow-sm">
+          <div className="flex items-center justify-between mb-4">
             <BrandLogo size="sm" />
             <span className="text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-[#FDF2F7] text-[#ED1E79]">
               Portal Negocios
             </span>
           </div>
 
-          <h1 className="text-2xl font-black text-[#1E1E24] tracking-tight mb-1.5">
+          <h1 className="text-xl sm:text-2xl font-black text-[#1E1E24] tracking-tight mb-1">
             Ingresa a tu Panel de Marca
           </h1>
-          <p className="text-sm text-[#52525B] mb-6">
-            Revisa tus campañas activas, elige creadores ideales y aprueba tus videos en un solo lugar.
+          <p className="text-xs sm:text-sm text-[#52525B] mb-4">
+            Gestiona tus campañas, elige creadores ideales y aprueba tus videos.
           </p>
 
+          {/* Visible register CTA above the fold */}
+          <div className="mb-4 px-3.5 py-2.5 rounded-2xl bg-[#FDF2F7] border border-[#ED1E79]/25 flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-[#1E1E24]">
+              ¿Aún no tienes cuenta?
+            </span>
+            <button
+              type="button"
+              onClick={() => navigate('/create-campaign')}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#ED1E79] text-white text-xs font-bold shrink-0 cursor-pointer hover:bg-[#D41669]"
+            >
+              <span>Crear campaña</span>
+              <ArrowRight size={13} />
+            </button>
+          </div>
+
           {creatorAccount && (
-            <div className="mb-5 p-3.5 rounded-2xl bg-[#F5EFFA] border border-[#5C2483]/20 flex items-center justify-between gap-3">
+            <div className="mb-4 p-3 rounded-2xl bg-[#F5EFFA] border border-[#5C2483]/20 flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-xs font-bold text-[#5C2483]">Sesión activa como Creador</p>
                 <p className="text-[11px] text-[#52525B] truncate">@{creatorAccount.handle}</p>
@@ -426,7 +444,7 @@ export default function BusinessPortal() {
             </div>
           )}
 
-          <div className="space-y-4">
+          <div className="space-y-3">
             <GoogleSignInButton
               intent="business-portal"
               label="Entrar con Google"
@@ -439,7 +457,7 @@ export default function BusinessPortal() {
                   ¡Hola, {googleWelcome.name}!
                 </p>
                 <p className="text-[11px] text-[#52525B]">
-                  Aún no encontramos campañas con <strong>{googleWelcome.email}</strong>. Crea tu primera campaña en 2 minutos o busca abajo con tu WhatsApp.
+                  Aún no encontramos campañas con <strong>{googleWelcome.email}</strong>. Crea tu primera campaña en 2 minutos o busca abajo con tu correo o WhatsApp.
                 </p>
                 <button
                   type="button"
@@ -453,19 +471,20 @@ export default function BusinessPortal() {
 
             <form onSubmit={handleQuickLogin} className="space-y-3">
               <div>
-                <label htmlFor="business-login-whatsapp" className="block text-xs font-bold text-[#1E1E24] mb-1">
-                  WhatsApp de tu negocio
+                <label htmlFor="business-login-identifier" className="block text-xs font-bold text-[#1E1E24] mb-1">
+                  Correo electrónico o WhatsApp
                 </label>
                 <div className="relative">
-                  <Phone size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#71717A]" />
+                  <Mail size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#71717A]" />
                   <input
-                    id="business-login-whatsapp"
-                    name="whatsapp"
-                    type="tel"
-                    value={loginWhatsapp}
-                    onChange={(e) => setLoginWhatsapp(e.target.value)}
-                    placeholder="+51 984 123 456"
-                    className="w-full pl-10 pr-4 py-3 rounded-2xl border border-[#E5E7EB] bg-[#F7F7F9] text-sm text-[#1E1E24] focus:outline-none focus:ring-2 focus:ring-[#ED1E79]/20 focus:border-[#ED1E79]"
+                    id="business-login-identifier"
+                    name="identifier"
+                    type="text"
+                    autoComplete="username"
+                    value={loginIdentifier}
+                    onChange={(e) => setLoginIdentifier(e.target.value)}
+                    placeholder="hola@tunegocio.com o 984 123 456"
+                    className="w-full pl-10 pr-4 py-2.5 rounded-2xl border border-[#E5E7EB] bg-[#F7F7F9] text-sm text-[#1E1E24] focus:outline-none focus:ring-2 focus:ring-[#ED1E79]/20 focus:border-[#ED1E79]"
                   />
                 </div>
               </div>
@@ -484,7 +503,7 @@ export default function BusinessPortal() {
                     value={loginPassword}
                     onChange={(e) => setLoginPassword(e.target.value)}
                     placeholder="Tu contraseña"
-                    className="w-full pl-10 pr-11 py-3 rounded-2xl border border-[#E5E7EB] bg-[#F7F7F9] text-sm text-[#1E1E24] focus:outline-none focus:ring-2 focus:ring-[#ED1E79]/20 focus:border-[#ED1E79]"
+                    className="w-full pl-10 pr-11 py-2.5 rounded-2xl border border-[#E5E7EB] bg-[#F7F7F9] text-sm text-[#1E1E24] focus:outline-none focus:ring-2 focus:ring-[#ED1E79]/20 focus:border-[#ED1E79]"
                   />
                   <button
                     type="button"
@@ -502,22 +521,15 @@ export default function BusinessPortal() {
               <button
                 type="submit"
                 disabled={checkingLogin}
-                className="w-full min-h-[44px] py-3 rounded-full bg-[#ED1E79] hover:bg-[#D41669] text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
+                className="w-full min-h-[44px] py-2.5 rounded-full bg-[#ED1E79] hover:bg-[#D41669] text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
               >
-                <span>{checkingLogin ? 'Buscando...' : 'Entrar a mi panel'}</span>
+                <span>{checkingLogin ? 'Ingresando...' : 'Entrar a mi panel'}</span>
                 <ArrowRight size={15} />
               </button>
             </form>
           </div>
 
-          <div className="mt-6 pt-5 border-t border-[#E5E7EB] flex flex-col gap-2.5 text-center">
-            <button
-              type="button"
-              onClick={() => navigate('/create-campaign')}
-              className="w-full min-h-[44px] py-2.5 rounded-full border border-[#ED1E79]/30 bg-[#FDF2F7] text-[#ED1E79] text-xs font-extrabold hover:bg-[#FCE7F1] transition-colors cursor-pointer"
-            >
-              ¿Eres nuevo? Crear mi primera campaña
-            </button>
+          <div className="mt-4 pt-3 border-t border-[#E5E7EB] text-center">
             <button
               type="button"
               onClick={() => navigate('/')}

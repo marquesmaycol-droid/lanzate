@@ -9,8 +9,7 @@ import {
   CheckCircle2,
   Clock,
   ArrowRight,
-  AtSign,
-  Phone,
+  Mail,
   Video,
   Lock,
   ExternalLink,
@@ -76,8 +75,7 @@ export default function CreatorPortal() {
   const [actionNotice, setActionNotice] = useState<string | null>(null);
 
   // Inline login state when entering /creador directly
-  const [loginHandle, setLoginHandle] = useState('');
-  const [loginWhatsapp, setLoginWhatsapp] = useState('');
+  const [loginIdentifier, setLoginIdentifier] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
@@ -118,7 +116,7 @@ export default function CreatorPortal() {
         setLoginError(
           err?.name === 'AbortError'
             ? 'La conexión tardó demasiado. Intenta nuevamente.'
-            : 'No pudimos consultar tu perfil. Intenta con tu @usuario o WhatsApp.'
+            : 'No pudimos consultar tu perfil. Intenta con tu correo electrónico o WhatsApp.'
         );
       } finally {
         setCheckingLogin(false);
@@ -275,11 +273,12 @@ export default function CreatorPortal() {
 
   const handleQuickLogin = async (e: FormEvent) => {
     e.preventDefault();
-    const cleanHandle = loginHandle.replace(/^@/, '').trim().toLowerCase();
-    const phoneKey = normalizePhone(loginWhatsapp);
+    const rawId = loginIdentifier.trim();
+    const isEmail = rawId.includes('@') && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawId);
+    const phoneKey = !rawId.startsWith('@') ? normalizePhone(rawId) : '';
 
-    if (!cleanHandle && phoneKey.length < 6) {
-      setLoginError('Ingresa tu @usuario o WhatsApp para encontrar tu perfil.');
+    if (!isEmail && phoneKey.length < 6) {
+      setLoginError('Ingresa un correo electrónico válido o número de WhatsApp.');
       return;
     }
     if (!loginPassword.trim()) {
@@ -298,8 +297,7 @@ export default function CreatorPortal() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           role: 'influencer',
-          handle: cleanHandle,
-          whatsapp: loginWhatsapp,
+          identifier: rawId,
           password: loginPassword,
         }),
       });
@@ -311,13 +309,13 @@ export default function CreatorPortal() {
       const match = json?.data || null;
 
       if (!match) {
-        setLoginError('No encontramos un perfil con esos datos todavía.');
+        setLoginError('No encontramos un perfil con ese correo o WhatsApp todavía.');
       } else {
         foundAccount = true;
         setCreatorAccount({
           ...match,
           token: json.token,
-          ...(phoneKey.length >= 6 ? { whatsapp: loginWhatsapp.trim() } : {}),
+          ...(isEmail ? { email: rawId.toLowerCase() } : { whatsapp: rawId }),
         });
       }
     } catch (err: any) {
@@ -337,24 +335,39 @@ export default function CreatorPortal() {
   // Portal Gate if no Creator Session
   if (!creatorAccount) {
     return (
-      <div className="min-h-screen bg-[#FAFBFD] flex flex-col items-center justify-center p-5 font-sans">
-        <div className="w-full max-w-md bg-white border border-[#E5E7EB] rounded-3xl p-6 sm:p-8 shadow-sm">
-          <div className="flex items-center justify-between mb-6">
+      <div className="min-h-screen bg-[#FAFBFD] flex flex-col items-center justify-center p-4 sm:p-5 font-sans">
+        <div className="w-full max-w-md bg-white border border-[#E5E7EB] rounded-3xl p-5 sm:p-7 shadow-sm">
+          <div className="flex items-center justify-between mb-4">
             <BrandLogo size="sm" />
             <span className="text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-[#F5EFFA] text-[#5C2483]">
               Portal Creadores
             </span>
           </div>
 
-          <h1 className="text-2xl font-black text-[#1E1E24] tracking-tight mb-1.5">
+          <h1 className="text-xl sm:text-2xl font-black text-[#1E1E24] tracking-tight mb-1">
             Ingresa a tu Panel de Creador
           </h1>
-          <p className="text-sm text-[#52525B] mb-6">
-            Descubre marcas de tu ciudad buscando videos, postula en 1 toque y revisa tus cobros protegidos.
+          <p className="text-xs sm:text-sm text-[#52525B] mb-4">
+            Postula a marcas de tu ciudad y revisa tus cobros protegidos.
           </p>
 
+          {/* Visible register CTA above the fold */}
+          <div className="mb-4 px-3.5 py-2.5 rounded-2xl bg-[#F5EFFA] border border-[#5C2483]/25 flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-[#1E1E24]">
+              ¿Aún no tienes cuenta?
+            </span>
+            <button
+              type="button"
+              onClick={() => setIsRegisterOpen(true)}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#5C2483] text-white text-xs font-bold shrink-0 cursor-pointer hover:bg-[#4A1C6B]"
+            >
+              <span>Registrarme gratis</span>
+              <ArrowRight size={13} />
+            </button>
+          </div>
+
           {businessAccount && (
-            <div className="mb-5 p-3.5 rounded-2xl bg-[#FDF2F7] border border-[#ED1E79]/20 flex items-center justify-between gap-3">
+            <div className="mb-4 p-3 rounded-2xl bg-[#FDF2F7] border border-[#ED1E79]/20 flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-xs font-bold text-[#ED1E79]">Sesión activa como Marca</p>
                 <p className="text-[11px] text-[#52525B] truncate">{businessAccount.brandName}</p>
@@ -369,7 +382,7 @@ export default function CreatorPortal() {
             </div>
           )}
 
-          <div className="space-y-4">
+          <div className="space-y-3">
             <GoogleSignInButton
               intent="creator-portal"
               label="Entrar con Google"
@@ -396,37 +409,20 @@ export default function CreatorPortal() {
 
             <form onSubmit={handleQuickLogin} className="space-y-3">
               <div>
-                <label htmlFor="creator-login-handle" className="block text-xs font-bold text-[#1E1E24] mb-1">
-                  Tu @usuario de TikTok o Instagram
+                <label htmlFor="creator-login-identifier" className="block text-xs font-bold text-[#1E1E24] mb-1">
+                  Correo electrónico o WhatsApp
                 </label>
                 <div className="relative">
-                  <AtSign size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#71717A]" />
+                  <Mail size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#71717A]" />
                   <input
-                    id="creator-login-handle"
-                    name="handle"
+                    id="creator-login-identifier"
+                    name="identifier"
                     type="text"
-                    value={loginHandle}
-                    onChange={(e) => setLoginHandle(e.target.value)}
-                    placeholder="camilafoodie"
-                    className="w-full pl-10 pr-4 py-3 rounded-2xl border border-[#E5E7EB] bg-[#F7F7F9] text-sm text-[#1E1E24] focus:outline-none focus:ring-2 focus:ring-[#5C2483]/20 focus:border-[#5C2483]"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label htmlFor="creator-login-whatsapp" className="block text-xs font-bold text-[#1E1E24] mb-1">
-                  O tu WhatsApp
-                </label>
-                <div className="relative">
-                  <Phone size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#71717A]" />
-                  <input
-                    id="creator-login-whatsapp"
-                    name="whatsapp"
-                    type="tel"
-                    value={loginWhatsapp}
-                    onChange={(e) => setLoginWhatsapp(e.target.value)}
-                    placeholder="+51 984 123 456"
-                    className="w-full pl-10 pr-4 py-3 rounded-2xl border border-[#E5E7EB] bg-[#F7F7F9] text-sm text-[#1E1E24] focus:outline-none focus:ring-2 focus:ring-[#5C2483]/20 focus:border-[#5C2483]"
+                    autoComplete="username"
+                    value={loginIdentifier}
+                    onChange={(e) => setLoginIdentifier(e.target.value)}
+                    placeholder="tu@correo.com o 984 123 456"
+                    className="w-full pl-10 pr-4 py-2.5 rounded-2xl border border-[#E5E7EB] bg-[#F7F7F9] text-sm text-[#1E1E24] focus:outline-none focus:ring-2 focus:ring-[#5C2483]/20 focus:border-[#5C2483]"
                   />
                 </div>
               </div>
@@ -445,7 +441,7 @@ export default function CreatorPortal() {
                     value={loginPassword}
                     onChange={(e) => setLoginPassword(e.target.value)}
                     placeholder="Tu contraseña"
-                    className="w-full pl-10 pr-11 py-3 rounded-2xl border border-[#E5E7EB] bg-[#F7F7F9] text-sm text-[#1E1E24] focus:outline-none focus:ring-2 focus:ring-[#5C2483]/20 focus:border-[#5C2483]"
+                    className="w-full pl-10 pr-11 py-2.5 rounded-2xl border border-[#E5E7EB] bg-[#F7F7F9] text-sm text-[#1E1E24] focus:outline-none focus:ring-2 focus:ring-[#5C2483]/20 focus:border-[#5C2483]"
                   />
                   <button
                     type="button"
@@ -463,22 +459,15 @@ export default function CreatorPortal() {
               <button
                 type="submit"
                 disabled={checkingLogin}
-                className="w-full min-h-[44px] py-3 rounded-full bg-[#5C2483] hover:bg-[#4A1C6B] text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
+                className="w-full min-h-[44px] py-2.5 rounded-full bg-[#5C2483] hover:bg-[#4A1C6B] text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
               >
-                <span>{checkingLogin ? 'Buscando...' : 'Entrar a mi panel'}</span>
+                <span>{checkingLogin ? 'Ingresando...' : 'Entrar a mi panel'}</span>
                 <ArrowRight size={15} />
               </button>
             </form>
           </div>
 
-          <div className="mt-6 pt-5 border-t border-[#E5E7EB] flex flex-col gap-2.5 text-center">
-            <button
-              type="button"
-              onClick={() => setIsRegisterOpen(true)}
-              className="w-full min-h-[44px] py-2.5 rounded-full border border-[#5C2483]/30 bg-[#F5EFFA] text-[#5C2483] text-xs font-extrabold hover:bg-[#ECE0F7] transition-colors cursor-pointer"
-            >
-              ¿Nuevo creador? Registrarme gratis
-            </button>
+          <div className="mt-4 pt-3 border-t border-[#E5E7EB] text-center">
             <button
               type="button"
               onClick={() => navigate('/')}
