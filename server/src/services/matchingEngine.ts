@@ -1,4 +1,5 @@
 import { Campaign, Profile } from '../../../src/shared/types/index.js';
+import { buildDisplayAlias } from '../lib/privacy.js';
 
 const MATCHING_WEIGHTS = {
   awareness: { audience: 40, engagement: 15, portfolio: 10, location: 10, category: 10, budget: 15 },
@@ -42,34 +43,45 @@ function normalizeProfile(raw: any): Profile {
 
   const socialAccounts =
     Array.isArray(raw.social_accounts) && raw.social_accounts.length > 0
-      ? raw.social_accounts
+      ? raw.social_accounts.map((acc: any) => ({
+          ...acc,
+          handle: raw.identityProtected ? '' : acc.handle || '',
+        }))
       : fallbackPlatforms.map((platform) => ({
           platform,
-          handle: raw.handle || 'creador',
+          handle: raw.identityProtected ? '' : raw.handle || '',
           followers: Number(raw.followersNum || 10000),
           engagement_rate: Number(raw.engagement || 4.8),
         }));
 
+  const alias = raw.displayAlias || raw.display_alias || buildDisplayAlias(raw.name, raw.id);
+  const avatar = raw.avatarUrl || raw.avatar_url || raw.image || '';
+  const portfolioVideos = Array.isArray(raw.portfolioVideos)
+    ? raw.portfolioVideos
+    : Array.isArray(raw.portfolio_videos)
+      ? raw.portfolio_videos
+      : [];
+
+  const unlocked = raw.identityProtected === false;
   return {
     id: String(raw.id || ''),
-    user_id: String(raw.user_id || raw.handle || raw.id || 'creator'),
-    headline: raw.headline || raw.name || `@${raw.handle || 'creador'}`,
+    user_id: unlocked ? String(raw.handle || raw.id || 'creator') : alias,
+    headline: unlocked ? String(raw.name || alias) : alias,
+    displayAlias: alias,
+    identityProtected: !unlocked,
     bio: raw.bio || `Creador de ${niches[0]} en ${normalizedLocation.city}.`,
     location: normalizedLocation,
     niches,
     tags: Array.isArray(raw.tags) ? raw.tags : niches,
     social_accounts: socialAccounts,
     portfolio: Array.isArray(raw.portfolio) ? raw.portfolio : [],
+    portfolioVideos,
     price_per_publication: Number(raw.price_per_publication || raw.priceMin || 150),
     rating: Number(raw.rating || 4.9),
     reviews_count: Number(raw.reviews_count ?? 0),
     campaigns_completed: Number(raw.campaigns_completed ?? raw.campaigns ?? 0),
     verified: Boolean(raw.verified ?? raw.isVerifiedUser ?? true),
-    photos: Array.isArray(raw.photos)
-      ? raw.photos
-      : raw.image
-        ? [raw.image]
-        : [],
+    photos: Array.isArray(raw.photos) && raw.photos.length > 0 ? raw.photos : avatar ? [avatar] : [],
   };
 }
 

@@ -1,10 +1,18 @@
 import { v4 as uuidv4 } from 'uuid';
 import { memoryDB } from '../db/memoryDB.js';
+import { buildDisplayAlias, maskContactLeaks } from '../lib/privacy.js';
 
 export interface CreatorLeadInput {
   id?: string;
   name: string;
   handle: string;
+  displayAlias?: string;
+  bio?: string;
+  avatarUrl?: string;
+  portfolioVideos?: string[];
+  socialUrl?: string;
+  payoutMethod?: string;
+  payoutAccount?: string;
   email?: string;
   whatsapp?: string;
   password_hash?: string;
@@ -81,10 +89,25 @@ async function supabaseFetch<T = any>(
 }
 
 function fromCreatorRow(row: any): any {
+  const id = row.id;
+  const avatarUrl = row.avatar_url || row.avatarUrl || row.image || '';
+  const portfolioVideos = Array.isArray(row.portfolio_videos)
+    ? row.portfolio_videos
+    : Array.isArray(row.portfolioVideos)
+      ? row.portfolioVideos
+      : [];
+
   return {
-    id: row.id,
+    id,
     name: row.name,
     handle: row.handle,
+    displayAlias: row.display_alias || row.displayAlias || buildDisplayAlias(row.name, id),
+    bio: row.bio || '',
+    avatarUrl,
+    portfolioVideos,
+    socialUrl: row.social_url || row.socialUrl || '',
+    payoutMethod: row.payout_method || row.payoutMethod || '',
+    payoutAccount: row.payout_account || row.payoutAccount || '',
     email: row.email,
     whatsapp: row.whatsapp,
     password_hash: row.password_hash || undefined,
@@ -92,12 +115,14 @@ function fromCreatorRow(row: any): any {
     specialty: row.specialty,
     platforms: Array.isArray(row.platforms) ? row.platforms : [],
     followers: row.followers,
-    followersNum: row.followers_num,
-    priceRange: row.price_range,
-    priceMin: row.price_min,
-    priceMax: row.price_max,
-    leadStatus: row.lead_status,
-    createdAt: row.created_at,
+    followersNum: row.followers_num ?? row.followersNum,
+    priceRange: row.price_range ?? row.priceRange,
+    priceMin: row.price_min ?? row.priceMin,
+    priceMax: row.price_max ?? row.priceMax,
+    engagement: row.engagement,
+    rating: row.rating,
+    leadStatus: row.lead_status ?? row.leadStatus,
+    createdAt: row.created_at ?? row.createdAt,
   };
 }
 
@@ -128,10 +153,59 @@ export function stripPasswordHash<T extends Record<string, any>>(record: T): Omi
   return rest;
 }
 
+/**
+ * Safe representation for the authenticated creator owner only (includes private contact/payout/social fields, never password_hash).
+ */
+export function sanitizeCreatorSelf(creator: any): any {
+  if (!creator) return creator;
+  const normalized = fromCreatorRow(creator);
+  return stripPasswordHash(normalized);
+}
+
+/**
+ * Incognito representation for public / brand views before verified escrow payment.
+ * Never exposes full name, @handle, WhatsApp, email, socialUrl, payoutMethod or payoutAccount.
+ */
 export function sanitizeCreatorPublic(creator: any): any {
   if (!creator) return creator;
-  const { whatsapp: _w, email: _e, password_hash: _ph, ...safe } = creator;
-  return safe;
+  const n = fromCreatorRow(creator);
+  return {
+    id: n.id,
+    displayAlias: n.displayAlias || buildDisplayAlias(n.name, n.id),
+    bio: n.bio || '',
+    avatarUrl: n.avatarUrl || '',
+    portfolioVideos: Array.isArray(n.portfolioVideos) ? n.portfolioVideos : [],
+    identityProtected: true,
+    location: n.location,
+    specialty: n.specialty,
+    platforms: Array.isArray(n.platforms) ? n.platforms : [],
+    followers: n.followers,
+    followersNum: n.followersNum,
+    priceRange: n.priceRange,
+    priceMin: n.priceMin,
+    priceMax: n.priceMax,
+    engagement: n.engagement ?? 4.8,
+    rating: n.rating ?? 4.9,
+    leadStatus: n.leadStatus,
+    createdAt: n.createdAt,
+  };
+}
+
+/**
+ * Unlocked representation for a specific brand that has verified/released escrow with this creator.
+ * Reveals real name, @handle, socialUrl and removes photo blur (`identityProtected: false`),
+ * while still protecting private payout/WhatsApp/email data.
+ */
+export function sanitizeCreatorUnlockedForBrand(creator: any): any {
+  if (!creator) return creator;
+  const n = fromCreatorRow(creator);
+  return {
+    ...sanitizeCreatorPublic(n),
+    name: n.name,
+    handle: n.handle,
+    socialUrl: n.socialUrl || '',
+    identityProtected: false,
+  };
 }
 
 export function sanitizeCampaignPublic(campaign: any): any {
@@ -140,10 +214,14 @@ export function sanitizeCampaignPublic(campaign: any): any {
     contact_whatsapp: _cw,
     contact_email: _ce,
     password_hash: _ph,
-    notes: _n,
+    brand_social: _bs,
+    notes,
     ...safe
   } = campaign;
-  return safe;
+  return {
+    ...safe,
+    notes: maskContactLeaks(notes),
+  };
 }
 
 function normalizePhone9(val?: string): string {
@@ -165,7 +243,7 @@ export const leadsRepository = {
     }
 
     const db = memoryDB.get();
-    return Array.isArray(db.profiles) ? db.profiles : [];
+    return Array.isArray(db.profiles) ? db.profiles.map(fromCreatorRow) : [];
   },
 
   async getCreatorById(id: string): Promise<any | undefined> {
@@ -177,7 +255,8 @@ export const leadsRepository = {
     }
 
     const db = memoryDB.get();
-    return (Array.isArray(db.profiles) ? db.profiles : []).find((p: any) => p.id === id);
+    const match = (Array.isArray(db.profiles) ? db.profiles : []).find((p: any) => p.id === id);
+    return match ? fromCreatorRow(match) : undefined;
   },
 
   async findDuplicateCreator(input: {
@@ -223,8 +302,19 @@ export const leadsRepository = {
   async updateCreator(id: string, input: Partial<CreatorLeadInput>): Promise<any | undefined> {
     if (getSupabaseConfig()) {
       const updatePayload: Record<string, any> = {};
-      if (input.name !== undefined) updatePayload.name = input.name;
+      if (input.name !== undefined) {
+        updatePayload.name = input.name;
+        updatePayload.display_alias = input.displayAlias || buildDisplayAlias(input.name, id);
+      } else if (input.displayAlias !== undefined) {
+        updatePayload.display_alias = input.displayAlias;
+      }
       if (input.handle !== undefined) updatePayload.handle = input.handle;
+      if (input.bio !== undefined) updatePayload.bio = input.bio;
+      if (input.avatarUrl !== undefined) updatePayload.avatar_url = input.avatarUrl || null;
+      if (input.portfolioVideos !== undefined) updatePayload.portfolio_videos = input.portfolioVideos;
+      if (input.socialUrl !== undefined) updatePayload.social_url = input.socialUrl || null;
+      if (input.payoutMethod !== undefined) updatePayload.payout_method = input.payoutMethod || null;
+      if (input.payoutAccount !== undefined) updatePayload.payout_account = input.payoutAccount || null;
       if (input.email !== undefined) updatePayload.email = input.email || null;
       if (input.whatsapp !== undefined) updatePayload.whatsapp = input.whatsapp || null;
       if (input.password_hash !== undefined) updatePayload.password_hash = input.password_hash;
@@ -245,27 +335,43 @@ export const leadsRepository = {
           body: JSON.stringify(updatePayload),
         }
       );
-      return updated?.[0] ? stripPasswordHash(fromCreatorRow(updated[0])) : undefined;
+      return updated?.[0] ? sanitizeCreatorSelf(updated[0]) : undefined;
     }
 
     const db = memoryDB.get();
     if (!Array.isArray(db.profiles)) return undefined;
     const idx = db.profiles.findIndex((p: any) => p.id === id);
     if (idx === -1) return undefined;
-    db.profiles[idx] = { ...db.profiles[idx], ...input, id };
+    const nextName = input.name ?? db.profiles[idx].name;
+    db.profiles[idx] = {
+      ...db.profiles[idx],
+      ...input,
+      id,
+      displayAlias:
+        input.displayAlias ||
+        (input.name ? buildDisplayAlias(nextName, id) : db.profiles[idx].displayAlias || buildDisplayAlias(nextName, id)),
+    };
     memoryDB.save();
-    return stripPasswordHash(db.profiles[idx]);
+    return sanitizeCreatorSelf(db.profiles[idx]);
   },
 
   async saveCreator(input: CreatorLeadInput): Promise<any> {
     const now = new Date().toISOString();
     const id = input.id || uuidv4();
+    const displayAlias = input.displayAlias || buildDisplayAlias(input.name, id);
 
     if (getSupabaseConfig()) {
       const rowPayload = {
         id,
         name: input.name,
         handle: input.handle,
+        display_alias: displayAlias,
+        bio: input.bio || null,
+        avatar_url: input.avatarUrl || null,
+        portfolio_videos: Array.isArray(input.portfolioVideos) ? input.portfolioVideos : [],
+        social_url: input.socialUrl || null,
+        payout_method: input.payoutMethod || null,
+        payout_account: input.payoutAccount || null,
         email: input.email || null,
         whatsapp: input.whatsapp || null,
         password_hash: input.password_hash || null,
@@ -286,8 +392,8 @@ export const leadsRepository = {
         headers: { Prefer: 'return=representation' },
         body: JSON.stringify(rowPayload),
       });
-      return stripPasswordHash(
-        inserted?.[0] ? fromCreatorRow(inserted[0]) : { ...input, id, createdAt: now }
+      return sanitizeCreatorSelf(
+        inserted?.[0] ? inserted[0] : { ...input, id, displayAlias, createdAt: now }
       );
     }
 
@@ -296,13 +402,20 @@ export const leadsRepository = {
     const record = {
       ...input,
       id,
+      displayAlias,
+      bio: input.bio || '',
+      avatarUrl: input.avatarUrl || '',
+      portfolioVideos: Array.isArray(input.portfolioVideos) ? input.portfolioVideos : [],
+      socialUrl: input.socialUrl || '',
+      payoutMethod: input.payoutMethod || '',
+      payoutAccount: input.payoutAccount || '',
       leadStatus: 'pending_manual',
       source: 'web_form',
       createdAt: now,
     };
     db.profiles.unshift(record);
     memoryDB.save();
-    return stripPasswordHash(record);
+    return sanitizeCreatorSelf(record);
   },
 
   async listCampaigns(): Promise<any[]> {
@@ -422,13 +535,42 @@ export const leadsRepository = {
     });
   },
 
+  async updateBusinessPasswordByEmail(email: string, passwordHash: string): Promise<boolean> {
+    const emailKey = (email || '').trim().toLowerCase();
+    if (!emailKey) return false;
+
+    if (getSupabaseConfig()) {
+      const matches = await this.lookupBusinessCampaigns({ email: emailKey });
+      if (matches.length === 0) return false;
+      const ids = matches.map((m: any) => encodeURIComponent(m.id)).join(',');
+      await supabaseFetch<any[]>(`campaign_leads?id=in.(${ids})`, {
+        method: 'PATCH',
+        headers: { Prefer: 'return=representation' },
+        body: JSON.stringify({ password_hash: passwordHash }),
+      });
+      return true;
+    }
+
+    const db = memoryDB.get();
+    if (!Array.isArray(db.campaigns)) return false;
+    let updated = false;
+    db.campaigns.forEach((c: any) => {
+      if (String(c.contact_email || '').trim().toLowerCase() === emailKey) {
+        c.password_hash = passwordHash;
+        updated = true;
+      }
+    });
+    if (updated) memoryDB.save();
+    return updated;
+  },
+
   async getAllLeads() {
     const [creators, campaigns] = await Promise.all([
       this.listCreators(),
       this.listCampaigns(),
     ]);
     return {
-      creators: creators.map(stripPasswordHash),
+      creators: creators.map(sanitizeCreatorSelf),
       campaigns: campaigns.map(stripPasswordHash),
       totals: {
         creators: creators.length,

@@ -18,6 +18,7 @@ import {
 import { UserRole, useAppStore } from '@entities/store';
 import BrandLogo from '@shared/ui/BrandLogo';
 import GoogleSignInButton from '@shared/ui/GoogleSignInButton';
+import ForgotPasswordBox from '@features/auth/ForgotPasswordBox';
 import { fetchWithTimeout } from '@shared/lib/fetchWithTimeout';
 
 interface AuthModalProps {
@@ -48,6 +49,7 @@ export default function AuthModal({
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [forgotMode, setForgotMode] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [foundCampaigns, setFoundCampaigns] = useState<any[] | null>(null);
@@ -60,6 +62,7 @@ export default function AuthModal({
     setTab(storeRole);
     setPassword('');
     setShowPassword(false);
+    setForgotMode(false);
     setError(null);
     setFoundCampaigns(null);
     setFoundCreator(null);
@@ -167,6 +170,7 @@ export default function AuthModal({
     setTab(next);
     setPassword('');
     setShowPassword(false);
+    setForgotMode(false);
     setError(null);
     setFoundCampaigns(null);
     setFoundCreator(null);
@@ -440,6 +444,14 @@ export default function AuthModal({
                     </button>
                   </div>
                 </div>
+              ) : forgotMode ? (
+                <ForgotPasswordBox
+                  role={tab}
+                  onBack={() => {
+                    setForgotMode(false);
+                    setError(null);
+                  }}
+                />
               ) : (
                 /* Login Form */
                 <form onSubmit={handleLogin} className="space-y-3">
@@ -512,9 +524,23 @@ export default function AuthModal({
                   </div>
 
                   <div>
-                    <label htmlFor="auth-password" className="block text-xs font-bold text-[#1E1E24] mb-1">
-                      Contraseña
-                    </label>
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <label htmlFor="auth-password" className="block text-xs font-bold text-[#1E1E24]">
+                        Contraseña
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setError(null);
+                          setForgotMode(true);
+                        }}
+                        className={`text-[11px] font-bold hover:underline cursor-pointer ${
+                          isEntrepreneur ? 'text-[#ED1E79]' : 'text-[#5C2483]'
+                        }`}
+                      >
+                        ¿Olvidaste tu contraseña?
+                      </button>
+                    </div>
                     <div className="relative">
                       <Lock
                         size={16}

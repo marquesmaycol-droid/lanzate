@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Heart, ChevronLeft, ChevronRight, Star, Award } from 'lucide-react';
+import { Heart, ChevronLeft, ChevronRight, Star, Award, Lock } from 'lucide-react';
 import { MatchResult } from '@shared/types';
 
 interface CreatorCardProps {
@@ -26,10 +26,12 @@ export default function CreatorCard({
 }: CreatorCardProps) {
   const p = match.profile as any;
   const mainPlatform = p.social_accounts?.[0] ?? {
-    platform: p.platforms?.[0] || 'Instagram',
-    handle: p.handle || 'creador',
+    platform: p.platforms?.[0] || 'TikTok',
+    handle: '',
     followers: p.followersNum || 0,
   };
+  const identityProtected = p.identityProtected !== false;
+  const displayTitle = p.displayAlias || p.headline || 'Creador verificado';
   const basePrice = p.price_per_publication || p.priceMin || 150;
   const finalPrice = igvEnabled ? Math.round(basePrice * 1.18) : basePrice;
 
@@ -37,11 +39,13 @@ export default function CreatorCard({
   const photos =
     p.photos && p.photos.length > 0
       ? p.photos
-      : p.image
-        ? [p.image]
-        : [
-            'https://images.unsplash.com/photo-1524250502761-1ac6f2e30d43?q=80&w=200&auto=format&fit=crop',
-          ];
+      : p.avatarUrl
+        ? [p.avatarUrl]
+        : p.image
+          ? [p.image]
+          : [
+              'https://images.unsplash.com/photo-1524250502761-1ac6f2e30d43?q=80&w=200&auto=format&fit=crop',
+            ];
 
   const formatNumber = (num: number) => {
     if (num >= 1000000) return (num / 1000000).toFixed(1) + 'M';
@@ -63,8 +67,10 @@ export default function CreatorCard({
       <div className="relative w-full aspect-[3/4] bg-[#F7F7F9] overflow-hidden">
         <img
           src={photos[currentPhoto]}
-          alt={p.headline || p.name || `@${mainPlatform?.handle || 'creador'}`}
-          className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+          alt={displayTitle}
+          className={`absolute inset-0 w-full h-full object-cover transition-transform duration-500 ${
+            identityProtected ? 'blur-md scale-110' : 'group-hover:scale-105'
+          }`}
         />
 
         {/* Gradients */}
@@ -73,6 +79,12 @@ export default function CreatorCard({
 
         {/* Badges Top Left */}
         <div className="absolute top-3 left-3 flex flex-col gap-1.5">
+          {identityProtected && (
+            <span className="bg-black/60 backdrop-blur-sm text-white text-[10px] font-bold px-2.5 py-1 rounded-md tracking-wide shadow-xs flex items-center gap-1">
+              <Lock className="w-3 h-3" />
+              Identidad protegida
+            </span>
+          )}
           {isFavorite ? (
             <span className="bg-[#ED1E79] text-white text-[10px] font-bold px-2.5 py-1 rounded-md uppercase tracking-wider shadow-sm flex items-center gap-1">
               <Heart className="w-3 h-3 fill-white" />
@@ -151,10 +163,10 @@ export default function CreatorCard({
         </h3>
 
         <div className="flex items-center justify-between mb-2">
-          <div className="text-[13px] text-[#52525B] truncate mr-2 inline-flex items-center gap-1">
-            <span>@{mainPlatform?.handle || p.user_id?.substring(0, 6)}</span>
+          <div className="text-[13px] text-[#52525B] truncate mr-2 inline-flex items-center gap-1 font-semibold">
+            <span className="truncate text-[#5C2483]">{displayTitle}</span>
             <span>·</span>
-            <span className="text-[#1E1E24] font-semibold inline-flex items-center gap-0.5">
+            <span className="text-[#1E1E24] font-semibold inline-flex items-center gap-0.5 shrink-0">
               <Star className="w-3 h-3 fill-[#F59E0B] text-[#F59E0B]" />
               {p.rating}
             </span>

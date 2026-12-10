@@ -64,6 +64,7 @@ export default function InfluencerRegisterForm({
 }: InfluencerRegisterFormProps) {
   const navigate = useNavigate();
   const googleUser = useAppStore((s) => s.googleUser);
+  const creatorAccount = useAppStore((s) => s.creatorAccount);
   const setCreatorAccount = useAppStore((s) => s.setCreatorAccount);
   const setAuthTransitioning = useAppStore((s) => s.setAuthTransitioning);
   const isEditMode = Boolean(initialCreator?.id);
@@ -241,21 +242,26 @@ export default function InfluencerRegisterForm({
       followersNum: Number(formData.followersCount),
       specialty: formData.specialty,
       platforms: [formData.platform],
-      image: PRESET_AVATAR,
+      avatarUrl: initialCreator?.avatarUrl || '',
       thumbnails: [],
       isVerifiedUser: true,
     };
 
-    let savedCreator = newCreatorProfile;
+    let savedCreator: any = newCreatorProfile;
     try {
       const endpoint = isEditMode
         ? `/api/creators/${encodeURIComponent(initialCreator!.id)}`
         : '/api/register-creator';
       const method = isEditMode ? 'PUT' : 'POST';
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      const authToken = creatorAccount?.token || initialCreator?.token;
+      if (isEditMode && authToken) {
+        headers['Authorization'] = `Bearer ${authToken}`;
+      }
 
       const res = await fetch(endpoint, {
         method,
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           creator: {
             ...newCreatorProfile,
@@ -295,9 +301,17 @@ export default function InfluencerRegisterForm({
       }
 
       setCreatorAccount({
+        ...(creatorAccount || {}),
         id: savedCreator.id,
         name: savedCreator.name,
         handle: savedCreator.handle,
+        displayAlias: savedCreator.displayAlias || creatorAccount?.displayAlias,
+        bio: savedCreator.bio ?? creatorAccount?.bio,
+        avatarUrl: savedCreator.avatarUrl ?? creatorAccount?.avatarUrl,
+        portfolioVideos: savedCreator.portfolioVideos ?? creatorAccount?.portfolioVideos,
+        socialUrl: savedCreator.socialUrl ?? creatorAccount?.socialUrl,
+        payoutMethod: savedCreator.payoutMethod ?? creatorAccount?.payoutMethod,
+        payoutAccount: savedCreator.payoutAccount ?? creatorAccount?.payoutAccount,
         location: savedCreator.location,
         specialty: savedCreator.specialty,
         platforms: savedCreator.platforms,
@@ -307,7 +321,7 @@ export default function InfluencerRegisterForm({
         priceRange: savedCreator.priceRange,
         whatsapp: savedCreator.whatsapp,
         email: savedCreator.email,
-        token: json.token,
+        token: json.token || authToken,
       });
       setSaving(false);
       setIsDone(true);
@@ -666,7 +680,7 @@ export default function InfluencerRegisterForm({
                     {duplicateCreator && !duplicateGoogleOwned && (
                       <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 space-y-2.5">
                         <p className="text-xs font-extrabold text-[#1E1E24]">
-                          Ya existe una cuenta registrada (@{duplicateCreator.handle}) con ese usuario, WhatsApp o correo.
+                          Ya existe una cuenta registrada ({duplicateCreator.displayAlias || 'perfil activo'}) con ese usuario, WhatsApp o correo.
                         </p>
                         <p className="text-[11px] text-[#52525B]">
                           Por seguridad, inicia sesión con tu contraseña o con Google para entrar a tu panel.

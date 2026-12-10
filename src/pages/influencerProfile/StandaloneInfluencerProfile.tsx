@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAppStore } from '@entities/store';
-import { ArrowLeft, X, Check, Star, Plus, MapPin, UserX } from 'lucide-react';
+import { ArrowLeft, X, Check, Star, Plus, MapPin, UserX, Lock, Video, ExternalLink } from 'lucide-react';
 import AppHeader from '@widgets/navigation/AppHeader';
 import DynamicDock from '@widgets/navigation/DynamicDock';
 import { BRAND_CONFIG } from '@shared/config/brand';
@@ -53,7 +53,13 @@ export default function StandaloneInfluencerProfile({
 
         if (!foundProfile && influencerId) {
           try {
-            const res = await fetch(`/api/creators/${encodeURIComponent(influencerId)}`);
+            const headers: Record<string, string> = {};
+            if (businessAccount?.token) {
+              headers['Authorization'] = `Bearer ${businessAccount.token}`;
+            }
+            const res = await fetch(`/api/creators/${encodeURIComponent(influencerId)}`, {
+              headers,
+            });
             if (res.ok) {
               const json = await res.json();
               if (json.success && json.data) {
@@ -68,12 +74,19 @@ export default function StandaloneInfluencerProfile({
         if (!active) return;
 
         if (foundProfile) {
+          const isUnlocked = foundProfile.identityProtected === false;
+          const alias = foundProfile.displayAlias || foundProfile.headline || 'Creador Lánzate';
+          const avatar = foundProfile.avatarUrl || foundProfile.photos?.[0] || '';
+          const portfolioVideos = Array.isArray(foundProfile.portfolioVideos)
+            ? foundProfile.portfolioVideos
+            : [];
           const normalizedProfile = {
             ...foundProfile,
-            headline:
-              foundProfile.headline ||
-              foundProfile.name ||
-              `@${foundProfile.handle || 'creador'}`,
+            headline: isUnlocked ? foundProfile.name || alias : alias,
+            displayAlias: alias,
+            identityProtected: !isUnlocked,
+            portfolioVideos,
+            photos: avatar ? [avatar] : foundProfile.photos || [],
             niches:
               Array.isArray(foundProfile.niches) && foundProfile.niches.length > 0
                 ? foundProfile.niches
@@ -97,7 +110,7 @@ export default function StandaloneInfluencerProfile({
                 : [
                     {
                       platform: foundProfile.platforms?.[0] || 'TikTok',
-                      handle: foundProfile.handle || 'creador',
+                      handle: '',
                       followers: Number(foundProfile.followersNum || 10000),
                       engagement_rate: Number(foundProfile.engagement || 4.8),
                     },
@@ -190,17 +203,13 @@ export default function StandaloneInfluencerProfile({
       try {
         const res = await fetch('/api/collaborations', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            ...(businessAccount.token ? { Authorization: `Bearer ${businessAccount.token}` } : {}),
+          },
           body: JSON.stringify({
             campaignId: targetCampaignId,
-            campaignTitle: campaignData?.title || businessAccount.brandName,
-            brandName: businessAccount.brandName,
             creatorId: profile.id,
-            creatorName: profile.headline,
-            creatorHandle: mainPlatform.handle || profile.user_id,
-            creatorSpecialty: profile.niches?.[0],
-            creatorLocation: profile.location?.city,
-            agreedPrice: Number(profile.price_per_publication || 150),
             initiatedBy: 'business',
           }),
         });
@@ -223,7 +232,7 @@ export default function StandaloneInfluencerProfile({
       return;
     }
 
-    const msg = `Hola Lánzate, quiero elegir a @${mainPlatform.handle || profile.user_id} (${profile.headline}) para una campaña en ${profile.location?.city || 'Perú'}.`;
+    const msg = `Hola Lánzate, quiero elegir a ${profile.headline} (ID ${profile.id}) para una campaña en ${profile.location?.city || 'Perú'}.`;
     window.open(`${BRAND_CONFIG.whatsappUrl}?text=${encodeURIComponent(msg)}`, '_blank', 'noreferrer');
   };
 
@@ -272,16 +281,25 @@ export default function StandaloneInfluencerProfile({
               </div>
             </div>
 
-            <div className="w-28 h-28 sm:w-32 sm:h-32 mx-auto rounded-full overflow-hidden mb-4 border-[4px] border-white shadow-xl bg-[#F7F7F9]">
+            <div className="relative w-28 h-28 sm:w-32 sm:h-32 mx-auto rounded-full overflow-hidden mb-3 border-[4px] border-white shadow-xl bg-[#F7F7F9]">
               <img
                 src={
                   profile.photos?.[0] ||
                   'https://images.unsplash.com/photo-1524250502761-1ac6f2e30d43?q=80&w=200&auto=format&fit=crop'
                 }
                 alt={profile.headline}
-                className="w-full h-full object-cover"
+                className={`w-full h-full object-cover ${
+                  profile.identityProtected ? 'blur-md scale-110' : ''
+                }`}
               />
             </div>
+
+            {profile.identityProtected && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#F7F7F9] border border-[#E5E7EB] text-[10px] font-bold text-[#52525B] mb-3">
+                <Lock size={10} className="text-[#5C2483]" />
+                Identidad protegida hasta confirmar pago
+              </span>
+            )}
 
             <div className="flex items-center justify-center gap-2 mb-1">
               <h1 className="text-xl sm:text-2xl font-black text-[#1E1E24] tracking-tight leading-snug">
@@ -295,15 +313,31 @@ export default function StandaloneInfluencerProfile({
               </span>
             </div>
 
-            <p className="text-xs sm:text-sm font-bold text-[#5C2483]">
-              @{mainPlatform.handle || profile.user_id}
-            </p>
+            {!profile.identityProtected && profile.handle && (
+              <div className="flex flex-wrap items-center justify-center gap-2 mb-1">
+                <span className="text-xs sm:text-sm font-bold text-[#5C2483]">
+                  @{profile.handle}
+                </span>
+                {profile.socialUrl && (
+                  <a
+                    href={profile.socialUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 text-[11px] font-bold text-[#047857] hover:underline"
+                  >
+                    <span>Ver perfil social</span>
+                    <ExternalLink size={11} />
+                  </a>
+                )}
+              </div>
+            )}
+
             <p className="text-[11px] font-bold text-[#52525B] uppercase tracking-wider mt-1 mb-5">
               {profile.niches?.[0]} · Creador en {profile.location?.city}
             </p>
 
             <div className="bg-[#FAFAFC] rounded-2xl p-4 text-[13px] text-[#52525B] font-medium text-left mb-5 border border-[#E5E7EB] leading-relaxed">
-              "Creador especializado en {profile.niches?.[0]?.toLowerCase() || 'contenido'} y recomendaciones locales en {profile.location?.city || 'Perú'}."
+              "{profile.bio || `Creador especializado en ${profile.niches?.[0]?.toLowerCase() || 'contenido'} y recomendaciones locales en ${profile.location?.city || 'Perú'}.`}"
             </div>
 
             <div className="space-y-3 text-[12px] text-left">
@@ -457,6 +491,43 @@ export default function StandaloneInfluencerProfile({
                     {matchScore || 95}%
                   </div>
                 </div>
+              </div>
+
+              <div className="bg-white rounded-2xl border border-[#E5E7EB] p-6 space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-xs font-black text-[#1E1E24] uppercase tracking-widest inline-flex items-center gap-2">
+                    <Video size={14} className="text-[#5C2483]" />
+                    <span>Muestras de portafolio (sin marca de agua)</span>
+                  </h3>
+                  <span className="text-[11px] font-bold text-[#71717A]">
+                    {Array.isArray(profile.portfolioVideos) && profile.portfolioVideos.length > 0
+                      ? `${profile.portfolioVideos.length} video(s)`
+                      : 'Pendiente de subir'}
+                  </span>
+                </div>
+
+                {Array.isArray(profile.portfolioVideos) && profile.portfolioVideos.length > 0 ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    {profile.portfolioVideos.map((videoUrl: string, idx: number) => (
+                      <div
+                        key={`${videoUrl}-${idx}`}
+                        className="rounded-2xl overflow-hidden border border-[#E5E7EB] bg-black aspect-[9/16]"
+                      >
+                        <video
+                          src={videoUrl}
+                          controls
+                          playsInline
+                          preload="metadata"
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-[#52525B] bg-[#FAFAFC] border border-[#E5E7EB] rounded-2xl p-4">
+                    Este creador aún no ha cargado sus clips de muestra en Lánzate. Al seleccionarlo, el equipo coordina la entrega del primer borrador protegido.
+                  </p>
+                )}
               </div>
 
               <div className="bg-[#F5EFFA] rounded-2xl border border-[#5C2483]/15 p-6">

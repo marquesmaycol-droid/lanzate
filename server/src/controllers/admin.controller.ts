@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { leadsRepository } from '../repositories/leads.repository.js';
+import { collaborationsRepository } from '../repositories/collaborations.repository.js';
 
 function isAuthorized(req: Request): boolean {
   const expected = process.env.ADMIN_KEY?.trim() || 'lanzate-admin-dev';
@@ -26,8 +27,48 @@ export const getAdminLeads = async (req: Request, res: Response, next: NextFunct
       return res.status(401).json({ success: false, error: 'Clave de administrador inválida' });
     }
 
-    const data = await leadsRepository.getAllLeads();
-    res.json({ success: true, data });
+    const [data, collaborations] = await Promise.all([
+      leadsRepository.getAllLeads(),
+      collaborationsRepository.listAll(),
+    ]);
+    res.json({
+      success: true,
+      data: {
+        ...data,
+        collaborations,
+        totals: {
+          ...data.totals,
+          collaborations: collaborations.length,
+        },
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const verifyEscrowPayment = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    if (!isAuthorized(req)) {
+      return res.status(401).json({ success: false, error: 'Clave de administrador inválida' });
+    }
+    const id = req.params.id;
+    if (!id) {
+      return res.status(400).json({ success: false, error: 'ID de colaboración inválido.' });
+    }
+
+    const existing = await collaborationsRepository.getById(id);
+    if (!existing) {
+      return res.status(404).json({ success: false, error: 'Colaboración no encontrada.' });
+    }
+
+    const updated = await collaborationsRepository.updateById(id, {
+      status: existing.status === 'applied' ? 'selected' : existing.status,
+      escrowStatus: 'verified',
+      verifiedAt: new Date().toISOString(),
+    });
+
+    res.json({ success: true, data: updated });
   } catch (err) {
     next(err);
   }

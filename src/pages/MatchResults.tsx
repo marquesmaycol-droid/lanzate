@@ -32,6 +32,7 @@ export default function MatchResults() {
   const { id } = useParams();
   const navigate = useNavigate();
   const role = useAppStore(s => s.role);
+  const businessAccount = useAppStore(s => s.businessAccount);
   const setIsFormOpen = useAppStore(s => s.setIsFormOpen);
   const setCampaignData = useAppStore(s => s.setCampaignData);
   const addTab = useAppStore(s => s.addTab);
@@ -129,7 +130,11 @@ export default function MatchResults() {
       if (overrideCategory) queryParams.append('category', overrideCategory);
       if (queryParams.toString()) matchUrl += `?${queryParams.toString()}`;
 
-      const matchRes = await fetch(matchUrl);
+      const matchRes = await fetch(matchUrl, {
+        headers: businessAccount?.token
+          ? { Authorization: `Bearer ${businessAccount.token}` }
+          : undefined,
+      });
       const matchJson = await matchRes.json();
       if (matchJson.success) {
         setMatches(matchJson.data);

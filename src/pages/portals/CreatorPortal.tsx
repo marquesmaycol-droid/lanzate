@@ -17,14 +17,21 @@ import {
   Send,
   Eye,
   EyeOff,
+  Camera,
+  Upload,
+  Trash2,
+  Wallet,
+  Link2,
 } from 'lucide-react';
 import { useAppStore } from '@entities/store';
 import PortalHeader, { PortalTabItem } from '@widgets/navigation/PortalHeader';
 import DynamicDock from '@widgets/navigation/DynamicDock';
 import GoogleSignInButton from '@shared/ui/GoogleSignInButton';
 import InfluencerRegisterForm from '@features/influencers/InfluencerRegisterForm';
+import ForgotPasswordBox from '@features/auth/ForgotPasswordBox';
 import BrandLogo from '@shared/ui/BrandLogo';
 import { fetchWithTimeout } from '@shared/lib/fetchWithTimeout';
+import { buildDisplayAlias, validateAntiContactText } from '@shared/lib/privacy';
 
 type CreatorTab = 'oportunidades' | 'trabajos' | 'perfil';
 
@@ -38,10 +45,19 @@ interface CollaborationItem {
   creatorHandle: string;
   agreedPrice: number;
   status: 'applied' | 'selected' | 'submitted' | 'changes_requested' | 'approved';
-  escrowStatus: 'pending' | 'reserved' | 'released';
+  escrowStatus: 'pending' | 'pending_payment' | 'reserved' | 'verified' | 'released';
   videoUrl?: string;
   feedbackNote?: string;
+  applicationMessage?: string;
+  paymentReference?: string;
 }
+
+const OBJECTIVE_LABELS: Record<string, string> = {
+  awareness: 'Alcance y reconocimiento',
+  leads: 'Atraer clientes y ventas',
+  content: 'Contenido UGC / material visual',
+  local: 'Visitas al local físico',
+};
 
 function normalizePhone(val?: string): string {
   return (val || '').replace(/\D/g, '').slice(-9);
@@ -73,11 +89,66 @@ export default function CreatorPortal() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [videoInputs, setVideoInputs] = useState<Record<string, string>>({});
   const [actionNotice, setActionNotice] = useState<string | null>(null);
+  const [applyingCampId, setApplyingCampId] = useState<string | null>(null);
+  const [pitchInputs, setPitchInputs] = useState<Record<string, string>>({});
+  const [applyError, setApplyError] = useState<string | null>(null);
+
+  // Extended private + portfolio profile draft
+  const [bioDraft, setBioDraft] = useState(creatorAccount?.bio || '');
+  const [avatarDraft, setAvatarDraft] = useState(creatorAccount?.avatarUrl || '');
+  const [videosDraft, setVideosDraft] = useState<string[]>(creatorAccount?.portfolioVideos || []);
+  const [socialUrlDraft, setSocialUrlDraft] = useState(creatorAccount?.socialUrl || '');
+  const [payoutMethodDraft, setPayoutMethodDraft] = useState(creatorAccount?.payoutMethod || 'Yape');
+  const [payoutAccountDraft, setPayoutAccountDraft] = useState(creatorAccount?.payoutAccount || '');
+  const [uploadingKind, setUploadingKind] = useState<'avatar' | 'video' | null>(null);
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [profileNotice, setProfileNotice] = useState<string | null>(null);
+  const [profileError, setProfileError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!creatorAccount) return;
+    setBioDraft(creatorAccount.bio || '');
+    setAvatarDraft(creatorAccount.avatarUrl || '');
+    setVideosDraft(Array.isArray(creatorAccount.portfolioVideos) ? creatorAccount.portfolioVideos : []);
+    setSocialUrlDraft(creatorAccount.socialUrl || '');
+    setPayoutMethodDraft(creatorAccount.payoutMethod || 'Yape');
+    setPayoutAccountDraft(creatorAccount.payoutAccount || '');
+  }, [
+    creatorAccount?.id,
+    creatorAccount?.bio,
+    creatorAccount?.avatarUrl,
+    creatorAccount?.socialUrl,
+    creatorAccount?.payoutMethod,
+    creatorAccount?.payoutAccount,
+    creatorAccount?.portfolioVideos,
+  ]);
+
+  const profileChecklist = useMemo(() => {
+    const items = [
+      { key: 'avatar', label: 'Foto real', done: Boolean(avatarDraft.trim()) },
+      { key: 'bio', label: 'Bio corta', done: bioDraft.trim().length >= 10 },
+      { key: 'social', label: 'Red privada', done: /^https:\/\/.+/i.test(socialUrlDraft.trim()) },
+      { key: 'video', label: 'Video MP4', done: videosDraft.length >= 1 },
+      {
+        key: 'payout',
+        label: 'Método cobro',
+        done: Boolean(payoutMethodDraft.trim() && payoutAccountDraft.trim()),
+      },
+    ];
+    const doneCount = items.filter((i) => i.done).length;
+    return {
+      items,
+      percent: Math.round((doneCount / items.length) * 100),
+    };
+  }, [avatarDraft, bioDraft, socialUrlDraft, videosDraft, payoutMethodDraft, payoutAccountDraft]);
+
+  const liveBioCheck = useMemo(() => validateAntiContactText(bioDraft), [bioDraft]);
 
   // Inline login state when entering /creador directly
   const [loginIdentifier, setLoginIdentifier] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [forgotMode, setForgotMode] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
   const [checkingLogin, setCheckingLogin] = useState(false);
   const [googleWelcome, setGoogleWelcome] = useState<{ name: string; email: string } | null>(null);
@@ -138,9 +209,13 @@ export default function CreatorPortal() {
     setAuthTransitioning(true);
     Promise.all([
       fetchWithTimeout('/api/campaigns').then((r) => r.json()).catch(() => ({ data: [] })),
-      fetchWithTimeout(`/api/collaborations?creatorId=${encodeURIComponent(creatorAccount.id)}`)
-        .then((r) => r.json())
-        .catch(() => ({ data: [] })),
+      creatorAccount.token
+        ? fetchWithTimeout(`/api/collaborations?creatorId=${encodeURIComponent(creatorAccount.id)}`, {
+            headers: { Authorization: `Bearer ${creatorAccount.token}` },
+          })
+            .then((r) => r.json())
+            .catch(() => ({ data: [] }))
+        : Promise.resolve({ data: [] }),
     ])
       .then(([campJson, colJson]) => {
         if (!active) return;
@@ -190,7 +265,7 @@ export default function CreatorPortal() {
   const reservedSum = useMemo(
     () =>
       collaborations
-        .filter((c) => c.escrowStatus === 'reserved')
+        .filter((c) => c.escrowStatus === 'verified' || c.escrowStatus === 'reserved')
         .reduce((sum, c) => sum + Number(c.agreedPrice || 0), 0),
     [collaborations]
   );
@@ -207,34 +282,40 @@ export default function CreatorPortal() {
     if (!creatorAccount || busyId === camp.id) return;
     if (collaborations.some((c) => c.campaignId === camp.id)) return;
 
+    const rawPitch = (pitchInputs[camp.id] || '').trim();
+    const pitchCheck = validateAntiContactText(rawPitch);
+    if (!pitchCheck.ok) {
+      setApplyError(pitchCheck.error || 'No incluyas contactos externos en tu mensaje.');
+      return;
+    }
+
     setBusyId(camp.id);
     setActionNotice(null);
+    setApplyError(null);
     try {
       const res = await fetch('/api/collaborations', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(creatorAccount.token ? { Authorization: `Bearer ${creatorAccount.token}` } : {}),
+        },
         body: JSON.stringify({
           campaignId: camp.id,
-          campaignTitle: camp.title,
-          brandName: camp.brand_name || camp.title,
           creatorId: creatorAccount.id,
-          creatorName: creatorAccount.name,
-          creatorHandle: creatorAccount.handle,
-          creatorSpecialty: creatorAccount.specialty,
-          creatorLocation: creatorAccount.location,
-          agreedPrice: Number(creatorAccount.priceMin || 150),
+          applicationMessage: pitchCheck.clean || undefined,
           initiatedBy: 'creator',
         }),
       });
       const json = await res.json();
       if (res.ok && json?.success && json.data) {
         setCollaborations((prev) => [json.data, ...prev]);
+        setApplyingCampId(null);
         setActionNotice(`¡Listo! Postulaste a ${camp.brand_name || camp.title}.`);
       } else {
-        setActionNotice(json?.error || 'No se pudo enviar tu postulación.');
+        setApplyError(json?.error || 'No se pudo enviar tu postulación.');
       }
     } catch {
-      setActionNotice('Error de conexión al enviar tu postulación.');
+      setApplyError('Error de conexión al enviar tu postulación.');
     } finally {
       setBusyId(null);
     }
@@ -252,7 +333,10 @@ export default function CreatorPortal() {
     try {
       const res = await fetch(`/api/collaborations/${encodeURIComponent(collabId)}`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(creatorAccount?.token ? { Authorization: `Bearer ${creatorAccount.token}` } : {}),
+        },
         body: JSON.stringify({ action: 'submit_video', videoUrl: url }),
       });
       const json = await res.json();
@@ -268,6 +352,181 @@ export default function CreatorPortal() {
       setActionNotice('Error de red al enviar tu video.');
     } finally {
       setBusyId(null);
+    }
+  };
+
+  const measureVideoDuration = (file: File): Promise<number> =>
+    new Promise((resolve) => {
+      const videoEl = document.createElement('video');
+      const objectUrl = URL.createObjectURL(file);
+      videoEl.preload = 'metadata';
+      videoEl.onloadedmetadata = () => {
+        const dur = Number.isFinite(videoEl.duration) ? videoEl.duration : 0;
+        URL.revokeObjectURL(objectUrl);
+        resolve(dur);
+      };
+      videoEl.onerror = () => {
+        URL.revokeObjectURL(objectUrl);
+        resolve(0);
+      };
+      videoEl.src = objectUrl;
+    });
+
+  const handleUploadMedia = async (kind: 'avatar' | 'video', file?: File | null) => {
+    if (!file || !creatorAccount) return;
+    setProfileError(null);
+    setProfileNotice(null);
+
+    if (!creatorAccount.token) {
+      setProfileError('Vuelve a iniciar sesión para autorizar la subida segura de archivos.');
+      return;
+    }
+
+    if (kind === 'avatar') {
+      if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+        setProfileError('Sube una foto JPG, PNG o WebP.');
+        return;
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        setProfileError('La foto debe pesar máximo 5 MB.');
+        return;
+      }
+    } else {
+      if (videosDraft.length >= 3) {
+        setProfileError('Ya tienes el máximo de 3 videos en tu portafolio.');
+        return;
+      }
+      if (!['video/mp4', 'video/webm'].includes(file.type)) {
+        setProfileError('El video debe estar en formato MP4 o WebM sin marca de agua.');
+        return;
+      }
+      if (file.size > 25 * 1024 * 1024) {
+        setProfileError('El video no puede superar los 25 MB.');
+        return;
+      }
+      const duration = await measureVideoDuration(file);
+      if (duration > 65) {
+        setProfileError('Sube clips cortos de máximo 60 segundos para mostrar tu estilo.');
+        return;
+      }
+    }
+
+    setUploadingKind(kind);
+    try {
+      const signRes = await fetch(
+        `/api/creators/${encodeURIComponent(creatorAccount.id)}/upload-url`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${creatorAccount.token}`,
+          },
+          body: JSON.stringify({
+            kind,
+            fileName: file.name,
+            contentType: file.type,
+            sizeBytes: file.size,
+          }),
+        }
+      );
+      const signJson = await signRes.json();
+      if (!signRes.ok || !signJson?.success || !signJson.data) {
+        setProfileError(signJson?.error || 'No se pudo autorizar la subida.');
+        return;
+      }
+
+      const { mode, signedUrl, publicUrl } = signJson.data;
+      const uploadHeaders: Record<string, string> = {
+        'Content-Type': file.type,
+      };
+      if (mode === 'local') {
+        uploadHeaders['Authorization'] = `Bearer ${creatorAccount.token}`;
+      } else {
+        uploadHeaders['x-upsert'] = 'true';
+      }
+
+      const putRes = await fetch(signedUrl, {
+        method: 'PUT',
+        headers: uploadHeaders,
+        body: file,
+      });
+
+      if (!putRes.ok) {
+        setProfileError('Falló la subida del archivo. Intenta nuevamente.');
+        return;
+      }
+
+      if (kind === 'avatar') {
+        setAvatarDraft(publicUrl);
+        setProfileNotice('Foto cargada. Presiona "Guardar perfil y portafolio" para publicar.');
+      } else {
+        setVideosDraft((prev) => [...prev, publicUrl].slice(0, 3));
+        setProfileNotice('Video subido al portafolio. Recuerda guardar tus cambios.');
+      }
+    } catch {
+      setProfileError('Error de conexión al subir archivo.');
+    } finally {
+      setUploadingKind(null);
+    }
+  };
+
+  const handleSaveExtendedProfile = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!creatorAccount) return;
+    setProfileError(null);
+    setProfileNotice(null);
+
+    if (!creatorAccount.token) {
+      setProfileError('Tu sesión expiró. Vuelve a iniciar sesión para guardar tu perfil.');
+      return;
+    }
+
+    if (!liveBioCheck.ok) {
+      setProfileError(liveBioCheck.error || 'Revisa tu bio: no incluyas contactos externos.');
+      return;
+    }
+
+    const socialTrim = socialUrlDraft.trim();
+    if (socialTrim && !/^https:\/\/.+/i.test(socialTrim)) {
+      setProfileError('Tu enlace privado de TikTok o Instagram debe empezar con https://');
+      return;
+    }
+
+    setSavingProfile(true);
+    try {
+      const res = await fetch(`/api/creators/${encodeURIComponent(creatorAccount.id)}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${creatorAccount.token}`,
+        },
+        body: JSON.stringify({
+          creator: {
+            bio: liveBioCheck.clean,
+            avatarUrl: avatarDraft.trim(),
+            portfolioVideos: videosDraft,
+            socialUrl: socialTrim,
+            payoutMethod: payoutMethodDraft,
+            payoutAccount: payoutAccountDraft.trim(),
+          },
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json?.success || !json.data) {
+        setProfileError(json?.error || 'No se pudo guardar tu perfil.');
+        return;
+      }
+
+      setCreatorAccount({
+        ...creatorAccount,
+        ...json.data,
+        token: creatorAccount.token,
+      });
+      setProfileNotice('¡Perfil y portafolio guardados correctamente!');
+    } catch {
+      setProfileError('Error de conexión al guardar tu perfil.');
+    } finally {
+      setSavingProfile(false);
     }
   };
 
@@ -407,6 +666,15 @@ export default function CreatorPortal() {
               </div>
             )}
 
+            {forgotMode ? (
+              <ForgotPasswordBox
+                role="influencer"
+                onBack={() => {
+                  setForgotMode(false);
+                  setLoginError(null);
+                }}
+              />
+            ) : (
             <form onSubmit={handleQuickLogin} className="space-y-3">
               <div>
                 <label htmlFor="creator-login-identifier" className="block text-xs font-bold text-[#1E1E24] mb-1">
@@ -428,9 +696,21 @@ export default function CreatorPortal() {
               </div>
 
               <div>
-                <label htmlFor="creator-login-password" className="block text-xs font-bold text-[#1E1E24] mb-1">
-                  Contraseña
-                </label>
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <label htmlFor="creator-login-password" className="block text-xs font-bold text-[#1E1E24]">
+                    Contraseña
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLoginError(null);
+                      setForgotMode(true);
+                    }}
+                    className="text-[11px] font-bold text-[#5C2483] hover:underline cursor-pointer"
+                  >
+                    ¿Olvidaste tu contraseña?
+                  </button>
+                </div>
                 <div className="relative">
                   <Lock size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#71717A]" />
                   <input
@@ -465,6 +745,7 @@ export default function CreatorPortal() {
                 <ArrowRight size={15} />
               </button>
             </form>
+            )}
           </div>
 
           <div className="mt-4 pt-3 border-t border-[#E5E7EB] text-center">
@@ -529,6 +810,31 @@ export default function CreatorPortal() {
         {/* TAB 1: OFERTAS */}
         {activeTab === 'oportunidades' && (
           <div className="space-y-4">
+            {profileChecklist.percent < 100 && (
+              <div className="bg-white border border-[#5C2483]/25 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex-1 min-w-0 space-y-1.5">
+                  <div className="flex items-center justify-between gap-2 text-xs font-extrabold text-[#1E1E24]">
+                    <span>Perfil completo al {profileChecklist.percent}%</span>
+                    <span className="text-[#5C2483]">Completa tu foto, portafolio y cobro</span>
+                  </div>
+                  <div className="w-full h-2 rounded-full bg-[#F1F1F4] overflow-hidden">
+                    <div
+                      className="h-full bg-[#5C2483] transition-all duration-300"
+                      style={{ width: `${profileChecklist.percent}%` }}
+                    />
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('perfil')}
+                  className="min-h-[40px] px-4 py-2 rounded-full bg-[#5C2483] hover:bg-[#4A1C6B] text-white text-xs font-bold shrink-0 cursor-pointer inline-flex items-center gap-1.5"
+                >
+                  <span>Completar perfil</span>
+                  <ArrowRight size={13} />
+                </button>
+              </div>
+            )}
+
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h1 className="text-xl sm:text-2xl font-black text-[#1E1E24]">
@@ -588,13 +894,21 @@ export default function CreatorPortal() {
                 {visibleCampaigns.map((camp) => {
                   const existingCollab = collaborations.find((c) => c.campaignId === camp.id);
                   const isApplied = Boolean(existingCollab);
+                  const isComposing = applyingCampId === camp.id && !isApplied;
+                  const currentPitch = pitchInputs[camp.id] || '';
+                  const livePitchCheck = validateAntiContactText(currentPitch);
+                  const objectiveLabel =
+                    OBJECTIVE_LABELS[String(camp.objective || '')] ||
+                    camp.objective ||
+                    'Promoción de marca';
+
                   return (
                     <div
                       key={camp.id}
                       className="bg-white border border-[#E5E7EB] rounded-2xl p-5 shadow-2xs flex flex-col justify-between gap-4"
                     >
-                      <div>
-                        <div className="flex items-start justify-between gap-3 mb-2.5">
+                      <div className="space-y-3">
+                        <div className="flex items-start justify-between gap-3">
                           <div className="flex flex-wrap items-center gap-1.5">
                             {camp.isRecommended && (
                               <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#F5EFFA] text-[#5C2483]">
@@ -612,12 +926,31 @@ export default function CreatorPortal() {
                           </span>
                         </div>
 
-                        <h3 className="text-base font-extrabold text-[#1E1E24] mb-1">
-                          {camp.brand_name || camp.title}
-                        </h3>
-                        <p className="text-xs text-[#52525B] mb-3">
-                          Rubro: <strong>{camp.category || camp.product_service}</strong>
-                        </p>
+                        <div>
+                          <h3 className="text-base font-extrabold text-[#1E1E24] mb-0.5">
+                            {camp.brand_name || camp.title}
+                          </h3>
+                          <p className="text-xs text-[#52525B]">
+                            Rubro: <strong>{camp.category || camp.product_service}</strong>
+                          </p>
+                        </div>
+
+                        {/* Brief completo de campaña */}
+                        <div className="bg-[#FAFAFC] border border-[#E5E7EB] rounded-2xl p-3.5 text-xs space-y-1.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[10px] font-black uppercase tracking-wider text-[#5C2483]">
+                              Brief de campaña
+                            </span>
+                            <span className="text-[11px] font-bold text-[#1E1E24]">
+                              {objectiveLabel}
+                            </span>
+                          </div>
+                          <p className="text-[#52525B] leading-relaxed">
+                            {camp.notes
+                              ? camp.notes
+                              : 'La marca busca videos auténticos en formato vertical destacando su producto o servicio.'}
+                          </p>
+                        </div>
 
                         <div className="flex flex-wrap gap-1.5">
                           {Array.isArray(camp.target_platforms) &&
@@ -633,45 +966,109 @@ export default function CreatorPortal() {
                         </div>
                       </div>
 
-                      <div className="pt-3 border-t border-[#F1F1F4] flex items-center justify-between gap-2">
-                        {isApplied ? (
-                          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700">
-                            <CheckCircle2 size={15} />
-                            {existingCollab?.status === 'selected'
-                              ? 'Seleccionado'
-                              : existingCollab?.status === 'approved'
-                                ? 'Completado'
-                                : 'Postulado'}
-                          </span>
-                        ) : (
-                          <span className="text-[11px] text-[#71717A] inline-flex items-center gap-1">
-                            <ShieldCheck size={12} className="text-[#5C2483]" />
-                            Pago protegido
-                          </span>
-                        )}
+                      {isComposing ? (
+                        <div className="pt-3 border-t border-[#F1F1F4] space-y-2.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <label
+                              htmlFor={`pitch-${camp.id}`}
+                              className="text-[11px] font-bold text-[#1E1E24]"
+                            >
+                              Mensaje breve para la marca (opcional)
+                            </label>
+                            <span className="text-[10px] text-[#71717A] tabular-nums">
+                              {currentPitch.length}/280
+                            </span>
+                          </div>
+                          <textarea
+                            id={`pitch-${camp.id}`}
+                            rows={2}
+                            maxLength={280}
+                            value={currentPitch}
+                            onChange={(e) => {
+                              setApplyError(null);
+                              setPitchInputs((prev) => ({
+                                ...prev,
+                                [camp.id]: e.target.value,
+                              }));
+                            }}
+                            placeholder="Ej. Vivo en la zona y grabo con iluminación natural en 48 horas..."
+                            className="w-full px-3.5 py-2.5 rounded-2xl border border-[#E5E7EB] bg-[#F7F7F9] text-xs text-[#1E1E24] focus:outline-none focus:ring-2 focus:ring-[#5C2483]/20 focus:border-[#5C2483]"
+                          />
+                          {!livePitchCheck.ok ? (
+                            <p role="alert" className="text-[11px] font-semibold text-rose-600">
+                              {livePitchCheck.error}
+                            </p>
+                          ) : applyError ? (
+                            <p role="alert" className="text-[11px] font-semibold text-rose-600">
+                              {applyError}
+                            </p>
+                          ) : (
+                            <p className="text-[10px] text-[#71717A]">
+                              Sin contactos externos (@, enlaces, teléfonos o redes).
+                            </p>
+                          )}
+                          <div className="flex items-center justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setApplyingCampId(null);
+                                setApplyError(null);
+                              }}
+                              className="min-h-[40px] px-3.5 py-1.5 rounded-full border border-[#E5E7EB] text-xs font-bold text-[#52525B] hover:bg-[#F7F7F9] cursor-pointer"
+                            >
+                              Cancelar
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busyId === camp.id || !livePitchCheck.ok}
+                              onClick={() => void handleApply(camp)}
+                              className="min-h-[40px] px-4 py-1.5 rounded-full bg-[#5C2483] hover:bg-[#4A1C6B] text-white text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                            >
+                              <Send size={12} />
+                              <span>{busyId === camp.id ? 'Enviando...' : 'Enviar postulación'}</span>
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="pt-3 border-t border-[#F1F1F4] flex items-center justify-between gap-2">
+                          {isApplied ? (
+                            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700">
+                              <CheckCircle2 size={15} />
+                              {existingCollab?.status === 'selected'
+                                ? 'Seleccionado'
+                                : existingCollab?.status === 'approved'
+                                  ? 'Completado'
+                                  : 'Postulado'}
+                            </span>
+                          ) : (
+                            <span className="text-[11px] text-[#71717A] inline-flex items-center gap-1">
+                              <ShieldCheck size={12} className="text-[#5C2483]" />
+                              Pago protegido
+                            </span>
+                          )}
 
-                        <button
-                          type="button"
-                          onClick={() =>
-                            isApplied ? setActiveTab('trabajos') : void handleApply(camp)
-                          }
-                          disabled={busyId === camp.id}
-                          className={`min-h-[44px] md:min-h-0 px-4 py-2 rounded-full text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
-                            isApplied
-                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                              : 'bg-[#5C2483] hover:bg-[#4A1C6B] text-white'
-                          }`}
-                        >
-                          <span>
-                            {busyId === camp.id
-                              ? 'Enviando...'
-                              : isApplied
-                                ? 'Ver estado'
-                                : 'Postularme'}
-                          </span>
-                          {!isApplied && <ArrowRight size={13} />}
-                        </button>
-                      </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (isApplied) {
+                                setActiveTab('trabajos');
+                              } else {
+                                setApplyError(null);
+                                setApplyingCampId(camp.id);
+                              }
+                            }}
+                            disabled={busyId === camp.id}
+                            className={`min-h-[44px] md:min-h-0 px-4 py-2 rounded-full text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                              isApplied
+                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                : 'bg-[#5C2483] hover:bg-[#4A1C6B] text-white'
+                            }`}
+                          >
+                            <span>{isApplied ? 'Ver estado' : 'Postularme'}</span>
+                            {!isApplied && <ArrowRight size={13} />}
+                          </button>
+                        </div>
+                      )}
                     </div>
                   );
                 })}
@@ -751,27 +1148,46 @@ export default function CreatorPortal() {
                           <p className="text-xs text-[#52525B]">
                             Tarifa acordada: <strong className="text-[#1E1E24]">S/ {col.agreedPrice}</strong>
                           </p>
+                          {col.applicationMessage && (
+                            <p className="mt-1.5 text-xs text-[#52525B] italic">
+                              Tu mensaje: "{col.applicationMessage}"
+                            </p>
+                          )}
                         </div>
 
                         <span
                           className={`inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-full shrink-0 ${
                             col.status === 'approved'
                               ? 'bg-emerald-50 text-emerald-700'
-                              : col.status === 'selected' || col.status === 'changes_requested'
-                                ? 'bg-[#FDF2F7] text-[#ED1E79]'
-                                : 'bg-[#F5EFFA] text-[#5C2483]'
+                              : col.escrowStatus === 'pending_payment'
+                                ? 'bg-amber-50 text-amber-800'
+                                : col.status === 'selected' || col.status === 'changes_requested'
+                                  ? 'bg-[#FDF2F7] text-[#ED1E79]'
+                                  : 'bg-[#F5EFFA] text-[#5C2483]'
                           }`}
                         >
                           <Clock size={11} />
                           {col.status === 'applied' && 'En revisión'}
-                          {col.status === 'selected' && 'Pago asegurado · Sube tu video'}
+                          {col.status === 'selected' &&
+                            col.escrowStatus === 'pending_payment' &&
+                            'Seleccionado · Validando pago'}
+                          {col.status === 'selected' &&
+                            (col.escrowStatus === 'verified' || col.escrowStatus === 'reserved') &&
+                            'Pago verificado · Sube tu video'}
                           {col.status === 'changes_requested' && 'Ajustes solicitados'}
                           {col.status === 'submitted' && 'Video enviado · Esperando OK'}
                           {col.status === 'approved' && 'Aprobado · Pago liberado'}
                         </span>
                       </div>
 
-                      {(col.status === 'selected' || col.status === 'changes_requested') && (
+                      {col.status === 'selected' && col.escrowStatus === 'pending_payment' && (
+                        <p className="text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-2.5">
+                          La marca te eligió y está completando el depósito en garantía. Aún no grabes: apenas Lánzate confirme el pago se habilitará la entrega de tu video.
+                        </p>
+                      )}
+
+                      {(col.escrowStatus === 'verified' || col.escrowStatus === 'reserved') &&
+                        (col.status === 'selected' || col.status === 'changes_requested') && (
                         <div className="pt-2 border-t border-[#F1F1F4] space-y-2.5">
                           {col.status === 'changes_requested' && col.feedbackNote && (
                             <p className="text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
@@ -823,60 +1239,329 @@ export default function CreatorPortal() {
           </div>
         )}
 
-        {/* TAB 3: MI PERFIL (Compact 2x2 grid, zero repetition) */}
+        {/* TAB 3: MI PERFIL + PORTAFOLIO ALOJADO Y PRIVACIDAD */}
         {activeTab === 'perfil' && (
-          <div className="bg-white border border-[#E5E7EB] rounded-3xl p-5 sm:p-7 max-w-2xl space-y-5">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <div className="flex items-center gap-2 mb-0.5">
-                  <h2 className="text-xl font-black text-[#1E1E24]">{creatorAccount.name}</h2>
-                  <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#F5EFFA] text-[#5C2483]">
-                    <CheckCircle2 size={10} />
-                    Activo
+          <div className="max-w-3xl space-y-5">
+            {/* Identity & Summary Card */}
+            <div className="bg-white border border-[#E5E7EB] rounded-3xl p-5 sm:p-7 space-y-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <div className="flex items-center gap-2 mb-0.5">
+                    <h2 className="text-xl font-black text-[#1E1E24]">{creatorAccount.name}</h2>
+                    <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#F5EFFA] text-[#5C2483]">
+                      <CheckCircle2 size={10} />
+                      Activo
+                    </span>
+                  </div>
+                  <p className="text-sm font-bold text-[#5C2483]">@{creatorAccount.handle}</p>
+                  <p className="text-[11px] text-[#52525B] mt-1 inline-flex items-center gap-1">
+                    <Lock size={11} className="text-[#5C2483]" />
+                    <span>
+                      Alias público para marcas:{' '}
+                      <strong>
+                        {creatorAccount.displayAlias || buildDisplayAlias(creatorAccount.name, creatorAccount.id)}
+                      </strong>
+                    </span>
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/creator/${creatorAccount.id}`)}
+                    className="min-h-[44px] md:min-h-0 px-4 py-2 rounded-full border border-[#E5E7EB] text-xs font-bold text-[#1E1E24] hover:bg-[#F7F7F9] inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <span>Ver ficha pública</span>
+                    <ExternalLink size={13} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsRegisterOpen(true)}
+                    className="min-h-[44px] md:min-h-0 px-4 py-2 rounded-full bg-[#F5EFFA] text-[#5C2483] text-xs font-bold hover:bg-[#ECE0F7] cursor-pointer"
+                  >
+                    Editar ciudad / tarifa
+                  </button>
+                </div>
+              </div>
+
+              {/* Completion Progress */}
+              <div className="p-4 rounded-2xl bg-[#FAFAFC] border border-[#E5E7EB] space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-black text-[#1E1E24]">
+                    Perfil completo al {profileChecklist.percent}%
+                  </span>
+                  <span className="text-[11px] font-bold text-[#5C2483]">
+                    {profileChecklist.percent === 100 ? '¡Listo para marcas!' : 'Completa todos los pasos'}
                   </span>
                 </div>
-                <p className="text-sm font-bold text-[#5C2483]">@{creatorAccount.handle}</p>
+                <div className="w-full h-2.5 rounded-full bg-[#E5E7EB] overflow-hidden">
+                  <div
+                    className="h-full bg-[#5C2483] transition-all duration-300"
+                    style={{ width: `${profileChecklist.percent}%` }}
+                  />
+                </div>
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {profileChecklist.items.map((item) => (
+                    <span
+                      key={item.key}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold ${
+                        item.done
+                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                          : 'bg-white text-[#52525B] border border-[#E5E7EB]'
+                      }`}
+                    >
+                      <CheckCircle2 size={11} />
+                      {item.label}
+                    </span>
+                  ))}
+                </div>
               </div>
-              <button
-                type="button"
-                onClick={() => navigate(`/creator/${creatorAccount.id}`)}
-                className="min-h-[44px] md:min-h-0 px-4 py-2 rounded-full border border-[#E5E7EB] text-xs font-bold text-[#1E1E24] hover:bg-[#F7F7F9] inline-flex items-center gap-1.5 cursor-pointer"
-              >
-                <span>Ver ficha pública</span>
-                <ExternalLink size={13} />
-              </button>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                <div className="bg-[#FAFAFC] border border-[#E5E7EB] rounded-2xl p-3">
+                  <p className="text-[#71717A] font-bold uppercase text-[10px] mb-1">Ciudad</p>
+                  <p className="font-extrabold text-[#1E1E24] truncate">{creatorAccount.location}</p>
+                </div>
+                <div className="bg-[#FAFAFC] border border-[#E5E7EB] rounded-2xl p-3">
+                  <p className="text-[#71717A] font-bold uppercase text-[10px] mb-1">Especialidad</p>
+                  <p className="font-extrabold text-[#1E1E24] truncate">{creatorAccount.specialty}</p>
+                </div>
+                <div className="bg-[#FAFAFC] border border-[#E5E7EB] rounded-2xl p-3">
+                  <p className="text-[#71717A] font-bold uppercase text-[10px] mb-1">Plataformas</p>
+                  <p className="font-extrabold text-[#1E1E24] truncate">
+                    {(creatorAccount.platforms || []).join(', ') || 'TikTok'}
+                  </p>
+                </div>
+                <div className="bg-[#FAFAFC] border border-[#E5E7EB] rounded-2xl p-3">
+                  <p className="text-[#71717A] font-bold uppercase text-[10px] mb-1">Tarifa base</p>
+                  <p className="font-extrabold text-[#5C2483] tabular-nums">
+                    {creatorAccount.priceRange || `S/ ${creatorAccount.priceMin || 150}`}
+                  </p>
+                </div>
+              </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 text-xs">
-              <div className="bg-[#FAFAFC] border border-[#E5E7EB] rounded-2xl p-3.5">
-                <p className="text-[#71717A] font-bold uppercase text-[10px] mb-1">Ciudad</p>
-                <p className="font-extrabold text-[#1E1E24] truncate">{creatorAccount.location}</p>
-              </div>
-              <div className="bg-[#FAFAFC] border border-[#E5E7EB] rounded-2xl p-3.5">
-                <p className="text-[#71717A] font-bold uppercase text-[10px] mb-1">Especialidad</p>
-                <p className="font-extrabold text-[#1E1E24] truncate">{creatorAccount.specialty}</p>
-              </div>
-              <div className="bg-[#FAFAFC] border border-[#E5E7EB] rounded-2xl p-3.5">
-                <p className="text-[#71717A] font-bold uppercase text-[10px] mb-1">Plataformas</p>
-                <p className="font-extrabold text-[#1E1E24] truncate">
-                  {(creatorAccount.platforms || []).join(', ') || 'TikTok'}
-                </p>
-              </div>
-              <div className="bg-[#FAFAFC] border border-[#E5E7EB] rounded-2xl p-3.5">
-                <p className="text-[#71717A] font-bold uppercase text-[10px] mb-1">Tarifa</p>
-                <p className="font-extrabold text-[#5C2483] tabular-nums">
-                  {creatorAccount.priceRange || `S/ ${creatorAccount.priceMin || 150}`}
-                </p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setIsRegisterOpen(true)}
-              className="w-full sm:w-auto min-h-[44px] px-6 py-2.5 rounded-full bg-[#5C2483] hover:bg-[#4A1C6B] text-white text-xs font-bold cursor-pointer"
+            {/* Extended Profile + Privacy + Hosted Portfolio Form */}
+            <form
+              onSubmit={handleSaveExtendedProfile}
+              className="bg-white border border-[#E5E7EB] rounded-3xl p-5 sm:p-7 space-y-6"
             >
-              Actualizar datos de perfil
-            </button>
+              <div>
+                <h3 className="text-lg font-black text-[#1E1E24]">
+                  Portafolio, bio y datos privados de cobro
+                </h3>
+                <p className="text-xs text-[#52525B]">
+                  Tu identidad real (@usuario y foto nítida) se protege frente a marcas hasta confirmar el pago en Escrow.
+                </p>
+              </div>
+
+              {/* 1. Foto de perfil */}
+              <div className="space-y-2">
+                <label className="block text-xs font-bold text-[#1E1E24]">
+                  1. Tu foto de perfil real
+                </label>
+                <div className="flex flex-wrap items-center gap-4">
+                  <div className="w-16 h-16 rounded-2xl overflow-hidden bg-[#F5EFFA] border border-[#E5E7EB] flex items-center justify-center shrink-0">
+                    {avatarDraft ? (
+                      <img src={avatarDraft} alt="Tu foto" className="w-full h-full object-cover" />
+                    ) : (
+                      <Camera size={22} className="text-[#5C2483]" />
+                    )}
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="inline-flex items-center gap-2 min-h-[40px] px-4 py-2 rounded-full border border-[#5C2483]/30 bg-[#F5EFFA] text-[#5C2483] text-xs font-bold hover:bg-[#ECE0F7] cursor-pointer">
+                      <Upload size={14} />
+                      <span>{uploadingKind === 'avatar' ? 'Subiendo foto...' : 'Subir foto (JPG/PNG)'}</span>
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        disabled={uploadingKind !== null}
+                        onChange={(e) => {
+                          void handleUploadMedia('avatar', e.target.files?.[0]);
+                          e.target.value = '';
+                        }}
+                        className="sr-only"
+                      />
+                    </label>
+                    <p className="text-[11px] text-[#71717A]">
+                      Las marcas la ven difuminada hasta que Lánzate valida su pago (máx. 5 MB).
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* 2. Bio corta anti-contacto */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label htmlFor="creator-bio" className="block text-xs font-bold text-[#1E1E24]">
+                    2. Bio corta (pública para marcas)
+                  </label>
+                  <span className="text-[11px] text-[#71717A] tabular-nums">
+                    {bioDraft.length}/240
+                  </span>
+                </div>
+                <textarea
+                  id="creator-bio"
+                  rows={3}
+                  maxLength={240}
+                  value={bioDraft}
+                  onChange={(e) => setBioDraft(e.target.value)}
+                  placeholder="Ej. Grabo reseñas gastronómicas dinámicas con iluminación natural y storytelling en Lima..."
+                  className="w-full px-4 py-3 rounded-2xl border border-[#E5E7EB] bg-[#F9FAFB] text-sm text-[#1E1E24] focus:outline-none focus:ring-2 focus:ring-[#5C2483]/20 focus:border-[#5C2483]"
+                />
+                {!liveBioCheck.ok ? (
+                  <p className="text-xs font-semibold text-rose-600">{liveBioCheck.error}</p>
+                ) : (
+                  <p className="text-[11px] text-[#71717A]">
+                    No incluyas @usuarios, teléfonos, enlaces ni menciones a redes externas.
+                  </p>
+                )}
+              </div>
+
+              {/* 3. Portafolio MP4 alojado */}
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <label className="block text-xs font-bold text-[#1E1E24]">
+                      3. Tus videos de muestra ({videosDraft.length}/3)
+                    </label>
+                    <p className="text-[11px] text-[#71717A]">
+                      Sube de 1 a 3 videos MP4 o WebM sin marca de agua (máx. 60s y 25 MB). Se reproducen solo dentro de Lánzate.
+                    </p>
+                  </div>
+                  {videosDraft.length < 3 && (
+                    <label className="inline-flex items-center gap-2 min-h-[40px] px-4 py-2 rounded-full bg-[#5C2483] text-white text-xs font-bold hover:bg-[#4A1C6B] cursor-pointer">
+                      <Upload size={14} />
+                      <span>{uploadingKind === 'video' ? 'Subiendo video...' : 'Subir video MP4'}</span>
+                      <input
+                        type="file"
+                        accept="video/mp4,video/webm"
+                        disabled={uploadingKind !== null}
+                        onChange={(e) => {
+                          void handleUploadMedia('video', e.target.files?.[0]);
+                          e.target.value = '';
+                        }}
+                        className="sr-only"
+                      />
+                    </label>
+                  )}
+                </div>
+
+                {videosDraft.length > 0 && (
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    {videosDraft.map((url, idx) => (
+                      <div
+                        key={`${url}-${idx}`}
+                        className="rounded-2xl overflow-hidden border border-[#E5E7EB] bg-black relative group"
+                      >
+                        <video
+                          src={url}
+                          controls
+                          playsInline
+                          preload="metadata"
+                          className="w-full aspect-[9/16] object-cover"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setVideosDraft((prev) => prev.filter((_, i) => i !== idx))}
+                          aria-label="Eliminar video"
+                          className="absolute top-2 right-2 px-2.5 py-1 rounded-full bg-black/75 text-white text-[11px] font-bold inline-flex items-center gap-1 hover:bg-rose-600 cursor-pointer"
+                        >
+                          <Trash2 size={11} />
+                          <span>Quitar</span>
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* 4. Privado: Red social real */}
+              <div className="p-4 rounded-2xl bg-[#FAFAFC] border border-[#E5E7EB] space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <label htmlFor="creator-social-url" className="text-xs font-bold text-[#1E1E24] inline-flex items-center gap-1.5">
+                    <Link2 size={14} className="text-[#5C2483]" />
+                    <span>4. Link de tu TikTok o Instagram real</span>
+                  </label>
+                  <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+                    <Lock size={10} />
+                    Privado
+                  </span>
+                </div>
+                <input
+                  id="creator-social-url"
+                  type="url"
+                  value={socialUrlDraft}
+                  onChange={(e) => setSocialUrlDraft(e.target.value)}
+                  placeholder="https://www.tiktok.com/@tuusuario"
+                  className="w-full px-4 py-2.5 rounded-2xl border border-[#E5E7EB] bg-white text-sm text-[#1E1E24] focus:outline-none focus:ring-2 focus:ring-[#5C2483]/20 focus:border-[#5C2483]"
+                />
+                <p className="text-[11px] text-[#71717A]">
+                  Solo lo ve el equipo Lánzate para validar tus métricas y la marca una vez confirmado su pago en garantía.
+                </p>
+              </div>
+
+              {/* 5. Privado: Método de cobro */}
+              <div className="p-4 rounded-2xl bg-[#FAFAFC] border border-[#E5E7EB] space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-xs font-bold text-[#1E1E24] inline-flex items-center gap-1.5">
+                    <Wallet size={14} className="text-[#5C2483]" />
+                    <span>5. Método de cobro (Yape / Plin / CCI)</span>
+                  </label>
+                  <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+                    <Lock size={10} />
+                    Solo Lánzate
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {(['Yape', 'Plin', 'CCI'] as const).map((method) => (
+                    <button
+                      key={method}
+                      type="button"
+                      onClick={() => setPayoutMethodDraft(method)}
+                      className={`px-4 py-2 rounded-full text-xs font-bold border cursor-pointer ${
+                        payoutMethodDraft === method
+                          ? 'bg-[#5C2483] text-white border-[#5C2483]'
+                          : 'bg-white text-[#52525B] border-[#E5E7EB]'
+                      }`}
+                    >
+                      {method}
+                    </button>
+                  ))}
+                </div>
+                <input
+                  id="creator-payout-account"
+                  type="text"
+                  inputMode="numeric"
+                  value={payoutAccountDraft}
+                  onChange={(e) => setPayoutAccountDraft(e.target.value)}
+                  placeholder={
+                    payoutMethodDraft === 'CCI'
+                      ? 'Ingresa tu CCI de 20 dígitos'
+                      : `Número de ${payoutMethodDraft || 'Yape'} (9 dígitos)`
+                  }
+                  className="w-full px-4 py-2.5 rounded-2xl border border-[#E5E7EB] bg-white text-sm text-[#1E1E24] focus:outline-none focus:ring-2 focus:ring-[#5C2483]/20 focus:border-[#5C2483]"
+                />
+              </div>
+
+              {profileError && (
+                <p role="alert" className="text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-2xl px-4 py-2.5">
+                  {profileError}
+                </p>
+              )}
+              {profileNotice && (
+                <p className="text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-2xl px-4 py-2.5">
+                  {profileNotice}
+                </p>
+              )}
+
+              <button
+                type="submit"
+                disabled={savingProfile || uploadingKind !== null || !liveBioCheck.ok}
+                className="w-full sm:w-auto min-h-[44px] px-7 py-3 rounded-full bg-[#5C2483] hover:bg-[#4A1C6B] text-white text-xs sm:text-sm font-bold disabled:opacity-50 cursor-pointer"
+              >
+                {savingProfile ? 'Guardando...' : 'Guardar perfil y portafolio'}
+              </button>
+            </form>
           </div>
         )}
       </main>

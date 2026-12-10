@@ -23,6 +23,7 @@ import { useAppStore } from '@entities/store';
 import PortalHeader, { PortalTabItem } from '@widgets/navigation/PortalHeader';
 import DynamicDock from '@widgets/navigation/DynamicDock';
 import GoogleSignInButton from '@shared/ui/GoogleSignInButton';
+import ForgotPasswordBox from '@features/auth/ForgotPasswordBox';
 import BrandLogo from '@shared/ui/BrandLogo';
 import { BRAND_CONFIG } from '@shared/config/brand';
 import { fetchWithTimeout } from '@shared/lib/fetchWithTimeout';
@@ -37,13 +38,18 @@ interface CollaborationItem {
   creatorId: string;
   creatorName: string;
   creatorHandle: string;
+  creatorSocialUrl?: string;
+  creatorAvatarUrl?: string;
+  identityProtected?: boolean;
   creatorSpecialty?: string;
   creatorLocation?: string;
   agreedPrice: number;
   status: 'applied' | 'selected' | 'submitted' | 'changes_requested' | 'approved';
-  escrowStatus: 'pending' | 'reserved' | 'released';
+  escrowStatus: 'pending' | 'pending_payment' | 'reserved' | 'verified' | 'released';
   videoUrl?: string;
   feedbackNote?: string;
+  applicationMessage?: string;
+  paymentReference?: string;
 }
 
 function normalizePhone(val?: string): string {
@@ -78,6 +84,7 @@ export default function BusinessPortal() {
   const [hydrated, setHydrated] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [feedbackInputs, setFeedbackInputs] = useState<Record<string, string>>({});
+  const [paymentInputs, setPaymentInputs] = useState<Record<string, string>>({});
   const [actionNotice, setActionNotice] = useState<string | null>(null);
   const [creatorSearch, setCreatorSearch] = useState('');
   const [showAllCreators, setShowAllCreators] = useState(false);
@@ -86,6 +93,7 @@ export default function BusinessPortal() {
   const [loginIdentifier, setLoginIdentifier] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [forgotMode, setForgotMode] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
   const [checkingLogin, setCheckingLogin] = useState(false);
   const [googleWelcome, setGoogleWelcome] = useState<{ name: string; email: string } | null>(null);
@@ -182,7 +190,13 @@ export default function BusinessPortal() {
       })
         .then((r) => r.json())
         .catch(() => ({ data: [] })),
-      fetchWithTimeout('/api/creators').then((r) => r.json()).catch(() => ({ data: [] })),
+      fetchWithTimeout('/api/creators', {
+        headers: businessAccount.token
+          ? { Authorization: `Bearer ${businessAccount.token}` }
+          : undefined,
+      })
+        .then((r) => r.json())
+        .catch(() => ({ data: [] })),
     ])
       .then(async ([campJson, creatorJson]) => {
         if (!active) return;
@@ -191,10 +205,15 @@ export default function BusinessPortal() {
         setCreators(Array.isArray(creatorJson?.data) ? creatorJson.data : []);
 
         const ids = mine.map((c: any) => c.id).filter(Boolean);
-        if (ids.length > 0) {
+        if (ids.length > 0 && businessAccount.token) {
           try {
             const colRes = await fetchWithTimeout(
-              `/api/collaborations?campaignIds=${encodeURIComponent(ids.join(','))}`
+              `/api/collaborations?campaignIds=${encodeURIComponent(ids.join(','))}`,
+              {
+                headers: {
+                  Authorization: `Bearer ${businessAccount.token}`,
+                },
+              }
             );
             const colJson = await colRes.json();
             if (active && colJson?.success && Array.isArray(colJson.data)) {
@@ -227,7 +246,7 @@ export default function BusinessPortal() {
   const reservedSum = useMemo(
     () =>
       collaborations
-        .filter((c) => c.escrowStatus === 'reserved')
+        .filter((c) => c.escrowStatus === 'verified' || c.escrowStatus === 'reserved')
         .reduce((sum, c) => sum + Number(c.agreedPrice || 0), 0),
     [collaborations]
   );
@@ -256,17 +275,13 @@ export default function BusinessPortal() {
     try {
       const res = await fetch('/api/collaborations', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(businessAccount?.token ? { Authorization: `Bearer ${businessAccount.token}` } : {}),
+        },
         body: JSON.stringify({
           campaignId: activeCampaign.id,
-          campaignTitle: activeCampaign.title,
-          brandName: activeCampaign.brand_name || businessAccount?.brandName,
           creatorId: creator.id,
-          creatorName: creator.name,
-          creatorHandle: creator.handle,
-          creatorSpecialty: creator.specialty,
-          creatorLocation: creator.location,
-          agreedPrice: Number(creator.priceMin || 150),
           initiatedBy: 'business',
         }),
       });
@@ -278,7 +293,7 @@ export default function BusinessPortal() {
             ? prev.map((p) => (p.id === json.data.id ? json.data : p))
             : [json.data, ...prev];
         });
-        setActionNotice(`Creador @${creator.handle} seleccionado y presupuesto reservado.`);
+        setActionNotice(`Creador (${creator.displayAlias || creator.name || 'seleccionado'}) asignado. Confirma el pago en garantía para revelar su identidad.`);
         selectTab('pagos');
       } else {
         setActionNotice(json?.error || 'No se pudo invitar al creador.');
@@ -292,9 +307,13 @@ export default function BusinessPortal() {
 
   const handleCollabAction = async (
     collabId: string,
-    action: 'select' | 'request_changes' | 'approve_release'
+    action: 'select' | 'submit_payment_proof' | 'request_changes' | 'approve_release'
   ) => {
     if (busyId === collabId) return;
+    if (action === 'submit_payment_proof' && (paymentInputs[collabId] || '').trim().length < 4) {
+      setActionNotice('Ingresa el código de operación Yape/Plin o enlace de tu comprobante.');
+      return;
+    }
     if (action === 'request_changes' && !(feedbackInputs[collabId] || '').trim()) {
       setActionNotice('Indica brevemente qué ajuste necesita el video antes de pedir cambios.');
       return;
@@ -304,10 +323,14 @@ export default function BusinessPortal() {
     try {
       const res = await fetch(`/api/collaborations/${encodeURIComponent(collabId)}`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(businessAccount?.token ? { Authorization: `Bearer ${businessAccount.token}` } : {}),
+        },
         body: JSON.stringify({
           action,
           feedbackNote: feedbackInputs[collabId],
+          paymentReference: paymentInputs[collabId],
         }),
       });
       const json = await res.json();
@@ -316,7 +339,9 @@ export default function BusinessPortal() {
           prev.map((item) => (item.id === collabId ? json.data : item))
         );
         if (action === 'select') {
-          setActionNotice('Creador aceptado. Fondo reservado en garantía.');
+          setActionNotice('Creador aceptado. Completa el pago en garantía para revelar su identidad.');
+        } else if (action === 'submit_payment_proof') {
+          setActionNotice('Comprobante enviado. Lánzate lo validará en minutos para desbloquear al creador.');
         } else if (action === 'request_changes') {
           setActionNotice('Solicitaste ajustes al creador.');
         } else {
@@ -469,6 +494,15 @@ export default function BusinessPortal() {
               </div>
             )}
 
+            {forgotMode ? (
+              <ForgotPasswordBox
+                role="entrepreneur"
+                onBack={() => {
+                  setForgotMode(false);
+                  setLoginError(null);
+                }}
+              />
+            ) : (
             <form onSubmit={handleQuickLogin} className="space-y-3">
               <div>
                 <label htmlFor="business-login-identifier" className="block text-xs font-bold text-[#1E1E24] mb-1">
@@ -490,9 +524,21 @@ export default function BusinessPortal() {
               </div>
 
               <div>
-                <label htmlFor="business-login-password" className="block text-xs font-bold text-[#1E1E24] mb-1">
-                  Contraseña
-                </label>
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <label htmlFor="business-login-password" className="block text-xs font-bold text-[#1E1E24]">
+                    Contraseña
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLoginError(null);
+                      setForgotMode(true);
+                    }}
+                    className="text-[11px] font-bold text-[#ED1E79] hover:underline cursor-pointer"
+                  >
+                    ¿Olvidaste tu contraseña?
+                  </button>
+                </div>
                 <div className="relative">
                   <Lock size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#71717A]" />
                   <input
@@ -527,6 +573,7 @@ export default function BusinessPortal() {
                 <ArrowRight size={15} />
               </button>
             </form>
+            )}
           </div>
 
           <div className="mt-4 pt-3 border-t border-[#E5E7EB] text-center">
@@ -756,7 +803,7 @@ export default function BusinessPortal() {
                     setCreatorSearch(e.target.value);
                     setShowAllCreators(false);
                   }}
-                  placeholder="Buscar por nombre, @usuario, ciudad o especialidad..."
+                  placeholder="Buscar por alias, ciudad o especialidad..."
                   aria-label="Buscar creadores"
                   className="w-full sm:max-w-sm px-4 py-2.5 rounded-full border border-[#E5E7EB] bg-white text-xs sm:text-sm text-[#1E1E24] focus:outline-none focus:ring-2 focus:ring-[#ED1E79]/20 focus:border-[#ED1E79]"
                 />
@@ -800,7 +847,7 @@ export default function BusinessPortal() {
                 const q = creatorSearch.trim().toLowerCase();
                 const filteredCreators = q
                   ? creators.filter((cr) =>
-                      `${cr.name || ''} ${cr.handle || ''} ${cr.location || ''} ${cr.specialty || ''}`
+                      `${cr.displayAlias || ''} ${cr.location || ''} ${cr.specialty || ''} ${cr.bio || ''}`
                         .toLowerCase()
                         .includes(q)
                     )
@@ -825,24 +872,65 @@ export default function BusinessPortal() {
                   <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
                     {filteredCreators.map((cr) => {
                       const alreadyLinked = collaborations.some((c) => c.creatorId === cr.id);
+                      const isUnlocked = cr.identityProtected === false;
+                      const aliasLabel = isUnlocked
+                        ? cr.name || cr.displayAlias || 'Creador verificado'
+                        : cr.displayAlias || 'Creador verificado';
+                      const videoCount = Array.isArray(cr.portfolioVideos) ? cr.portfolioVideos.length : 0;
                       return (
                         <div
                           key={cr.id}
                           className="bg-white border border-[#E5E7EB] rounded-2xl p-4 flex flex-col justify-between gap-3"
                         >
                           <div className="flex items-center gap-3">
-                            <div className="w-11 h-11 rounded-2xl lanzate-gradient text-white font-black text-xs flex items-center justify-center shrink-0">
-                              {(cr.name || 'CR').trim().slice(0, 2).toUpperCase()}
-                            </div>
+                            {cr.avatarUrl ? (
+                              <div className="w-11 h-11 rounded-2xl overflow-hidden border border-[#E5E7EB] shrink-0 relative bg-[#F7F7F9]">
+                                <img
+                                  src={cr.avatarUrl}
+                                  alt={aliasLabel}
+                                  className={`w-full h-full object-cover ${
+                                    isUnlocked ? '' : 'blur-[3px] scale-110'
+                                  }`}
+                                />
+                              </div>
+                            ) : (
+                              <div className="w-11 h-11 rounded-2xl lanzate-gradient text-white font-black text-xs flex items-center justify-center shrink-0">
+                                {aliasLabel.trim().slice(0, 2).toUpperCase()}
+                              </div>
+                            )}
                             <div className="min-w-0">
                               <p className="text-sm font-extrabold text-[#1E1E24] truncate">
-                                {cr.name}
+                                {aliasLabel}
                               </p>
-                              <p className="text-xs font-bold text-[#5C2483] truncate">
-                                @{cr.handle}
-                              </p>
+                              {isUnlocked && cr.handle ? (
+                                <div className="flex items-center gap-2 text-[11px] font-bold text-[#5C2483] truncate">
+                                  <span>@{cr.handle}</span>
+                                  {cr.socialUrl && (
+                                    <a
+                                      href={cr.socialUrl}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      className="inline-flex items-center gap-0.5 text-[#047857] hover:underline"
+                                    >
+                                      <span>Perfil</span>
+                                      <ExternalLink size={10} />
+                                    </a>
+                                  )}
+                                </div>
+                              ) : (
+                                <p className="text-[11px] font-bold text-[#5C2483] inline-flex items-center gap-1 truncate">
+                                  <Lock size={10} />
+                                  <span>Identidad protegida</span>
+                                </p>
+                              )}
                             </div>
                           </div>
+
+                          {cr.bio && (
+                            <p className="text-xs text-[#52525B] line-clamp-2 leading-relaxed">
+                              {cr.bio}
+                            </p>
+                          )}
 
                           <div className="flex flex-wrap gap-1.5 text-[11px]">
                             <span className="px-2.5 py-1 rounded-full bg-[#F7F7F9] font-semibold text-[#1E1E24]">
@@ -854,6 +942,12 @@ export default function BusinessPortal() {
                             {cr.followers && (
                               <span className="px-2.5 py-1 rounded-full bg-[#FDF2F7] font-bold text-[#ED1E79]">
                                 {cr.followers} seg.
+                              </span>
+                            )}
+                            {videoCount > 0 && (
+                              <span className="px-2.5 py-1 rounded-full bg-emerald-50 font-bold text-emerald-700 inline-flex items-center gap-1">
+                                <Video size={10} />
+                                {videoCount} muestra(s)
                               </span>
                             )}
                           </div>
@@ -949,32 +1043,77 @@ export default function BusinessPortal() {
                     className="bg-white border border-[#E5E7EB] rounded-2xl p-5 space-y-3.5"
                   >
                     <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div>
-                        <p className="text-xs font-bold text-[#52525B] mb-0.5">
-                          {col.brandName} · S/ {col.agreedPrice.toLocaleString('es-PE')}
-                        </p>
-                        <h3 className="text-base font-extrabold text-[#1E1E24]">
-                          {col.creatorName}{' '}
-                          <span className="text-[#5C2483] font-bold">@{col.creatorHandle}</span>
-                        </h3>
-                        {(col.creatorSpecialty || col.creatorLocation) && (
-                          <p className="text-xs text-[#52525B]">
-                            {col.creatorSpecialty} · {col.creatorLocation}
-                          </p>
+                      <div className="flex items-start gap-3">
+                        {col.creatorAvatarUrl && (
+                          <div className="w-11 h-11 rounded-2xl overflow-hidden border border-[#E5E7EB] shrink-0 bg-[#F7F7F9]">
+                            <img
+                              src={col.creatorAvatarUrl}
+                              alt={col.creatorName}
+                              className={`w-full h-full object-cover ${
+                                col.identityProtected === false ? '' : 'blur-[3px] scale-110'
+                              }`}
+                            />
+                          </div>
                         )}
+                        <div>
+                          <p className="text-xs font-bold text-[#52525B] mb-0.5">
+                            {col.brandName} · S/ {col.agreedPrice.toLocaleString('es-PE')}
+                          </p>
+                          <h3 className="text-base font-extrabold text-[#1E1E24] flex flex-wrap items-center gap-1.5">
+                            <span>{col.creatorName}</span>
+                            {col.identityProtected === false && col.creatorHandle ? (
+                              <>
+                                <span className="text-[#5C2483] font-bold">@{col.creatorHandle}</span>
+                                {col.creatorSocialUrl && (
+                                  <a
+                                    href={col.creatorSocialUrl}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="inline-flex items-center gap-1 text-xs font-bold text-[#047857] hover:underline"
+                                  >
+                                    <span>Ver red</span>
+                                    <ExternalLink size={11} />
+                                  </a>
+                                )}
+                              </>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#52525B] bg-[#F7F7F9] px-2 py-0.5 rounded-full">
+                                <Lock size={10} />
+                                Identidad protegida
+                              </span>
+                            )}
+                          </h3>
+                          {(col.creatorSpecialty || col.creatorLocation) && (
+                            <p className="text-xs text-[#52525B]">
+                              {col.creatorSpecialty} · {col.creatorLocation}
+                            </p>
+                          )}
+                          {col.applicationMessage && (
+                            <p className="mt-2 text-xs text-[#1E1E24] bg-[#F5EFFA]/70 border border-[#5C2483]/15 rounded-xl px-3 py-2 italic">
+                              "{col.applicationMessage}"
+                            </p>
+                          )}
+                        </div>
                       </div>
 
                       <span
                         className={`text-[11px] font-bold px-2.5 py-1 rounded-full shrink-0 ${
                           col.status === 'approved'
                             ? 'bg-emerald-50 text-emerald-700'
-                            : col.status === 'submitted'
-                              ? 'bg-[#FDF2F7] text-[#ED1E79]'
-                              : 'bg-[#F5EFFA] text-[#5C2483]'
+                            : col.escrowStatus === 'pending_payment'
+                              ? 'bg-amber-50 text-amber-800'
+                              : col.status === 'submitted'
+                                ? 'bg-[#FDF2F7] text-[#ED1E79]'
+                                : 'bg-[#F5EFFA] text-[#5C2483]'
                         }`}
                       >
                         {col.status === 'applied' && 'Postuló a tu campaña'}
-                        {col.status === 'selected' && 'En grabación (Escrow activo)'}
+                        {col.status === 'selected' &&
+                          col.escrowStatus === 'pending_payment' &&
+                          'Pendiente de validar pago'}
+                        {col.status === 'selected' &&
+                          (col.escrowStatus === 'verified' || col.escrowStatus === 'reserved') &&
+                          'Pago verificado · En grabación'}
                         {col.status === 'changes_requested' && 'Ajustes solicitados'}
                         {col.status === 'submitted' && 'Video listo para revisar'}
                         {col.status === 'approved' && 'Aprobado · Pago liberado'}
@@ -984,7 +1123,7 @@ export default function BusinessPortal() {
                     {col.status === 'applied' && (
                       <div className="pt-2 border-t border-[#F1F1F4] flex flex-wrap items-center justify-between gap-3">
                         <span className="text-xs text-[#52525B]">
-                          Acepta este creador para reservar S/ {col.agreedPrice} en garantía.
+                          Acepta este creador y deposita S/ {col.agreedPrice} en garantía para desbloquear su identidad.
                         </span>
                         <button
                           type="button"
@@ -992,18 +1131,60 @@ export default function BusinessPortal() {
                           onClick={() => handleCollabAction(col.id, 'select')}
                           className="min-h-[44px] px-4 py-2 rounded-full bg-[#ED1E79] hover:bg-[#D41669] text-white text-xs font-bold cursor-pointer"
                         >
-                          {busyId === col.id ? 'Procesando...' : `Aceptar y reservar S/ ${col.agreedPrice}`}
+                          {busyId === col.id ? 'Procesando...' : `Aceptar y pagar S/ ${col.agreedPrice}`}
                         </button>
                       </div>
                     )}
 
-                    {(col.status === 'selected' || col.status === 'changes_requested') && (
-                      <p className="text-xs text-[#52525B] bg-[#FAFAFC] rounded-xl px-3.5 py-2.5 border border-[#E5E7EB]">
-                        {col.status === 'changes_requested'
-                          ? `Ajustes enviados: "${col.feedbackNote}". Esperando nueva entrega.`
-                          : 'El creador ya tiene el pago asegurado y está preparando tu video.'}
-                      </p>
+                    {col.escrowStatus === 'pending_payment' && col.status === 'selected' && (
+                      <div className="pt-3 border-t border-[#F1F1F4] bg-amber-50/70 border border-amber-200 rounded-2xl p-4 space-y-2.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p className="text-xs font-extrabold text-[#1E1E24]">
+                            Deposita S/ {col.agreedPrice} en garantía para revelar el perfil real
+                          </p>
+                          <span className="text-[11px] font-bold text-amber-800">
+                            Yape / Plin oficial: 930 947 612
+                          </span>
+                        </div>
+                        {col.paymentReference ? (
+                          <p className="text-xs text-amber-900 font-semibold">
+                            Comprobante enviado (<span className="font-mono">{col.paymentReference}</span>). Nuestro equipo lo está verificando para desbloquear al creador.
+                          </p>
+                        ) : (
+                          <div className="flex flex-col sm:flex-row gap-2">
+                            <input
+                              type="text"
+                              value={paymentInputs[col.id] || ''}
+                              onChange={(e) =>
+                                setPaymentInputs((prev) => ({
+                                  ...prev,
+                                  [col.id]: e.target.value,
+                                }))
+                              }
+                              placeholder="Código de operación Yape/Plin (ej. OP-123456)..."
+                              className="flex-1 px-3.5 py-2.5 rounded-full border border-[#E5E7EB] bg-white text-xs text-[#1E1E24] focus:outline-none focus:border-[#ED1E79]"
+                            />
+                            <button
+                              type="button"
+                              disabled={busyId === col.id}
+                              onClick={() => handleCollabAction(col.id, 'submit_payment_proof')}
+                              className="min-h-[44px] md:min-h-0 px-4 py-2 rounded-full bg-[#ED1E79] hover:bg-[#D41669] text-white text-xs font-bold cursor-pointer shrink-0"
+                            >
+                              {busyId === col.id ? 'Enviando...' : 'Enviar comprobante'}
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     )}
+
+                    {(col.escrowStatus === 'verified' || col.escrowStatus === 'reserved') &&
+                      (col.status === 'selected' || col.status === 'changes_requested') && (
+                        <p className="text-xs text-[#52525B] bg-[#FAFAFC] rounded-xl px-3.5 py-2.5 border border-[#E5E7EB]">
+                          {col.status === 'changes_requested'
+                            ? `Ajustes enviados: "${col.feedbackNote}". Esperando nueva entrega.`
+                            : 'Pago verificado: la identidad del creador ya está revelada y está preparando tu video.'}
+                        </p>
+                      )}
 
                     {col.status === 'submitted' && (
                       <div className="pt-2 border-t border-[#F1F1F4] space-y-3">

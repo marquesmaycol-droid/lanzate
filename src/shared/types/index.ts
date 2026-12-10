@@ -22,11 +22,14 @@ export interface Profile {
   id: string;
   user_id: string;
   headline: string;
+  displayAlias?: string;
+  identityProtected?: boolean;
   bio: string;
   niches: string[];
   tags: string[]; // For keyword matching
   social_accounts: SocialAccount[];
   portfolio: { title: string; media_url: string; description?: string; quality_score?: number }[];
+  portfolioVideos?: string[];
   location: { city: string; country: string; region?: string }; // region added
   verified: boolean;
   rating: number;

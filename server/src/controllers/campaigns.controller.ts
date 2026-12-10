@@ -1,7 +1,8 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { AuthRequest } from '../middleware/auth.middleware.js';
-import { leadsRepository, sanitizeCampaignPublic, sanitizeCreatorPublic } from '../repositories/leads.repository.js';
+import { leadsRepository, sanitizeCampaignPublic, sanitizeCreatorPublic, sanitizeCreatorUnlockedForBrand } from '../repositories/leads.repository.js';
+import { getUnlockedCreatorIdsForRequest } from './creators.controller.js';
 import { notificationService } from '../services/notification.service.js';
 import { getMatchesForCampaign } from '../services/matchingEngine.js';
 import { hashPassword } from '../lib/password.js';
@@ -138,8 +139,14 @@ export const getCampaignMatches = async (req: Request, res: Response, next: Next
 
     const mergedCampaign = { ...campaign, ...queryOverrides };
 
-    const allProfiles = await leadsRepository.listCreators();
-    const matches = getMatchesForCampaign(mergedCampaign, allProfiles.map(sanitizeCreatorPublic));
+    const [allProfiles, unlockedIds] = await Promise.all([
+      leadsRepository.listCreators(),
+      getUnlockedCreatorIdsForRequest(req),
+    ]);
+    const sanitized = allProfiles.map((p: any) =>
+      unlockedIds.has(p.id) ? sanitizeCreatorUnlockedForBrand(p) : sanitizeCreatorPublic(p)
+    );
+    const matches = getMatchesForCampaign(mergedCampaign, sanitized);
 
     res.json({ success: true, data: matches });
   } catch (err) {

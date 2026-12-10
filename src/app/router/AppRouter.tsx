@@ -11,6 +11,8 @@ const CreateCampaign = lazy(() => import('@pages/CreateCampaign'));
 const MatchResults = lazy(() => import('@pages/MatchResults'));
 const StandaloneInfluencerProfile = lazy(() => import('@pages/influencerProfile/StandaloneInfluencerProfile'));
 const AdminLeads = lazy(() => import('@pages/AdminLeads'));
+const ResetPassword = lazy(() => import('@pages/ResetPassword'));
+const NotFound = lazy(() => import('@pages/NotFound'));
 
 function OAuthCallbackHandler() {
   const navigate = useNavigate();
@@ -31,6 +33,13 @@ function OAuthCallbackHandler() {
     completeOAuthFromUrl()
       .then((res) => {
         if (!active) return;
+
+        if (res.isRecovery) {
+          setOAuthError(null);
+          setAuthTransitioning(false);
+          navigate('/reset-password');
+          return;
+        }
 
         if (res.error) {
           setOAuthError(res.error);
@@ -113,9 +122,14 @@ export default function App() {
           <Route path="/negocio/*" element={<BusinessPortal />} />
           <Route path="/creador/*" element={<CreatorPortal />} />
           <Route path="/create-campaign" element={<CreateCampaign />} />
+          <Route path="/crear-campana" element={<Navigate to="/create-campaign" replace />} />
+          <Route path="/registro-creador" element={<Navigate to="/creador" replace />} />
+          <Route path="/login" element={<Navigate to="/negocio" replace />} />
+          <Route path="/reset-password" element={<ResetPassword />} />
           <Route path="/campaign/:id/match" element={<MatchResults />} />
           <Route path="/creator/:id" element={<StandaloneInfluencerProfile />} />
           <Route path="/admin" element={<AdminLeads />} />
+          <Route path="*" element={<NotFound />} />
         </Routes>
       </Suspense>
     </Router>

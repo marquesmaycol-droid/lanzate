@@ -24,6 +24,13 @@ export interface CreatorAccount {
   id: string;
   name: string;
   handle: string;
+  displayAlias?: string;
+  bio?: string;
+  avatarUrl?: string;
+  portfolioVideos?: string[];
+  socialUrl?: string;
+  payoutMethod?: string;
+  payoutAccount?: string;
   location: string;
   specialty: string;
   platforms: string[];

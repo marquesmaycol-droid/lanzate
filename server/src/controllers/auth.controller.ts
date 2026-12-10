@@ -1,8 +1,8 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { memoryDB } from '../db/memoryDB.js';
-import { leadsRepository, sanitizeCampaignPublic, sanitizeCreatorPublic } from '../repositories/leads.repository.js';
-import { verifyPassword } from '../lib/password.js';
+import { leadsRepository, sanitizeCampaignPublic, sanitizeCreatorSelf } from '../repositories/leads.repository.js';
+import { hashPassword, verifyPassword } from '../lib/password.js';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'secret';
 
@@ -22,9 +22,8 @@ function decodeJwtEmail(token: string): string | null {
   }
 }
 
-async function verifyOAuthEmail(accessToken?: string, expectedEmail?: string): Promise<boolean> {
-  if (!accessToken || !expectedEmail) return false;
-  const target = expectedEmail.trim().toLowerCase();
+async function resolveVerifiedOAuthEmail(accessToken?: string): Promise<string | null> {
+  if (!accessToken) return null;
   const supaUrl = (process.env.SUPABASE_URL?.trim() || process.env.VITE_SUPABASE_URL?.trim() || '').replace(/\/+$/, '');
   const anonKey = (process.env.VITE_SUPABASE_ANON_KEY?.trim() || process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() || '');
 
@@ -38,15 +37,21 @@ async function verifyOAuthEmail(accessToken?: string, expectedEmail?: string): P
       });
       if (res.ok) {
         const data = await res.json();
-        return String(data?.email || '').trim().toLowerCase() === target;
+        return typeof data?.email === 'string' ? data.email.trim().toLowerCase() : null;
       }
-      return false;
+      return null;
     } catch {
       // Fallback to JWT claim check on transient network issues
     }
   }
 
-  return decodeJwtEmail(accessToken) === target;
+  return decodeJwtEmail(accessToken);
+}
+
+async function verifyOAuthEmail(accessToken?: string, expectedEmail?: string): Promise<boolean> {
+  if (!accessToken || !expectedEmail) return false;
+  const verifiedEmail = await resolveVerifiedOAuthEmail(accessToken);
+  return Boolean(verifiedEmail && verifiedEmail === expectedEmail.trim().toLowerCase());
 }
 
 function verifyBearerSession(req: Request): { id?: string; role?: string } | null {
@@ -241,12 +246,182 @@ export const lookupAccount = async (req: Request, res: Response, next: NextFunct
 
       return res.json({
         success: true,
-        data: sanitizeCreatorPublic(creator),
+        data: sanitizeCreatorSelf(creator),
         token,
       });
     }
 
     return res.status(400).json({ success: false, error: 'Rol inválido para consulta.' });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const forgotPassword = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { role, email } = req.body || {};
+    const normalizedRole = role === 'creator' || role === 'influencer' ? 'influencer' : role === 'entrepreneur' ? 'entrepreneur' : '';
+    const emailKey = typeof email === 'string' ? email.trim().toLowerCase() : '';
+
+    if (!normalizedRole) {
+      return res.status(400).json({ success: false, error: 'Selecciona si eres Negocio o Creador.' });
+    }
+    if (!emailKey || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailKey)) {
+      return res.status(400).json({ success: false, error: 'Ingresa un correo electrónico válido.' });
+    }
+
+    const accountExists =
+      normalizedRole === 'entrepreneur'
+        ? (await leadsRepository.lookupBusinessCampaigns({ email: emailKey })).length > 0
+        : Boolean(await leadsRepository.lookupCreatorAccount({ email: emailKey }));
+
+    const originHeader =
+      (typeof req.headers.origin === 'string' && req.headers.origin.trim()) ||
+      process.env.APP_URL?.trim() ||
+      `${req.protocol}://${req.get('host') || 'localhost:3000'}`;
+    const cleanOrigin = originHeader.replace(/\/+$/, '');
+    const redirectTo = `${cleanOrigin}/reset-password`;
+
+    const supaUrl = (process.env.SUPABASE_URL?.trim() || process.env.VITE_SUPABASE_URL?.trim() || '').replace(/\/+$/, '');
+    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+    const anonKey = process.env.VITE_SUPABASE_ANON_KEY?.trim() || serviceKey || '';
+
+    if (accountExists && supaUrl && serviceKey) {
+      try {
+        await fetch(`${supaUrl}/auth/v1/admin/users`, {
+          method: 'POST',
+          headers: {
+            apikey: serviceKey,
+            Authorization: `Bearer ${serviceKey}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ email: emailKey, email_confirm: true }),
+        });
+
+        await fetch(`${supaUrl}/auth/v1/recover?redirect_to=${encodeURIComponent(redirectTo)}`, {
+          method: 'POST',
+          headers: {
+            apikey: anonKey,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ email: emailKey }),
+        });
+      } catch (err) {
+        console.error('Supabase recover failed:', err);
+      }
+      return res.json({
+        success: true,
+        message: 'Si ese correo está registrado, enviamos un enlace a tu bandeja para restablecer tu contraseña.',
+      });
+    }
+
+    let devResetUrl: string | undefined;
+    if (accountExists && process.env.NODE_ENV !== 'production') {
+      const resetToken = jwt.sign(
+        { purpose: 'password_reset', role: normalizedRole, email: emailKey },
+        JWT_SECRET,
+        { expiresIn: '20m' }
+      );
+      devResetUrl = `/reset-password?token=${encodeURIComponent(resetToken)}&role=${normalizedRole}`;
+      console.log(`[DEV PASSWORD RESET] ${cleanOrigin}${devResetUrl}`);
+    }
+
+    return res.json({
+      success: true,
+      message: 'Si ese correo está registrado, enviamos un enlace a tu bandeja para restablecer tu contraseña.',
+      ...(devResetUrl ? { devResetUrl } : {}),
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const resetPassword = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { role, newPassword, oauthAccessToken, resetToken } = req.body || {};
+    const passwordTrim = typeof newPassword === 'string' ? newPassword.trim() : '';
+
+    if (passwordTrim.length < 6) {
+      return res.status(400).json({
+        success: false,
+        error: 'Tu nueva contraseña debe tener al menos 6 caracteres.',
+      });
+    }
+
+    let verifiedEmail: string | null = null;
+    let resolvedRole: 'entrepreneur' | 'influencer' | '' =
+      role === 'creator' || role === 'influencer'
+        ? 'influencer'
+        : role === 'entrepreneur'
+          ? 'entrepreneur'
+          : '';
+
+    if (typeof oauthAccessToken === 'string' && oauthAccessToken.trim()) {
+      verifiedEmail = await resolveVerifiedOAuthEmail(oauthAccessToken.trim());
+    } else if (typeof resetToken === 'string' && resetToken.trim()) {
+      try {
+        const decoded = jwt.verify(resetToken.trim(), JWT_SECRET) as {
+          purpose?: string;
+          role?: string;
+          email?: string;
+        };
+        if (decoded?.purpose === 'password_reset' && decoded?.email) {
+          verifiedEmail = decoded.email.trim().toLowerCase();
+          if (!resolvedRole && (decoded.role === 'entrepreneur' || decoded.role === 'influencer')) {
+            resolvedRole = decoded.role;
+          }
+        }
+      } catch {
+        return res.status(401).json({
+          success: false,
+          error: 'El enlace de recuperación expiró o no es válido.',
+        });
+      }
+    }
+
+    if (!verifiedEmail) {
+      return res.status(401).json({
+        success: false,
+        error: 'Enlace de recuperación inválido o expirado. Solicita uno nuevo.',
+      });
+    }
+
+    if (!resolvedRole) {
+      return res.status(400).json({
+        success: false,
+        error: 'Selecciona el tipo de cuenta (Negocio o Creador).',
+      });
+    }
+
+    const passwordHash = hashPassword(passwordTrim);
+
+    if (resolvedRole === 'influencer') {
+      const creator = await leadsRepository.lookupCreatorAccount({ email: verifiedEmail });
+      if (!creator) {
+        return res.status(404).json({
+          success: false,
+          error: `No encontramos una cuenta de creador asociada a ${verifiedEmail}.`,
+        });
+      }
+      await leadsRepository.updateCreator(creator.id, { password_hash: passwordHash });
+      return res.json({
+        success: true,
+        message: 'Contraseña de creador actualizada correctamente. Ya puedes iniciar sesión.',
+      });
+    }
+
+    const updatedBrand = await leadsRepository.updateBusinessPasswordByEmail(verifiedEmail, passwordHash);
+    if (!updatedBrand) {
+      return res.status(404).json({
+        success: false,
+        error: `No encontramos una cuenta de negocio asociada a ${verifiedEmail}.`,
+      });
+    }
+
+    return res.json({
+      success: true,
+      message: 'Contraseña de marca actualizada correctamente. Ya puedes iniciar sesión.',
+    });
   } catch (err) {
     next(err);
   }

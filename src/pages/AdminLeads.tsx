@@ -1,15 +1,17 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { Download, Lock, RefreshCw, Search, Users, Briefcase, ExternalLink, ArrowLeft } from 'lucide-react';
+import { Download, Lock, RefreshCw, Search, Users, Briefcase, ExternalLink, ArrowLeft, ShieldCheck, CheckCircle2 } from 'lucide-react';
 import AuthLoadingOverlay from '@shared/ui/AuthLoadingOverlay';
 import { fetchWithTimeout } from '@shared/lib/fetchWithTimeout';
 
 interface LeadsResponse {
   creators: any[];
   campaigns: any[];
+  collaborations?: any[];
   totals: {
     creators: number;
     campaigns: number;
+    collaborations?: number;
   };
 }
 
@@ -23,7 +25,8 @@ function formatWhatsAppUrl(raw?: string): string | null {
 export default function AdminLeads() {
   const [adminKey, setAdminKey] = useState<string>(() => sessionStorage.getItem('lanzate_admin_key') || '');
   const [keyInput, setKeyInput] = useState('');
-  const [activeTab, setActiveTab] = useState<'campaigns' | 'creators'>('campaigns');
+  const [activeTab, setActiveTab] = useState<'campaigns' | 'creators' | 'escrow'>('campaigns');
+  const [verifyingId, setVerifyingId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [data, setData] = useState<LeadsResponse | null>(null);
   const [loading, setLoading] = useState(false);
@@ -99,6 +102,53 @@ export default function AdminLeads() {
       setExporting(false);
     }
   };
+
+  const handleVerifyEscrow = async (collabId: string) => {
+    if (!adminKey || verifyingId) return;
+    setVerifyingId(collabId);
+    setError(null);
+    try {
+      const res = await fetch(`/api/admin/collaborations/${encodeURIComponent(collabId)}/verify-escrow`, {
+        method: 'POST',
+        headers: { 'x-admin-key': adminKey },
+      });
+      const json = await res.json();
+      if (!res.ok || !json?.success) {
+        setError(json?.error || 'No se pudo validar el pago.');
+        return;
+      }
+      setData((prev) =>
+        prev
+          ? {
+              ...prev,
+              collaborations: (prev.collaborations || []).map((c) =>
+                c.id === collabId ? json.data : c
+              ),
+            }
+          : prev
+      );
+    } catch {
+      setError('Error de conexión al validar el pago Escrow.');
+    } finally {
+      setVerifyingId(null);
+    }
+  };
+
+  const filteredCollaborations = useMemo(() => {
+    const list = data?.collaborations || [];
+    const q = search.trim().toLowerCase();
+    const filtered = q
+      ? list.filter((c) =>
+          [c.brandName, c.creatorName, c.creatorHandle, c.paymentReference, c.escrowStatus]
+            .filter(Boolean)
+            .some((v) => String(v).toLowerCase().includes(q))
+        )
+      : list;
+    return [...filtered].sort((a, b) => {
+      const score = (s: string) => (s === 'pending_payment' ? 0 : s === 'verified' ? 1 : 2);
+      return score(a.escrowStatus) - score(b.escrowStatus);
+    });
+  }, [data, search]);
 
   const filteredCampaigns = useMemo(() => {
     const list = data?.campaigns || [];
@@ -229,6 +279,15 @@ export default function AdminLeads() {
             >
               <Users size={16} /> Creadores ({data.totals.creators})
             </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('escrow')}
+              className={`inline-flex items-center gap-2 min-h-[44px] md:min-h-0 px-4 py-2 rounded-xl text-sm font-bold transition-colors cursor-pointer ${
+                activeTab === 'escrow' ? 'bg-emerald-600 text-white' : 'text-[#52525B] hover:text-[#1E1E24]'
+              }`}
+            >
+              <ShieldCheck size={16} /> Pagos Escrow ({(data.collaborations || []).length})
+            </button>
           </div>
 
           <div className="relative w-full sm:w-80">
@@ -307,14 +366,14 @@ export default function AdminLeads() {
                 )}
               </tbody>
             </table>
-          ) : (
+          ) : activeTab === 'creators' ? (
             <table className="w-full text-left text-sm">
               <thead className="bg-[#F7F7F9] text-xs uppercase text-[#52525B]">
                 <tr>
-                  <th className="px-5 py-3.5">Creador</th>
+                  <th className="px-5 py-3.5">Creador / Red privada</th>
                   <th className="px-5 py-3.5">Nicho / Región</th>
-                  <th className="px-5 py-3.5">Seguidores</th>
-                  <th className="px-5 py-3.5">Tarifa</th>
+                  <th className="px-5 py-3.5">Seguidores / Videos</th>
+                  <th className="px-5 py-3.5">Tarifa / Cobro</th>
                   <th className="px-5 py-3.5">Contacto</th>
                 </tr>
               </thead>
@@ -333,13 +392,35 @@ export default function AdminLeads() {
                         <td className="px-5 py-4">
                           <div className="font-bold text-[#1E1E24]">{cr.name}</div>
                           <div className="text-xs text-[#5C2483] font-semibold">@{cr.handle}</div>
+                          {cr.socialUrl && (
+                            <a
+                              href={cr.socialUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 text-[11px] font-bold text-[#047857] hover:underline mt-0.5"
+                            >
+                              Ver red social <ExternalLink size={11} />
+                            </a>
+                          )}
                         </td>
                         <td className="px-5 py-4">
                           <div>{cr.specialty || '-'}</div>
                           <div className="text-xs text-[#52525B]">{cr.location || '-'}</div>
                         </td>
-                        <td className="px-5 py-4 tabular-nums">{cr.followers || '-'}</td>
-                        <td className="px-5 py-4 font-semibold tabular-nums">{cr.priceRange || '-'}</td>
+                        <td className="px-5 py-4 tabular-nums">
+                          <div>{cr.followers || '-'}</div>
+                          <div className="text-xs text-[#52525B]">
+                            {Array.isArray(cr.portfolioVideos) ? cr.portfolioVideos.length : 0} video(s) MP4
+                          </div>
+                        </td>
+                        <td className="px-5 py-4 font-semibold tabular-nums">
+                          <div>{cr.priceRange || '-'}</div>
+                          {cr.payoutMethod && cr.payoutAccount && (
+                            <div className="text-xs text-[#5C2483]">
+                              {cr.payoutMethod}: {cr.payoutAccount}
+                            </div>
+                          )}
+                        </td>
                         <td className="px-5 py-4">
                           <div className="flex flex-col gap-1">
                             {waUrl ? (
@@ -360,6 +441,81 @@ export default function AdminLeads() {
                       </tr>
                     );
                   })
+                )}
+              </tbody>
+            </table>
+          ) : (
+            <table className="w-full text-left text-sm">
+              <thead className="bg-[#F7F7F9] text-xs uppercase text-[#52525B]">
+                <tr>
+                  <th className="px-5 py-3.5">Marca / Campaña</th>
+                  <th className="px-5 py-3.5">Creador</th>
+                  <th className="px-5 py-3.5">Monto</th>
+                  <th className="px-5 py-3.5">Comprobante / Referencia</th>
+                  <th className="px-5 py-3.5">Estado Escrow</th>
+                  <th className="px-5 py-3.5">Acción</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E5E7EB]/60">
+                {filteredCollaborations.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="px-5 py-10 text-center text-[#52525B] font-medium">
+                      No hay colaboraciones ni pagos Escrow registrados todavía.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredCollaborations.map((col) => (
+                    <tr key={col.id} className="hover:bg-[#FAFBFD]">
+                      <td className="px-5 py-4 font-bold text-[#1E1E24]">{col.brandName}</td>
+                      <td className="px-5 py-4">
+                        <div className="font-bold text-[#1E1E24]">{col.creatorName}</div>
+                        <div className="text-xs text-[#5C2483] font-semibold">@{col.creatorHandle}</div>
+                      </td>
+                      <td className="px-5 py-4 font-bold tabular-nums">
+                        S/ {Number(col.agreedPrice || 0).toLocaleString('es-PE')}
+                      </td>
+                      <td className="px-5 py-4 text-xs text-[#52525B]">
+                        {col.paymentReference ? (
+                          <span className="font-mono font-bold text-[#1E1E24] bg-[#F7F7F9] px-2 py-1 rounded">
+                            {col.paymentReference}
+                          </span>
+                        ) : (
+                          <span>Sin comprobante aún</span>
+                        )}
+                      </td>
+                      <td className="px-5 py-4">
+                        <span
+                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold ${
+                            col.escrowStatus === 'verified' || col.escrowStatus === 'released'
+                              ? 'bg-emerald-50 text-emerald-700'
+                              : col.escrowStatus === 'pending_payment'
+                                ? 'bg-amber-50 text-amber-800'
+                                : 'bg-[#F7F7F9] text-[#52525B]'
+                          }`}
+                        >
+                          {col.escrowStatus === 'pending_payment' && 'Pendiente de validar'}
+                          {col.escrowStatus === 'verified' && 'Verificado · Identidad abierta'}
+                          {col.escrowStatus === 'released' && 'Pago liberado'}
+                          {(col.escrowStatus === 'pending' || col.escrowStatus === 'reserved') && col.escrowStatus}
+                        </span>
+                      </td>
+                      <td className="px-5 py-4">
+                        {col.escrowStatus === 'pending_payment' ? (
+                          <button
+                            type="button"
+                            disabled={verifyingId === col.id}
+                            onClick={() => void handleVerifyEscrow(col.id)}
+                            className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                          >
+                            <CheckCircle2 size={13} />
+                            <span>{verifyingId === col.id ? 'Validando...' : 'Validar pago'}</span>
+                          </button>
+                        ) : (
+                          <span className="text-xs text-[#71717A] font-medium">—</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))
                 )}
               </tbody>
             </table>

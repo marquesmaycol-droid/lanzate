@@ -20,6 +20,23 @@ interface StoredOAuthIntent {
 
 const INTENT_KEY = 'lanzate_oauth_intent';
 const USER_KEY = 'lanzate_google_user';
+const RECOVERY_TOKEN_KEY = 'lanzate_recovery_token';
+
+export function getStoredRecoveryToken(): string {
+  try {
+    return sessionStorage.getItem(RECOVERY_TOKEN_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+export function clearStoredRecoveryToken(): void {
+  try {
+    sessionStorage.removeItem(RECOVERY_TOKEN_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 export function getSupabaseClientConfig(): { url: string; anonKey: string } | null {
   const rawUrl = ((import.meta as any).env?.VITE_SUPABASE_URL as string | undefined)?.trim();
@@ -107,6 +124,7 @@ export async function completeOAuthFromUrl(): Promise<{
   user: GoogleAuthUser | null;
   intent?: OAuthIntent;
   role?: 'entrepreneur' | 'influencer';
+  isRecovery?: boolean;
   error?: string;
 }> {
   const hash = window.location.hash.startsWith('#') ? window.location.hash.slice(1) : '';
@@ -129,6 +147,17 @@ export async function completeOAuthFromUrl(): Promise<{
   }
 
   const accessToken = hashParams.get('access_token');
+  const authType = hashParams.get('type') || queryParams.get('type');
+  if (accessToken && authType === 'recovery') {
+    try {
+      sessionStorage.setItem(RECOVERY_TOKEN_KEY, accessToken);
+    } catch {
+      // Ignore storage errors
+    }
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    return { user: null, isRecovery: true };
+  }
+
   if (!accessToken) {
     return { user: null };
   }

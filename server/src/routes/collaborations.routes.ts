@@ -4,11 +4,12 @@ import {
   createCollaboration,
   updateCollaborationAction,
 } from '../controllers/collaborations.controller.js';
+import { requireAuth } from '../middleware/auth.middleware.js';
 
 const router = Router();
 
-router.get('/', listCollaborations);
-router.post('/', createCollaboration);
-router.patch('/:id', updateCollaborationAction);
+router.get('/', requireAuth, listCollaborations);
+router.post('/', requireAuth, createCollaboration);
+router.patch('/:id', requireAuth, updateCollaborationAction);
 
 export default router;

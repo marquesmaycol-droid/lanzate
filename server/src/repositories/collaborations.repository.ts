@@ -8,7 +8,7 @@ export type CollaborationStatus =
   | 'changes_requested'
   | 'approved';
 
-export type EscrowStatus = 'pending' | 'reserved' | 'released';
+export type EscrowStatus = 'pending' | 'pending_payment' | 'reserved' | 'verified' | 'released';
 
 export interface CollaborationRecord {
   id: string;
@@ -25,6 +25,10 @@ export interface CollaborationRecord {
   escrowStatus: EscrowStatus;
   videoUrl?: string;
   feedbackNote?: string;
+  applicationMessage?: string;
+  paymentReference?: string;
+  paymentProofUrl?: string;
+  verifiedAt?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -84,12 +88,41 @@ function fromRow(row: any): CollaborationRecord {
     escrowStatus: row.escrow_status || 'pending',
     videoUrl: row.video_url || undefined,
     feedbackNote: row.feedback_note || undefined,
+    applicationMessage: row.application_message || undefined,
+    paymentReference: row.payment_reference || undefined,
+    paymentProofUrl: row.payment_proof_url || undefined,
+    verifiedAt: row.verified_at || undefined,
     createdAt: row.created_at,
     updatedAt: row.updated_at || row.created_at,
   };
 }
 
 export const collaborationsRepository = {
+  async listAll(): Promise<CollaborationRecord[]> {
+    if (getSupabaseConfig()) {
+      const rows = await supabaseFetch<any[]>(
+        'collaborations?select=*&order=updated_at.desc'
+      );
+      return Array.isArray(rows) ? rows.map(fromRow) : [];
+    }
+
+    const db = memoryDB.get();
+    return Array.isArray(db.proposals) ? db.proposals : [];
+  },
+
+  async getById(id: string): Promise<CollaborationRecord | undefined> {
+    if (getSupabaseConfig()) {
+      const rows = await supabaseFetch<any[]>(
+        `collaborations?id=eq.${encodeURIComponent(id)}&select=*&limit=1`
+      );
+      return rows?.[0] ? fromRow(rows[0]) : undefined;
+    }
+
+    const db = memoryDB.get();
+    const list = Array.isArray(db.proposals) ? db.proposals : [];
+    return list.find((p: CollaborationRecord) => p.id === id);
+  },
+
   async listByCreatorId(creatorId: string): Promise<CollaborationRecord[]> {
     if (getSupabaseConfig()) {
       const rows = await supabaseFetch<any[]>(
@@ -129,12 +162,13 @@ export const collaborationsRepository = {
     creatorSpecialty?: string;
     creatorLocation?: string;
     agreedPrice: number;
+    applicationMessage?: string;
     initiatedBy: 'creator' | 'business';
   }): Promise<{ record: CollaborationRecord; created: boolean }> {
     const initialStatus: CollaborationStatus =
       input.initiatedBy === 'business' ? 'selected' : 'applied';
     const initialEscrow: EscrowStatus =
-      input.initiatedBy === 'business' ? 'reserved' : 'pending';
+      input.initiatedBy === 'business' ? 'pending_payment' : 'pending';
     const now = new Date().toISOString();
 
     if (getSupabaseConfig()) {
@@ -148,7 +182,7 @@ export const collaborationsRepository = {
         if (input.initiatedBy === 'business' && current.status === 'applied') {
           const updated = await this.updateById(current.id, {
             status: 'selected',
-            escrowStatus: 'reserved',
+            escrowStatus: 'pending_payment',
           });
           return { record: updated || current, created: false };
         }
@@ -169,6 +203,7 @@ export const collaborationsRepository = {
         agreed_price: Number(input.agreedPrice || 150),
         status: initialStatus,
         escrow_status: initialEscrow,
+        ...(input.applicationMessage ? { application_message: input.applicationMessage } : {}),
         created_at: now,
         updated_at: now,
       };
@@ -193,7 +228,7 @@ export const collaborationsRepository = {
     if (existing) {
       if (input.initiatedBy === 'business' && existing.status === 'applied') {
         existing.status = 'selected';
-        existing.escrowStatus = 'reserved';
+        existing.escrowStatus = 'pending_payment';
         existing.updatedAt = now;
         memoryDB.save();
       }
@@ -213,6 +248,7 @@ export const collaborationsRepository = {
       agreedPrice: Number(input.agreedPrice || 150),
       status: initialStatus,
       escrowStatus: initialEscrow,
+      ...(input.applicationMessage ? { applicationMessage: input.applicationMessage } : {}),
       createdAt: now,
       updatedAt: now,
     };
@@ -228,6 +264,9 @@ export const collaborationsRepository = {
       escrowStatus?: EscrowStatus;
       videoUrl?: string | null;
       feedbackNote?: string | null;
+      paymentReference?: string | null;
+      paymentProofUrl?: string | null;
+      verifiedAt?: string | null;
     }
   ): Promise<CollaborationRecord | undefined> {
     const now = new Date().toISOString();
@@ -238,6 +277,9 @@ export const collaborationsRepository = {
       if (patch.escrowStatus !== undefined) payload.escrow_status = patch.escrowStatus;
       if (patch.videoUrl !== undefined) payload.video_url = patch.videoUrl;
       if (patch.feedbackNote !== undefined) payload.feedback_note = patch.feedbackNote;
+      if (patch.paymentReference !== undefined) payload.payment_reference = patch.paymentReference;
+      if (patch.paymentProofUrl !== undefined) payload.payment_proof_url = patch.paymentProofUrl;
+      if (patch.verifiedAt !== undefined) payload.verified_at = patch.verifiedAt;
 
       const updated = await supabaseFetch<any[]>(
         `collaborations?id=eq.${encodeURIComponent(id)}`,
@@ -262,6 +304,13 @@ export const collaborationsRepository = {
       ...(patch.feedbackNote !== undefined
         ? { feedbackNote: patch.feedbackNote || undefined }
         : {}),
+      ...(patch.paymentReference !== undefined
+        ? { paymentReference: patch.paymentReference || undefined }
+        : {}),
+      ...(patch.paymentProofUrl !== undefined
+        ? { paymentProofUrl: patch.paymentProofUrl || undefined }
+        : {}),
+      ...(patch.verifiedAt !== undefined ? { verifiedAt: patch.verifiedAt || undefined } : {}),
       updatedAt: now,
     };
     memoryDB.save();
