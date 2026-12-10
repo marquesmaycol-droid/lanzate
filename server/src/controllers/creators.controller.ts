@@ -1,6 +1,10 @@
 import { Request, Response, NextFunction } from 'express';
+import jwt from 'jsonwebtoken';
 import { leadsRepository, sanitizeCreatorPublic } from '../repositories/leads.repository.js';
 import { notificationService } from '../services/notification.service.js';
+import { hashPassword } from '../lib/password.js';
+
+const JWT_SECRET = process.env.JWT_SECRET || 'secret';
 
 export const listCreators = async (_req: Request, res: Response, next: NextFunction) => {
   try {
@@ -34,6 +38,14 @@ export const registerCreator = async (req: Request, res: Response, next: NextFun
       });
     }
 
+    const rawPassword = typeof payload.password === 'string' ? payload.password.trim() : '';
+    if (rawPassword.length < 6) {
+      return res.status(400).json({
+        success: false,
+        error: 'Crea una contraseña de al menos 6 caracteres para proteger tu cuenta.',
+      });
+    }
+
     const existing = await leadsRepository.findDuplicateCreator({
       handle: payload.handle,
       whatsapp: payload.whatsapp,
@@ -44,15 +56,25 @@ export const registerCreator = async (req: Request, res: Response, next: NextFun
       return res.status(409).json({
         success: false,
         code: 'DUPLICATE_CREATOR',
-        error: 'Ya existe un perfil registrado con ese @usuario, WhatsApp o correo.',
-        data: existing,
+        error: 'Ya existe una cuenta registrada con ese @usuario, WhatsApp o correo.',
+        data: sanitizeCreatorPublic(existing),
       });
     }
 
-    const saved = await leadsRepository.saveCreator(payload);
+    const { password: _plain, ...restPayload } = payload;
+    const saved = await leadsRepository.saveCreator({
+      ...restPayload,
+      password_hash: hashPassword(rawPassword),
+    });
     notificationService.notifyNewCreator(saved);
 
-    res.status(201).json({ success: true, data: saved });
+    const token = jwt.sign(
+      { id: saved.id, role: 'influencer', email: saved.email },
+      JWT_SECRET,
+      { expiresIn: '14d' }
+    );
+
+    res.status(201).json({ success: true, data: saved, token });
   } catch (err) {
     next(err);
   }
@@ -66,7 +88,15 @@ export const updateCreator = async (req: Request, res: Response, next: NextFunct
       return res.status(400).json({ success: false, error: 'Datos inválidos para actualizar.' });
     }
 
-    const updated = await leadsRepository.updateCreator(id, payload);
+    const { password, ...restPayload } = payload;
+    const updateInput = {
+      ...restPayload,
+      ...(typeof password === 'string' && password.trim().length >= 6
+        ? { password_hash: hashPassword(password.trim()) }
+        : {}),
+    };
+
+    const updated = await leadsRepository.updateCreator(id, updateInput);
     if (!updated) {
       return res.status(404).json({ success: false, error: 'Creador no encontrado.' });
     }

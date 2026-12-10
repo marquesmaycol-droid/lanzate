@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { RUBROS, Rubro } from '../constants/rubros';
 import { REGIONS, Region } from '../constants/regions';
-import { ShoppingBag, MapPin, Rocket, DollarSign, Camera, Store, CheckCircle2, Mail, Globe, Building2 } from 'lucide-react';
+import { ShoppingBag, MapPin, Rocket, DollarSign, Camera, Store, CheckCircle2, Mail, Globe, Building2, Lock, Eye, EyeOff, ArrowRight } from 'lucide-react';
 import WizardHeader from '../components/campaigns/wizard/WizardHeader';
 import FieldLabel from '../components/campaigns/wizard/FieldLabel';
 import SelectField from '../components/campaigns/wizard/SelectField';
@@ -15,6 +15,7 @@ import { useAppStore } from '@entities/store';
 
 export default function CreateCampaign() {
   const navigate = useNavigate();
+  const googleUser = useAppStore((s) => s.googleUser);
   const businessAccount = useAppStore((s) => s.businessAccount);
   const setBusinessAccount = useAppStore((s) => s.setBusinessAccount);
   const setAuthTransitioning = useAppStore((s) => s.setAuthTransitioning);
@@ -44,8 +45,18 @@ export default function CreateCampaign() {
   const [contactWhatsapp, setContactWhatsapp] = useState(
     (businessAccount?.whatsapp || '').replace(/^\+?51/, '').trim()
   );
-  const [contactEmail, setContactEmail] = useState(businessAccount?.email || '');
+  const [contactEmail, setContactEmail] = useState(businessAccount?.email || googleUser?.email || '');
   const [notes, setNotes] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [duplicateNotice, setDuplicateNotice] = useState(false);
+  const [existingGoogleBrand, setExistingGoogleBrand] = useState<{
+    id: string;
+    brandName: string;
+    whatsapp?: string;
+    email?: string;
+    token?: string;
+  } | null>(null);
   const [submittedCampaignId, setSubmittedCampaignId] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
@@ -124,10 +135,49 @@ export default function CreateCampaign() {
     };
   }, [navigate]);
 
+  useEffect(() => {
+    if (businessAccount || !googleUser?.email || !googleUser?.accessToken) return;
+    setContactEmail((prev) => prev || googleUser.email);
+    let cancelled = false;
+    fetch('/api/auth/lookup', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        role: 'entrepreneur',
+        email: googleUser.email,
+        oauthAccessToken: googleUser.accessToken,
+      }),
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (cancelled) return;
+        const match = json?.matches?.[0];
+        if (json?.success && match) {
+          setExistingGoogleBrand({
+            id: match.id,
+            brandName: match.brand_name || match.title || 'Mi Marca',
+            whatsapp: match.contact_whatsapp,
+            email: match.contact_email || googleUser.email,
+            token: json.token,
+          });
+        }
+      })
+      .catch(() => {
+        // Ignore precheck failure
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [businessAccount, googleUser?.email, googleUser?.accessToken]);
+
   const whatsappDigits = contactWhatsapp.replace(/\D/g, '').replace(/^51(?=\d{9})/, '');
+  const needsAccountPassword = !businessAccount;
   const isStep1Valid = productService !== '' && region !== '' && objective !== '';
   const isStep2Valid = platforms.length > 0;
-  const isStep3Valid = brandName.trim().length >= 2 && whatsappDigits.length >= 9;
+  const isStep3Valid =
+    brandName.trim().length >= 2 &&
+    whatsappDigits.length >= 9 &&
+    (!needsAccountPassword || password.trim().length >= 6);
 
   const handleNext = () => {
     if (step === 1 && isStep1Valid) setStep(2);
@@ -150,6 +200,7 @@ export default function CreateCampaign() {
     isSubmittingRef.current = true;
     setLoading(true);
     setSubmitError(null);
+    setDuplicateNotice(false);
 
     const normalizedWhatsapp = `+51${whatsappDigits}`;
     const payload = {
@@ -165,12 +216,13 @@ export default function CreateCampaign() {
       contact_whatsapp: normalizedWhatsapp,
       contact_email: contactEmail.trim(),
       notes: notes.trim(),
+      ...(!businessAccount ? { password: password.trim() } : {}),
     };
 
     try {
-      const token = localStorage.getItem('token');
+      const authToken = businessAccount?.token || localStorage.getItem('token');
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (token) headers['Authorization'] = `Bearer ${token}`;
+      if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
 
       const response = await fetch('/api/campaigns', {
         method: 'POST',
@@ -179,12 +231,16 @@ export default function CreateCampaign() {
       });
       
       const json = await response.json();
-      if (json.success) {
+      if (response.status === 409 && json?.code === 'DUPLICATE_BUSINESS') {
+        setDuplicateNotice(true);
+        setSubmitError(json.error || 'Ya existe una cuenta de marca registrada con ese WhatsApp o correo.');
+      } else if (json.success) {
         setBusinessAccount({
           brandName: brandName.trim() || productService || 'Mi Marca',
           whatsapp: normalizedWhatsapp,
           email: contactEmail.trim() || undefined,
           latestCampaignId: json.data.id,
+          token: json.token || businessAccount?.token,
         });
         sessionStorage.removeItem('lanzate_campaign_draft');
         setSubmittedCampaignId(json.data.id);
@@ -324,6 +380,57 @@ export default function CreateCampaign() {
           onSuccess={handleGoogleAutofill}
         />
 
+        {existingGoogleBrand && !businessAccount && (
+          <div className="p-4 rounded-2xl bg-[#F5EFFA] border border-[#5C2483]/25 space-y-2.5">
+            <p className="text-xs font-extrabold text-[#1E1E24]">
+              Ya tienes una cuenta de marca vinculada a tu Google ({existingGoogleBrand.brandName})
+            </p>
+            <p className="text-[11px] text-[#52525B]">
+              Puedes entrar directo a tu panel o vincular esta nueva campaña a tu cuenta actual sin crear otra contraseña.
+            </p>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setBusinessAccount({
+                    brandName: existingGoogleBrand.brandName,
+                    whatsapp: existingGoogleBrand.whatsapp,
+                    email: existingGoogleBrand.email,
+                    latestCampaignId: existingGoogleBrand.id,
+                    token: existingGoogleBrand.token,
+                  });
+                  setAuthTransitioning(true);
+                  navigate('/negocio');
+                }}
+                className="flex-1 min-h-[42px] px-3 py-2 rounded-full bg-[#5C2483] text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <span>Entrar a mi Panel</span>
+                <ArrowRight size={14} />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setBusinessAccount({
+                    brandName: existingGoogleBrand.brandName,
+                    whatsapp: existingGoogleBrand.whatsapp,
+                    email: existingGoogleBrand.email,
+                    latestCampaignId: existingGoogleBrand.id,
+                    token: existingGoogleBrand.token,
+                  });
+                  if (!brandName.trim()) setBrandName(existingGoogleBrand.brandName);
+                  if (!contactWhatsapp.trim() && existingGoogleBrand.whatsapp) {
+                    setContactWhatsapp(existingGoogleBrand.whatsapp.replace(/^\+?51/, '').trim());
+                  }
+                  setExistingGoogleBrand(null);
+                }}
+                className="flex-1 min-h-[42px] px-3 py-2 rounded-full border border-[#5C2483]/30 bg-white text-[#5C2483] text-xs font-bold cursor-pointer"
+              >
+                Usar esta cuenta aquí
+              </button>
+            </div>
+          </div>
+        )}
+
         <div>
           <FieldLabel htmlFor="campaign-brand" text="6. NOMBRE DE TU EMPRENDIMIENTO *" />
           <div className="relative mt-1">
@@ -411,8 +518,50 @@ export default function CreateCampaign() {
           />
         </div>
 
+        {needsAccountPassword && (
+          <div>
+            <FieldLabel htmlFor="campaign-password" text="11. CREA TU CONTRASEÑA DE ACCESO *" />
+            <div className="relative mt-1">
+              <Lock size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#52525B]" />
+              <input
+                id="campaign-password"
+                name="password"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="new-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Mínimo 6 caracteres"
+                className="w-full pl-11 pr-11 py-3 rounded-2xl border border-[#E5E7EB] bg-[#F7F7F9] text-[#1E1E24] text-sm focus:outline-none focus:ring-2 focus:ring-[#5C2483]/20 focus:border-[#5C2483]"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-[#71717A] hover:text-[#1E1E24] cursor-pointer"
+              >
+                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+              </button>
+            </div>
+            <p className="text-[11px] text-[#71717A] mt-1">
+              La usarás para entrar a tu Panel de Marca cuando inicies sesión con tu WhatsApp.
+            </p>
+          </div>
+        )}
+
         {submitError && (
-          <p role="alert" className="text-sm text-red-600 font-medium">{submitError}</p>
+          <div role="alert" className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 space-y-2">
+            <p className="text-xs sm:text-sm text-rose-700 font-semibold">{submitError}</p>
+            {duplicateNotice && (
+              <button
+                type="button"
+                onClick={() => navigate('/negocio')}
+                className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#5C2483] hover:underline cursor-pointer"
+              >
+                <span>Iniciar sesión en mi cuenta</span>
+                <ArrowRight size={13} />
+              </button>
+            )}
+          </div>
         )}
       </div>
 
@@ -424,7 +573,9 @@ export default function CreateCampaign() {
         />
         {!isStep3Valid && (
           <p className="text-[11px] font-medium text-[#71717A] text-center">
-            Ingresa el nombre de tu marca y un WhatsApp válido (9 dígitos) para enviar.
+            {needsAccountPassword
+              ? 'Ingresa tu marca, WhatsApp válido (9 dígitos) y una contraseña de mínimo 6 caracteres.'
+              : 'Ingresa el nombre de tu marca y un WhatsApp válido (9 dígitos) para enviar.'}
           </p>
         )}
         <button 

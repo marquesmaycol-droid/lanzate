@@ -13,6 +13,8 @@ import {
   ShieldCheck,
   Sparkles,
   Lock,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { UserRole, useAppStore } from '@entities/store';
 import BrandLogo from '@shared/ui/BrandLogo';
@@ -46,6 +48,8 @@ export default function AuthModal({
   const [tab, setTab] = useState<'entrepreneur' | 'influencer'>(storeRole);
   const [whatsapp, setWhatsapp] = useState('');
   const [handle, setHandle] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [foundCampaigns, setFoundCampaigns] = useState<any[] | null>(null);
@@ -56,6 +60,8 @@ export default function AuthModal({
   useEffect(() => {
     if (!isOpen) return;
     setTab(storeRole);
+    setPassword('');
+    setShowPassword(false);
     setError(null);
     setFoundCampaigns(null);
     setFoundCreator(null);
@@ -64,7 +70,7 @@ export default function AuthModal({
   }, [isOpen, storeRole]);
 
   const handleGoogleLoginLookup = useCallback(
-    async (user: { email: string; name: string }) => {
+    async (user: { email: string; name: string; accessToken?: string }) => {
       const emailKey = (user.email || '').trim().toLowerCase();
       if (!emailKey) return;
       const lookupKey = `${tab}:${emailKey}`;
@@ -81,7 +87,11 @@ export default function AuthModal({
           const res = await fetchWithTimeout('/api/auth/lookup', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ role: 'entrepreneur', email: emailKey }),
+            body: JSON.stringify({
+              role: 'entrepreneur',
+              email: emailKey,
+              oauthAccessToken: user.accessToken,
+            }),
           });
           const json = await res.json();
           const matches = Array.isArray(json?.data) ? json.data : [];
@@ -93,6 +103,7 @@ export default function AuthModal({
               whatsapp: '',
               email: user.email,
               latestCampaignId: first.id,
+              token: json.token,
             });
             navigatedToPortal = true;
             onClose();
@@ -104,13 +115,17 @@ export default function AuthModal({
           const res = await fetchWithTimeout('/api/auth/lookup', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ role: 'influencer', email: emailKey }),
+            body: JSON.stringify({
+              role: 'influencer',
+              email: emailKey,
+              oauthAccessToken: user.accessToken,
+            }),
           });
           const json = await res.json();
           const match = json?.data || null;
           if (match) {
             setRole('influencer');
-            setCreatorAccount({ ...match, email: user.email });
+            setCreatorAccount({ ...match, email: user.email, token: json.token });
             navigatedToPortal = true;
             onClose();
             navigate('/creador');
@@ -152,6 +167,8 @@ export default function AuthModal({
 
   const handleSwitchTab = (next: 'entrepreneur' | 'influencer') => {
     setTab(next);
+    setPassword('');
+    setShowPassword(false);
     setError(null);
     setFoundCampaigns(null);
     setFoundCreator(null);
@@ -178,6 +195,11 @@ export default function AuthModal({
       }
     }
 
+    if (!password.trim()) {
+      setError('Ingresa tu contraseña para iniciar sesión.');
+      return;
+    }
+
     setLoading(true);
     setAuthTransitioning(true);
     let navigatedToPortal = false;
@@ -187,9 +209,13 @@ export default function AuthModal({
         const res = await fetchWithTimeout('/api/auth/lookup', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ role: 'entrepreneur', whatsapp }),
+          body: JSON.stringify({ role: 'entrepreneur', whatsapp, password }),
         });
         const json = await res.json();
+        if (!res.ok || !json?.success) {
+          setError(json?.error || 'Credenciales incorrectas.');
+          return;
+        }
         const matches = Array.isArray(json?.data) ? json.data : [];
         if (matches.length === 0) {
           setError('No encontramos campañas con ese WhatsApp todavía.');
@@ -201,6 +227,7 @@ export default function AuthModal({
             brandName: first.brand_name || first.title || 'Mi Marca',
             whatsapp: whatsapp.trim(),
             latestCampaignId: first.id,
+            token: json.token,
           });
           navigatedToPortal = true;
           onClose();
@@ -216,9 +243,14 @@ export default function AuthModal({
             role: 'influencer',
             handle: cleanHandle,
             whatsapp,
+            password,
           }),
         });
         const json = await res.json();
+        if (!res.ok || !json?.success) {
+          setError(json?.error || 'Credenciales incorrectas.');
+          return;
+        }
         const match = json?.data || null;
         if (!match) {
           setError('No encontramos un perfil con esos datos todavía.');
@@ -227,6 +259,7 @@ export default function AuthModal({
           setRole('influencer');
           setCreatorAccount({
             ...match,
+            token: json.token,
             ...(phoneKey.length >= 6 ? { whatsapp: whatsapp.trim() } : {}),
           });
           navigatedToPortal = true;
@@ -493,6 +526,40 @@ export default function AuthModal({
                             : 'focus:ring-[#5C2483]/20 focus:border-[#5C2483]'
                         }`}
                       />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label htmlFor="auth-password" className="block text-xs font-bold text-[#1E1E24] mb-1.5">
+                      Contraseña
+                    </label>
+                    <div className="relative">
+                      <Lock
+                        size={16}
+                        className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#71717A]"
+                      />
+                      <input
+                        id="auth-password"
+                        name="password"
+                        type={showPassword ? 'text' : 'password'}
+                        autoComplete="current-password"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder="Tu contraseña"
+                        className={`w-full pl-10 pr-11 py-3 rounded-2xl border border-[#E5E7EB] bg-[#F9FAFB] text-sm text-[#1E1E24] focus:outline-none focus:ring-2 ${
+                          isEntrepreneur
+                            ? 'focus:ring-[#ED1E79]/20 focus:border-[#ED1E79]'
+                            : 'focus:ring-[#5C2483]/20 focus:border-[#5C2483]'
+                        }`}
+                      />
+                      <button
+                        type="button"
+                        aria-label={showPassword ? 'Ocultar contraseña' : 'Ver contraseña'}
+                        onClick={() => setShowPassword((v) => !v)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full flex items-center justify-center text-[#71717A] hover:text-[#1E1E24] cursor-pointer"
+                      >
+                        {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                      </button>
                     </div>
                   </div>
 

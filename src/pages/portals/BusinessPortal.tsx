@@ -16,6 +16,8 @@ import {
   ExternalLink,
   Video,
   MessageSquare,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { useAppStore } from '@entities/store';
 import PortalHeader, { PortalTabItem } from '@widgets/navigation/PortalHeader';
@@ -82,6 +84,8 @@ export default function BusinessPortal() {
 
   // Quick inline login when entering /negocio directly without session
   const [loginWhatsapp, setLoginWhatsapp] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
   const [checkingLogin, setCheckingLogin] = useState(false);
   const [googleWelcome, setGoogleWelcome] = useState<{ name: string; email: string } | null>(null);
@@ -97,7 +101,7 @@ export default function BusinessPortal() {
   }, [searchParams]);
 
   const handleGoogleLookup = useCallback(
-    async (user: { name: string; email: string }) => {
+    async (user: { name: string; email: string; accessToken?: string }) => {
       const emailKey = (user.email || '').trim().toLowerCase();
       if (!emailKey || lastGoogleLookupRef.current === emailKey) return;
       lastGoogleLookupRef.current = emailKey;
@@ -111,7 +115,11 @@ export default function BusinessPortal() {
         const res = await fetchWithTimeout('/api/auth/lookup', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ role: 'entrepreneur', email: emailKey }),
+          body: JSON.stringify({
+            role: 'entrepreneur',
+            email: emailKey,
+            oauthAccessToken: user.accessToken,
+          }),
         });
         const json = await res.json();
         const matches = Array.isArray(json?.data) ? json.data : [];
@@ -123,6 +131,7 @@ export default function BusinessPortal() {
             whatsapp: '',
             email: user.email,
             latestCampaignId: match.id,
+            token: json.token,
           });
         } else {
           setGoogleWelcome({ name: user.name, email: user.email });
@@ -160,7 +169,10 @@ export default function BusinessPortal() {
     Promise.all([
       fetchWithTimeout('/api/auth/lookup', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(businessAccount.token ? { Authorization: `Bearer ${businessAccount.token}` } : {}),
+        },
         body: JSON.stringify({
           role: 'entrepreneur',
           whatsapp: businessAccount.whatsapp,
@@ -327,6 +339,10 @@ export default function BusinessPortal() {
       setLoginError('Ingresa el número de WhatsApp de tu negocio (mín. 6 dígitos).');
       return;
     }
+    if (!loginPassword.trim()) {
+      setLoginError('Ingresa tu contraseña para entrar a tu panel.');
+      return;
+    }
 
     setCheckingLogin(true);
     setLoginError(null);
@@ -337,9 +353,17 @@ export default function BusinessPortal() {
       const res = await fetchWithTimeout('/api/auth/lookup', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ role: 'entrepreneur', whatsapp: loginWhatsapp }),
+        body: JSON.stringify({
+          role: 'entrepreneur',
+          whatsapp: loginWhatsapp,
+          password: loginPassword,
+        }),
       });
       const json = await res.json();
+      if (!res.ok || !json?.success) {
+        setLoginError(json?.error || 'Credenciales incorrectas.');
+        return;
+      }
       const matches = Array.isArray(json?.data) ? json.data : [];
       if (matches.length === 0) {
         setLoginError('No encontramos campañas registradas con ese WhatsApp.');
@@ -350,6 +374,7 @@ export default function BusinessPortal() {
           brandName: first.brand_name || first.title || 'Mi Marca',
           whatsapp: loginWhatsapp.trim(),
           latestCampaignId: first.id,
+          token: json.token,
         });
       }
     } catch (err: any) {
@@ -427,20 +452,49 @@ export default function BusinessPortal() {
             )}
 
             <form onSubmit={handleQuickLogin} className="space-y-3">
-              <label htmlFor="business-login-whatsapp" className="block text-xs font-bold text-[#1E1E24]">
-                WhatsApp de tu negocio
-              </label>
-              <div className="relative">
-                <Phone size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#71717A]" />
-                <input
-                  id="business-login-whatsapp"
-                  name="whatsapp"
-                  type="tel"
-                  value={loginWhatsapp}
-                  onChange={(e) => setLoginWhatsapp(e.target.value)}
-                  placeholder="+51 984 123 456"
-                  className="w-full pl-10 pr-4 py-3 rounded-2xl border border-[#E5E7EB] bg-[#F7F7F9] text-sm text-[#1E1E24] focus:outline-none focus:ring-2 focus:ring-[#ED1E79]/20 focus:border-[#ED1E79]"
-                />
+              <div>
+                <label htmlFor="business-login-whatsapp" className="block text-xs font-bold text-[#1E1E24] mb-1">
+                  WhatsApp de tu negocio
+                </label>
+                <div className="relative">
+                  <Phone size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#71717A]" />
+                  <input
+                    id="business-login-whatsapp"
+                    name="whatsapp"
+                    type="tel"
+                    value={loginWhatsapp}
+                    onChange={(e) => setLoginWhatsapp(e.target.value)}
+                    placeholder="+51 984 123 456"
+                    className="w-full pl-10 pr-4 py-3 rounded-2xl border border-[#E5E7EB] bg-[#F7F7F9] text-sm text-[#1E1E24] focus:outline-none focus:ring-2 focus:ring-[#ED1E79]/20 focus:border-[#ED1E79]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="business-login-password" className="block text-xs font-bold text-[#1E1E24] mb-1">
+                  Contraseña
+                </label>
+                <div className="relative">
+                  <Lock size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#71717A]" />
+                  <input
+                    id="business-login-password"
+                    name="password"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete="current-password"
+                    value={loginPassword}
+                    onChange={(e) => setLoginPassword(e.target.value)}
+                    placeholder="Tu contraseña"
+                    className="w-full pl-10 pr-11 py-3 rounded-2xl border border-[#E5E7EB] bg-[#F7F7F9] text-sm text-[#1E1E24] focus:outline-none focus:ring-2 focus:ring-[#ED1E79]/20 focus:border-[#ED1E79]"
+                  />
+                  <button
+                    type="button"
+                    aria-label={showPassword ? 'Ocultar contraseña' : 'Ver contraseña'}
+                    onClick={() => setShowPassword((v) => !v)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full flex items-center justify-center text-[#71717A] hover:text-[#1E1E24] cursor-pointer"
+                  >
+                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                </div>
               </div>
 
               {loginError && <p className="text-xs font-semibold text-rose-600">{loginError}</p>}

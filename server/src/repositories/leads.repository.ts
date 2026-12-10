@@ -7,6 +7,7 @@ export interface CreatorLeadInput {
   handle: string;
   email?: string;
   whatsapp?: string;
+  password_hash?: string;
   location: string;
   specialty: string;
   platforms: string[];
@@ -35,6 +36,7 @@ export interface CampaignLeadInput {
   brand_social?: string;
   contact_whatsapp?: string;
   contact_email?: string;
+  password_hash?: string;
   notes?: string;
   brand_id?: string;
 }
@@ -57,7 +59,6 @@ async function supabaseFetch<T = any>(
     apikey: cfg.key,
     'Content-Type': 'application/json',
   };
-  // Legacy JWT keys (eyJ...) also require Authorization: Bearer; new sb_secret_ keys use apikey only
   if (!cfg.key.startsWith('sb_')) {
     headers.Authorization = `Bearer ${cfg.key}`;
   }
@@ -86,6 +87,7 @@ function fromCreatorRow(row: any): any {
     handle: row.handle,
     email: row.email,
     whatsapp: row.whatsapp,
+    password_hash: row.password_hash || undefined,
     location: row.location,
     specialty: row.specialty,
     platforms: Array.isArray(row.platforms) ? row.platforms : [],
@@ -113,15 +115,22 @@ function fromCampaignRow(row: any): any {
     estimated_budget: row.estimated_budget,
     contact_whatsapp: row.contact_whatsapp,
     contact_email: row.contact_email,
+    password_hash: row.password_hash || undefined,
     notes: row.notes,
     leadStatus: row.lead_status,
     createdAt: row.created_at,
   };
 }
 
+export function stripPasswordHash<T extends Record<string, any>>(record: T): Omit<T, 'password_hash'> {
+  if (!record) return record;
+  const { password_hash: _ph, ...rest } = record;
+  return rest;
+}
+
 export function sanitizeCreatorPublic(creator: any): any {
   if (!creator) return creator;
-  const { whatsapp: _w, email: _e, ...safe } = creator;
+  const { whatsapp: _w, email: _e, password_hash: _ph, ...safe } = creator;
   return safe;
 }
 
@@ -130,10 +139,15 @@ export function sanitizeCampaignPublic(campaign: any): any {
   const {
     contact_whatsapp: _cw,
     contact_email: _ce,
+    password_hash: _ph,
     notes: _n,
     ...safe
   } = campaign;
   return safe;
+}
+
+function normalizePhone9(val?: string): string {
+  return (val || '').replace(/\D/g, '').slice(-9);
 }
 
 /**
@@ -141,10 +155,6 @@ export function sanitizeCampaignPublic(campaign: any): any {
  * Uses Supabase REST API when SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY are set;
  * falls back to local memoryDB (b2b-data.json) otherwise.
  */
-function normalizePhone9(val?: string): string {
-  return (val || '').replace(/\D/g, '').slice(-9);
-}
-
 export const leadsRepository = {
   async listCreators(): Promise<any[]> {
     if (getSupabaseConfig()) {
@@ -193,6 +203,23 @@ export const leadsRepository = {
     });
   },
 
+  async findDuplicateBusiness(input: {
+    whatsapp?: string;
+    email?: string;
+  }): Promise<any | undefined> {
+    const all = await this.listCampaigns();
+    const phoneKey = normalizePhone9(input.whatsapp);
+    const emailKey = (input.email || '').trim().toLowerCase();
+
+    return all.find((c: any) => {
+      const cPhone = normalizePhone9(c.contact_whatsapp);
+      const cEmail = String(c.contact_email || '').trim().toLowerCase();
+      if (phoneKey.length >= 7 && cPhone.length >= 7 && cPhone === phoneKey) return true;
+      if (emailKey && cEmail && cEmail === emailKey) return true;
+      return false;
+    });
+  },
+
   async updateCreator(id: string, input: Partial<CreatorLeadInput>): Promise<any | undefined> {
     if (getSupabaseConfig()) {
       const updatePayload: Record<string, any> = {};
@@ -200,6 +227,7 @@ export const leadsRepository = {
       if (input.handle !== undefined) updatePayload.handle = input.handle;
       if (input.email !== undefined) updatePayload.email = input.email || null;
       if (input.whatsapp !== undefined) updatePayload.whatsapp = input.whatsapp || null;
+      if (input.password_hash !== undefined) updatePayload.password_hash = input.password_hash;
       if (input.location !== undefined) updatePayload.location = input.location;
       if (input.specialty !== undefined) updatePayload.specialty = input.specialty;
       if (input.platforms !== undefined) updatePayload.platforms = input.platforms;
@@ -217,7 +245,7 @@ export const leadsRepository = {
           body: JSON.stringify(updatePayload),
         }
       );
-      return updated?.[0] ? fromCreatorRow(updated[0]) : undefined;
+      return updated?.[0] ? stripPasswordHash(fromCreatorRow(updated[0])) : undefined;
     }
 
     const db = memoryDB.get();
@@ -226,7 +254,7 @@ export const leadsRepository = {
     if (idx === -1) return undefined;
     db.profiles[idx] = { ...db.profiles[idx], ...input, id };
     memoryDB.save();
-    return db.profiles[idx];
+    return stripPasswordHash(db.profiles[idx]);
   },
 
   async saveCreator(input: CreatorLeadInput): Promise<any> {
@@ -240,6 +268,7 @@ export const leadsRepository = {
         handle: input.handle,
         email: input.email || null,
         whatsapp: input.whatsapp || null,
+        password_hash: input.password_hash || null,
         location: input.location,
         specialty: input.specialty,
         platforms: input.platforms || [],
@@ -257,7 +286,9 @@ export const leadsRepository = {
         headers: { Prefer: 'return=representation' },
         body: JSON.stringify(rowPayload),
       });
-      return inserted?.[0] ? fromCreatorRow(inserted[0]) : { ...input, id, createdAt: now };
+      return stripPasswordHash(
+        inserted?.[0] ? fromCreatorRow(inserted[0]) : { ...input, id, createdAt: now }
+      );
     }
 
     const db = memoryDB.get();
@@ -271,7 +302,7 @@ export const leadsRepository = {
     };
     db.profiles.unshift(record);
     memoryDB.save();
-    return record;
+    return stripPasswordHash(record);
   },
 
   async listCampaigns(): Promise<any[]> {
@@ -316,6 +347,7 @@ export const leadsRepository = {
         estimated_budget: input.estimated_budget,
         contact_whatsapp: input.contact_whatsapp || null,
         contact_email: input.contact_email || null,
+        password_hash: input.password_hash || null,
         notes: input.notes || null,
         lead_status: 'pending_manual',
         created_at: now,
@@ -326,7 +358,9 @@ export const leadsRepository = {
         headers: { Prefer: 'return=representation' },
         body: JSON.stringify(rowPayload),
       });
-      return inserted?.[0] ? fromCampaignRow(inserted[0]) : { ...input, id, createdAt: now };
+      return stripPasswordHash(
+        inserted?.[0] ? fromCampaignRow(inserted[0]) : { ...input, id, createdAt: now }
+      );
     }
 
     const db = memoryDB.get();
@@ -342,7 +376,7 @@ export const leadsRepository = {
     };
     db.campaigns.unshift(record);
     memoryDB.save();
-    return record;
+    return stripPasswordHash(record);
   },
 
   async lookupBusinessCampaigns(params: {
@@ -394,8 +428,8 @@ export const leadsRepository = {
       this.listCampaigns(),
     ]);
     return {
-      creators,
-      campaigns,
+      creators: creators.map(stripPasswordHash),
+      campaigns: campaigns.map(stripPasswordHash),
       totals: {
         creators: creators.length,
         campaigns: campaigns.length,

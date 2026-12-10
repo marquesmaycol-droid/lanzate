@@ -10,6 +10,9 @@ import {
   MapPin,
   AtSign,
   ShieldCheck,
+  Lock,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import Button from '@shared/ui/Button';
 import GoogleSignInButton from '@shared/ui/GoogleSignInButton';
@@ -60,6 +63,7 @@ export default function InfluencerRegisterForm({
   initialCreator,
 }: InfluencerRegisterFormProps) {
   const navigate = useNavigate();
+  const googleUser = useAppStore((s) => s.googleUser);
   const setCreatorAccount = useAppStore((s) => s.setCreatorAccount);
   const setAuthTransitioning = useAppStore((s) => s.setAuthTransitioning);
   const isEditMode = Boolean(initialCreator?.id);
@@ -67,6 +71,8 @@ export default function InfluencerRegisterForm({
   const [saving, setSaving] = useState(false);
   const [isDone, setIsDone] = useState(false);
   const [duplicateCreator, setDuplicateCreator] = useState<any | null>(null);
+  const [duplicateGoogleOwned, setDuplicateGoogleOwned] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   const [formData, setFormData] = useState({
@@ -79,6 +85,7 @@ export default function InfluencerRegisterForm({
     priceMin: 150,
     whatsapp: '',
     email: '',
+    password: '',
   });
 
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -89,6 +96,8 @@ export default function InfluencerRegisterForm({
     setIsDone(false);
     setErrors({});
     setDuplicateCreator(null);
+    setDuplicateGoogleOwned(false);
+    setShowPassword(false);
     setSubmitError(null);
     if (initialCreator) {
       setFormData({
@@ -101,9 +110,46 @@ export default function InfluencerRegisterForm({
         priceMin: initialCreator.priceMin || 150,
         whatsapp: (initialCreator.whatsapp || '').replace(/^\+?51/, '').trim(),
         email: initialCreator.email || '',
+        password: '',
       });
+    } else {
+      setFormData((prev) => ({
+        ...prev,
+        name: prev.name || googleUser?.name || '',
+        email: prev.email || googleUser?.email || '',
+        password: '',
+      }));
     }
-  }, [isOpen, initialCreator]);
+  }, [isOpen, initialCreator, googleUser?.name, googleUser?.email]);
+
+  useEffect(() => {
+    if (!isOpen || isEditMode || !googleUser?.email || !googleUser?.accessToken) return;
+    let cancelled = false;
+    fetch('/api/auth/lookup', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        role: 'creator',
+        email: googleUser.email,
+        oauthAccessToken: googleUser.accessToken,
+      }),
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (cancelled) return;
+        const match = json?.matches?.[0];
+        if (json?.success && match) {
+          setDuplicateCreator({ ...match, token: json.token });
+          setDuplicateGoogleOwned(true);
+        }
+      })
+      .catch(() => {
+        // Ignore lookup error during form precheck
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, isEditMode, googleUser?.email, googleUser?.accessToken]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -140,6 +186,9 @@ export default function InfluencerRegisterForm({
     const digits = formData.whatsapp.replace(/\D/g, '').replace(/^51(?=\d{9})/, '');
     if (!digits || digits.length < 9) {
       next.whatsapp = 'Ingresa un número de WhatsApp válido (9 dígitos).';
+    }
+    if (!isEditMode && formData.password.trim().length < 6) {
+      next.password = 'Crea una contraseña de al menos 6 caracteres.';
     }
     setErrors(next);
     return Object.keys(next).length === 0;
@@ -203,12 +252,18 @@ export default function InfluencerRegisterForm({
       const res = await fetch(endpoint, {
         method,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ creator: newCreatorProfile }),
+        body: JSON.stringify({
+          creator: {
+            ...newCreatorProfile,
+            ...(formData.password.trim() ? { password: formData.password.trim() } : {}),
+          },
+        }),
       });
       const json = await res.json();
 
       if (res.status === 409 && json?.code === 'DUPLICATE_CREATOR' && json?.data) {
         setDuplicateCreator(json.data);
+        setDuplicateGoogleOwned(false);
         setSaving(false);
         return;
       }
@@ -248,6 +303,7 @@ export default function InfluencerRegisterForm({
         priceRange: savedCreator.priceRange,
         whatsapp: savedCreator.whatsapp,
         email: savedCreator.email,
+        token: json.token,
       });
       setSaving(false);
       setIsDone(true);
@@ -323,6 +379,30 @@ export default function InfluencerRegisterForm({
               </div>
 
               <div className="p-6 overflow-y-auto space-y-5 text-left flex-1">
+                {duplicateCreator && duplicateGoogleOwned && (
+                  <div className="p-4 rounded-2xl bg-[#F5EFFA] border border-[#5C2483]/25 space-y-2.5">
+                    <p className="text-xs font-extrabold text-[#1E1E24]">
+                      Ya tienes una cuenta registrada con tu Google (@{duplicateCreator.handle})
+                    </p>
+                    <p className="text-[11px] text-[#52525B]">
+                      No necesitas crear otro perfil. Entra directo a tu panel de creador verificado.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCreatorAccount(duplicateCreator);
+                        setDuplicateCreator(null);
+                        setAuthTransitioning(true);
+                        onClose();
+                        navigate('/creador');
+                      }}
+                      className="w-full min-h-[44px] py-2.5 rounded-full bg-[#5C2483] text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <span>Entrar a mi Panel de Creador</span>
+                      <ArrowRight size={14} />
+                    </button>
+                  </div>
+                )}
                 {step === 1 ? (
                   <>
                     <GoogleSignInButton
@@ -542,26 +622,59 @@ export default function InfluencerRegisterForm({
                       </div>
                     </div>
 
-                    {duplicateCreator && (
-                      <div className="p-4 rounded-2xl bg-[#F5EFFA] border border-[#5C2483]/25 space-y-2.5">
+                    {!isEditMode && (
+                      <div>
+                        <label htmlFor="creator-password" className="block text-xs font-bold text-[#1E1E24] mb-1.5">
+                          Crea tu contraseña *
+                        </label>
+                        <div className="relative">
+                          <Lock size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#71717A]" />
+                          <input
+                            id="creator-password"
+                            name="password"
+                            type={showPassword ? 'text' : 'password'}
+                            autoComplete="new-password"
+                            value={formData.password}
+                            onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                            placeholder="Mínimo 6 caracteres"
+                            className="w-full pl-10 pr-11 py-3 rounded-2xl border border-[#E5E7EB] bg-[#F9FAFB] text-sm text-[#1E1E24] focus:outline-none focus:ring-2 focus:ring-[#5C2483]/20 focus:border-[#5C2483]"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowPassword((prev) => !prev)}
+                            aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                            className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-[#71717A] hover:text-[#1E1E24] cursor-pointer"
+                          >
+                            {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                          </button>
+                        </div>
+                        <p className="text-[11px] text-[#71717A] mt-1">
+                          La usarás si inicias sesión manualmente con tu @usuario o WhatsApp.
+                        </p>
+                        {errors.password && (
+                          <p className="text-xs text-rose-600 font-semibold mt-1">{errors.password}</p>
+                        )}
+                      </div>
+                    )}
+
+                    {duplicateCreator && !duplicateGoogleOwned && (
+                      <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 space-y-2.5">
                         <p className="text-xs font-extrabold text-[#1E1E24]">
-                          ¡Ya tienes una cuenta registrada (@{duplicateCreator.handle})!
+                          Ya existe una cuenta registrada (@{duplicateCreator.handle}) con ese usuario, WhatsApp o correo.
                         </p>
                         <p className="text-[11px] text-[#52525B]">
-                          No necesitas crear otro perfil. Entra directo a tu panel con tu cuenta existente.
+                          Por seguridad, inicia sesión con tu contraseña o con Google para entrar a tu panel.
                         </p>
                         <button
                           type="button"
                           onClick={() => {
-                            setCreatorAccount(duplicateCreator);
                             setDuplicateCreator(null);
-                            setAuthTransitioning(true);
                             onClose();
                             navigate('/creador');
                           }}
                           className="w-full min-h-[44px] py-2.5 rounded-full bg-[#5C2483] text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
                         >
-                          <span>Entrar a mi Panel de Creador</span>
+                          <span>Iniciar sesión en mi cuenta</span>
                           <ArrowRight size={14} />
                         </button>
                       </div>

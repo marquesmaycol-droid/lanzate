@@ -1,8 +1,24 @@
 import { Request, Response, NextFunction } from 'express';
+import jwt from 'jsonwebtoken';
 import { AuthRequest } from '../middleware/auth.middleware.js';
 import { leadsRepository, sanitizeCampaignPublic, sanitizeCreatorPublic } from '../repositories/leads.repository.js';
 import { notificationService } from '../services/notification.service.js';
 import { getMatchesForCampaign } from '../services/matchingEngine.js';
+import { hashPassword } from '../lib/password.js';
+
+const JWT_SECRET = process.env.JWT_SECRET || 'secret';
+
+function getAuthenticatedBusinessSession(req: Request): { id?: string; role?: string } | null {
+  const authHeader = req.headers.authorization;
+  const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  if (!token) return null;
+  try {
+    const decoded = jwt.verify(token, JWT_SECRET) as { id?: string; role?: string };
+    return decoded?.role === 'entrepreneur' ? decoded : null;
+  } catch {
+    return null;
+  }
+}
 
 export const getAllCampaigns = async (_req: Request, res: Response, next: NextFunction) => {
   try {
@@ -25,15 +41,63 @@ export const getCampaignById = async (req: Request, res: Response, next: NextFun
 
 export const createCampaign = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
-    const brandId = req.user?.id || 'lead_public_user';
+    const body = req.body || {};
+    const existingSession = getAuthenticatedBusinessSession(req);
+    const brandId = req.user?.id || existingSession?.id || 'lead_public_user';
 
+    let passwordHashToStore: string | undefined;
+
+    if (!existingSession) {
+      const existingBusiness = await leadsRepository.findDuplicateBusiness({
+        whatsapp: body.contact_whatsapp,
+        email: body.contact_email,
+      });
+
+      if (existingBusiness) {
+        return res.status(409).json({
+          success: false,
+          code: 'DUPLICATE_BUSINESS',
+          error:
+            'Ya existe una cuenta de negocio registrada con ese WhatsApp o correo. Inicia sesión para crear nuevas campañas.',
+        });
+      }
+
+      const rawPassword = typeof body.password === 'string' ? body.password.trim() : '';
+      if (rawPassword.length < 6) {
+        return res.status(400).json({
+          success: false,
+          error: 'Crea una contraseña de al menos 6 caracteres para proteger tu cuenta.',
+        });
+      }
+      passwordHashToStore = hashPassword(rawPassword);
+    } else if (existingSession.id) {
+      const existingCampaign = await leadsRepository.getCampaignById(existingSession.id);
+      if (existingCampaign?.password_hash) {
+        passwordHashToStore = existingCampaign.password_hash;
+      }
+    }
+
+    const { password: _plain, ...cleanBody } = body;
     const newCamp = await leadsRepository.saveCampaign({
-      ...req.body,
+      ...cleanBody,
       brand_id: brandId,
+      ...(passwordHashToStore ? { password_hash: passwordHashToStore } : {}),
     });
 
     notificationService.notifyNewCampaign(newCamp);
-    res.status(201).json({ success: true, data: newCamp });
+
+    const token = jwt.sign(
+      {
+        id: newCamp.id,
+        role: 'entrepreneur',
+        whatsapp: newCamp.contact_whatsapp,
+        email: newCamp.contact_email,
+      },
+      JWT_SECRET,
+      { expiresIn: '14d' }
+    );
+
+    res.status(201).json({ success: true, data: newCamp, token });
   } catch (err) {
     next(err);
   }

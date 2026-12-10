@@ -17,6 +17,7 @@ export interface BusinessAccount {
   whatsapp: string;
   email?: string;
   latestCampaignId?: string;
+  token?: string;
 }
 
 export interface CreatorAccount {
@@ -33,6 +34,7 @@ export interface CreatorAccount {
   whatsapp?: string;
   email?: string;
   leadStatus?: string;
+  token?: string;
 }
 
 const BUSINESS_STORAGE_KEY = 'lanzate_business_account';
@@ -139,6 +141,11 @@ export const useAppStore = create<AppState>((set) => ({
     writeStoredJson(BUSINESS_STORAGE_KEY, null);
     writeStoredJson(CREATOR_STORAGE_KEY, null);
     storeGoogleUser(null);
+    try {
+      localStorage.removeItem('token');
+    } catch {
+      // Ignore storage errors
+    }
     set({
       businessAccount: null,
       creatorAccount: null,
