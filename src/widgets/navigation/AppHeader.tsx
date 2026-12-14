@@ -4,6 +4,7 @@ import {
   ChevronDown,
   ChevronLeft,
   Lock,
+  LogOut,
   MessageCircle,
   LayoutDashboard,
   Home,
@@ -41,11 +42,23 @@ export default function AppHeader({
   onOpenAdmin,
 }: AppHeaderProps) {
   const navigate = useNavigate();
-  const { role, setRole, setIsAdminOpen } = useAppStore();
+  const { role, businessAccount, creatorAccount, signOutSession } = useAppStore();
   const [isScrolled, setIsScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
 
-  const isEntrepreneur = role === 'entrepreneur';
+  const activeSessionRole = businessAccount
+    ? 'entrepreneur'
+    : creatorAccount
+      ? 'influencer'
+      : null;
+  const effectiveRole = activeSessionRole ?? role;
+  const isEntrepreneur = effectiveRole === 'entrepreneur';
+  const portalPath =
+    activeSessionRole === 'entrepreneur'
+      ? '/negocio'
+      : activeSessionRole === 'influencer'
+        ? '/creador'
+        : null;
 
   useEffect(() => {
     const handleScroll = () => setIsScrolled(window.scrollY > 10);
@@ -73,7 +86,7 @@ export default function AppHeader({
   const handleOpenSession = () => {
     setMenuOpen(false);
     if (onOpenAdmin) onOpenAdmin();
-    else setIsAdminOpen(true);
+    else navigate('/login');
   };
 
   const navItems: { id: 'explore' | 'tracking' | 'security'; label: string; icon: typeof Compass }[] = [
@@ -189,39 +202,44 @@ export default function AppHeader({
             <>
               <div className="fixed inset-0 z-40" onClick={() => setMenuOpen(false)} />
               <div className="absolute right-0 mt-2 w-60 bg-white rounded-2xl border border-[#E5E7EB] shadow-xl z-50 py-2 text-left">
-                <div className="px-4 py-2 border-b border-[#F1F1F4]">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-[#52525B] mb-1.5">
-                    Cambiar perfil
+                <div className="px-4 py-2.5 border-b border-[#F1F1F4]">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-[#52525B]">
+                    {activeSessionRole
+                      ? activeSessionRole === 'entrepreneur'
+                        ? 'Cuenta Marca'
+                        : 'Cuenta Creador'
+                      : 'Sin sesión iniciada'}
                   </p>
-                  <div className="flex gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setRole('entrepreneur');
-                        setMenuOpen(false);
-                      }}
-                      className={`flex-1 min-h-[44px] md:min-h-0 py-1.5 rounded-full text-[11px] font-bold cursor-pointer ${
-                        isEntrepreneur ? 'bg-[#ED1E79] text-white' : 'bg-[#F7F7F9] text-[#52525B]'
-                      }`}
-                    >
-                      Negocio
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setRole('influencer');
-                        setMenuOpen(false);
-                      }}
-                      className={`flex-1 min-h-[44px] md:min-h-0 py-1.5 rounded-full text-[11px] font-bold cursor-pointer ${
-                        !isEntrepreneur ? 'bg-[#5C2483] text-white' : 'bg-[#F7F7F9] text-[#52525B]'
-                      }`}
-                    >
-                      Creador
-                    </button>
-                  </div>
+                  {businessAccount?.brandName && (
+                    <p className="text-xs font-extrabold text-[#1E1E24] truncate mt-0.5">
+                      {businessAccount.brandName}
+                    </p>
+                  )}
+                  {creatorAccount?.handle && (
+                    <p className="text-xs font-extrabold text-[#1E1E24] truncate mt-0.5">
+                      @{creatorAccount.handle}
+                    </p>
+                  )}
                 </div>
 
                 <div className="py-1">
+                  {portalPath && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        navigate(portalPath);
+                      }}
+                      className="w-full min-h-[44px] md:min-h-0 text-left px-4 py-2 text-xs font-extrabold text-[#1E1E24] hover:bg-[#F7F7F9] flex items-center gap-2.5 cursor-pointer"
+                    >
+                      <LayoutDashboard
+                        size={14}
+                        className={portalPath === '/negocio' ? 'text-[#ED1E79]' : 'text-[#5C2483]'}
+                      />
+                      <span>Ir a mi Panel</span>
+                    </button>
+                  )}
+
                   <button
                     type="button"
                     onClick={() => {
@@ -234,23 +252,16 @@ export default function AppHeader({
                     <span>Ir al inicio</span>
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={handleOpenSession}
-                    className="w-full min-h-[44px] md:min-h-0 text-left px-4 py-2 text-xs font-semibold text-[#1E1E24] hover:bg-[#F7F7F9] flex items-center gap-2.5 cursor-pointer"
-                  >
-                    <Lock size={14} className="text-[#5C2483]" />
-                    <span>Iniciar sesión</span>
-                  </button>
-
-                  <Link
-                    to="/admin"
-                    onClick={() => setMenuOpen(false)}
-                    className="w-full min-h-[44px] md:min-h-0 text-left px-4 py-2 text-xs font-semibold text-[#1E1E24] hover:bg-[#F7F7F9] flex items-center gap-2.5"
-                  >
-                    <LayoutDashboard size={14} className="text-[#52525B]" />
-                    <span>Panel de leads</span>
-                  </Link>
+                  {!activeSessionRole && (
+                    <button
+                      type="button"
+                      onClick={handleOpenSession}
+                      className="w-full min-h-[44px] md:min-h-0 text-left px-4 py-2 text-xs font-semibold text-[#1E1E24] hover:bg-[#F7F7F9] flex items-center gap-2.5 cursor-pointer"
+                    >
+                      <Lock size={14} className="text-[#5C2483]" />
+                      <span>Iniciar sesión</span>
+                    </button>
+                  )}
 
                   <a
                     href={BRAND_CONFIG.whatsappUrl}
@@ -262,6 +273,21 @@ export default function AppHeader({
                     <MessageCircle size={14} className="text-[#047857]" />
                     <span>Ayuda WhatsApp</span>
                   </a>
+
+                  {activeSessionRole && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        signOutSession();
+                        navigate('/');
+                      }}
+                      className="w-full min-h-[44px] md:min-h-0 text-left px-4 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50 flex items-center gap-2.5 cursor-pointer"
+                    >
+                      <LogOut size={14} />
+                      <span>Cerrar sesión</span>
+                    </button>
+                  )}
                 </div>
               </div>
             </>

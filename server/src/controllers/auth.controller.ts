@@ -116,8 +116,18 @@ export const lookupAccount = async (req: Request, res: Response, next: NextFunct
     } = req.body || {};
 
     const normalizedRole = role === 'creator' ? 'influencer' : role;
+    const rawAuthHeader = req.headers.authorization;
+    const hasBearerHeader = Boolean(rawAuthHeader?.startsWith('Bearer '));
     const session = verifyBearerSession(req);
     const hasGoogleAuth = Boolean(email && oauthAccessToken && (await verifyOAuthEmail(oauthAccessToken, email)));
+
+    if (hasBearerHeader && !session && !hasGoogleAuth && !password) {
+      return res.status(401).json({
+        success: false,
+        code: 'SESSION_EXPIRED',
+        error: 'Tu sesión expiró por seguridad. Vuelve a iniciar sesión.',
+      });
+    }
 
     if (normalizedRole === 'entrepreneur') {
       const hasValidSession = Boolean(session && session.role === 'entrepreneur' && session.id);
@@ -155,7 +165,36 @@ export const lookupAccount = async (req: Request, res: Response, next: NextFunct
       );
 
       if (campaigns.length === 0) {
-        return res.json({ success: true, data: [] });
+        if (hasValidSession) {
+          return res.status(401).json({
+            success: false,
+            code: 'SESSION_EXPIRED',
+            error: 'No encontramos tu sesión activa. Inicia sesión nuevamente.',
+          });
+        }
+        if (hasGoogleAuth) {
+          return res.json({ success: true, data: [] });
+        }
+
+        const creatorMatch = await leadsRepository.lookupCreatorAccount({
+          whatsapp: parsedManual?.whatsapp ?? whatsapp,
+          email: parsedManual?.email ?? email,
+        });
+        if (creatorMatch) {
+          return res.status(403).json({
+            success: false,
+            code: 'WRONG_ROLE_ACCOUNT',
+            registeredRole: 'influencer',
+            error:
+              'Estos datos pertenecen a una cuenta de Creador. Selecciona "Soy Creador" para iniciar sesión.',
+          });
+        }
+
+        return res.status(404).json({
+          success: false,
+          code: 'ACCOUNT_NOT_FOUND',
+          error: 'No encontramos ninguna cuenta de Marca registrada con ese correo o WhatsApp.',
+        });
       }
 
       if (!hasGoogleAuth && !hasValidSession) {
@@ -223,7 +262,36 @@ export const lookupAccount = async (req: Request, res: Response, next: NextFunct
       );
 
       if (!creator) {
-        return res.json({ success: true, data: null });
+        if (hasValidSession) {
+          return res.status(401).json({
+            success: false,
+            code: 'SESSION_EXPIRED',
+            error: 'No encontramos tu sesión activa. Inicia sesión nuevamente.',
+          });
+        }
+        if (hasGoogleAuth) {
+          return res.json({ success: true, data: null });
+        }
+
+        const brandMatches = await leadsRepository.lookupBusinessCampaigns({
+          whatsapp: parsedManual?.whatsapp ?? whatsapp,
+          email: parsedManual?.email ?? email,
+        });
+        if (brandMatches.length > 0) {
+          return res.status(403).json({
+            success: false,
+            code: 'WRONG_ROLE_ACCOUNT',
+            registeredRole: 'entrepreneur',
+            error:
+              'Estos datos pertenecen a una cuenta de Marca. Selecciona "Soy Marca" para iniciar sesión.',
+          });
+        }
+
+        return res.status(404).json({
+          success: false,
+          code: 'ACCOUNT_NOT_FOUND',
+          error: 'No encontramos ningún perfil de Creador registrado con ese correo o WhatsApp.',
+        });
       }
 
       if (!hasGoogleAuth && !hasValidSession) {

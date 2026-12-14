@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import LandingPage from '@pages/landing/LandingPage';
 import AuthLoadingOverlay from '@shared/ui/AuthLoadingOverlay';
+import { RoleRouteGuard, CreatorRegisterRouteGuard } from '@app/router/RouteGuards';
 import { useAppStore } from '@entities/store';
 import { completeOAuthFromUrl, hasPendingOAuthCallback } from '@shared/lib/supabaseAuth';
 
@@ -12,6 +13,7 @@ const MatchResults = lazy(() => import('@pages/MatchResults'));
 const StandaloneInfluencerProfile = lazy(() => import('@pages/influencerProfile/StandaloneInfluencerProfile'));
 const AdminLeads = lazy(() => import('@pages/AdminLeads'));
 const ResetPassword = lazy(() => import('@pages/ResetPassword'));
+const Login = lazy(() => import('@pages/Login'));
 const PrivacyPolicy = lazy(() => import('@pages/legal/PrivacyPolicy'));
 const TermsOfUse = lazy(() => import('@pages/legal/TermsOfUse'));
 const ClaimsBook = lazy(() => import('@pages/legal/ClaimsBook'));
@@ -71,16 +73,18 @@ function OAuthCallbackHandler() {
           setGoogleUser(res.user);
           if (res.intent === 'business-portal') {
             setRole('entrepreneur');
-            setAuthTransitioning(true);
-            navigate('/negocio');
+            setAuthTransitioning(false);
+            navigate('/negocio', { replace: true });
           } else if (res.intent === 'creator-portal') {
             setRole('influencer');
-            setAuthTransitioning(true);
-            navigate('/creador');
+            setAuthTransitioning(false);
+            navigate('/creador', { replace: true });
           } else if (res.intent === 'auth-modal') {
             if (res.role) setRole(res.role);
-            setAuthTransitioning(true);
-            setIsAdminOpen(true);
+            setAuthTransitioning(false);
+            if (window.location.pathname !== '/login') {
+              setIsAdminOpen(true);
+            }
           } else if (res.intent === 'creator-register') {
             setRole('influencer');
             setAuthTransitioning(false);
@@ -121,15 +125,50 @@ export default function App() {
       <Suspense fallback={<AuthLoadingOverlay visible role={role} />}>
         <Routes>
           <Route path="/" element={<LandingPage />} />
+          <Route path="/login" element={<Login />} />
           <Route path="/workspace/*" element={<Navigate to="/negocio" replace />} />
-          <Route path="/negocio/*" element={<BusinessPortal />} />
-          <Route path="/creador/*" element={<CreatorPortal />} />
-          <Route path="/create-campaign" element={<CreateCampaign />} />
-          <Route path="/crear-campana" element={<Navigate to="/create-campaign" replace />} />
-          <Route path="/registro-creador" element={<Navigate to="/creador" replace />} />
-          <Route path="/login" element={<Navigate to="/negocio" replace />} />
+          <Route
+            path="/negocio/*"
+            element={
+              <RoleRouteGuard allowedRole="entrepreneur">
+                <BusinessPortal />
+              </RoleRouteGuard>
+            }
+          />
+          <Route
+            path="/creador/*"
+            element={
+              <RoleRouteGuard allowedRole="influencer">
+                <CreatorPortal />
+              </RoleRouteGuard>
+            }
+          />
+          <Route
+            path="/create-campaign"
+            element={
+              <RoleRouteGuard allowedRole="entrepreneur">
+                <CreateCampaign />
+              </RoleRouteGuard>
+            }
+          />
+          <Route
+            path="/crear-campana"
+            element={
+              <RoleRouteGuard allowedRole="entrepreneur">
+                <Navigate to="/create-campaign" replace />
+              </RoleRouteGuard>
+            }
+          />
+          <Route path="/registro-creador" element={<CreatorRegisterRouteGuard />} />
           <Route path="/reset-password" element={<ResetPassword />} />
-          <Route path="/campaign/:id/match" element={<MatchResults />} />
+          <Route
+            path="/campaign/:id/match"
+            element={
+              <RoleRouteGuard allowedRole="entrepreneur">
+                <MatchResults />
+              </RoleRouteGuard>
+            }
+          />
           <Route path="/creator/:id" element={<StandaloneInfluencerProfile />} />
           <Route path="/admin" element={<AdminLeads />} />
           <Route path="/privacidad" element={<PrivacyPolicy />} />

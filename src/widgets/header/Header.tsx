@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Building2, Video, ArrowRight, Lock, Menu, X, LayoutDashboard } from 'lucide-react';
+import { Building2, Video, ArrowRight, Lock, Menu, X, LayoutDashboard, LogOut } from 'lucide-react';
 import Button from '@shared/ui/Button';
 import BrandLogo from '@shared/ui/BrandLogo';
 import { UserRole, useAppStore } from '@entities/store';
@@ -25,21 +25,23 @@ export default function Header({ role, setRole, onLaunchCampaign, onOpenAdmin }:
   const navigate = useNavigate();
   const businessAccount = useAppStore((s) => s.businessAccount);
   const creatorAccount = useAppStore((s) => s.creatorAccount);
+  const signOutSession = useAppStore((s) => s.signOutSession);
 
   const [isScrolled, setIsScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  const isEntrepreneur = role === 'entrepreneur';
-  const activePortalPath = isEntrepreneur
-    ? businessAccount
-      ? '/negocio'
-      : creatorAccount
-        ? '/creador'
-        : null
+  const activeSessionRole: UserRole | null = businessAccount
+    ? 'entrepreneur'
     : creatorAccount
-      ? '/creador'
-      : businessAccount
-        ? '/negocio'
+      ? 'influencer'
+      : null;
+  const effectiveRole: UserRole = activeSessionRole ?? role;
+  const isEntrepreneur = effectiveRole === 'entrepreneur';
+  const activePortalPath =
+    activeSessionRole === 'entrepreneur'
+      ? '/negocio'
+      : activeSessionRole === 'influencer'
+        ? '/creador'
         : null;
 
   useEffect(() => {
@@ -86,45 +88,70 @@ export default function Header({ role, setRole, onLaunchCampaign, onOpenAdmin }:
 
           <div className="h-4 w-[1px] bg-[#E5E7EB]" />
 
-          <div className="flex bg-[#F7F7F9] p-1 rounded-full border border-[#E5E7EB]">
-            <button
-              type="button"
-              onClick={() => setRole('entrepreneur')}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+          {activeSessionRole ? (
+            <span
+              className={`px-3 py-1 rounded-full text-xs font-extrabold inline-flex items-center gap-1.5 ${
                 isEntrepreneur
-                  ? 'bg-[#ED1E79] text-white shadow-xs'
-                  : 'text-[#52525B] hover:text-[#1E1E24]'
+                  ? 'bg-[#FDF2F7] text-[#ED1E79]'
+                  : 'bg-[#F5EFFA] text-[#5C2483]'
               }`}
             >
-              <Building2 size={14} strokeWidth={1.8} />
-              <span>Soy Negocio</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setRole('influencer')}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-                !isEntrepreneur
-                  ? 'bg-[#5C2483] text-white shadow-xs'
-                  : 'text-[#52525B] hover:text-[#1E1E24]'
-              }`}
-            >
-              <Video size={14} strokeWidth={1.8} />
-              <span>Soy Creador</span>
-            </button>
-          </div>
+              {isEntrepreneur ? <Building2 size={13} /> : <Video size={13} />}
+              <span>{isEntrepreneur ? 'Sesión: Marca' : 'Sesión: Creador'}</span>
+            </span>
+          ) : (
+            <div className="flex bg-[#F7F7F9] p-1 rounded-full border border-[#E5E7EB]">
+              <button
+                type="button"
+                onClick={() => setRole('entrepreneur')}
+                className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                  isEntrepreneur
+                    ? 'bg-[#ED1E79] text-white shadow-xs'
+                    : 'text-[#52525B] hover:text-[#1E1E24]'
+                }`}
+              >
+                <Building2 size={14} strokeWidth={1.8} />
+                <span>Soy Negocio</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setRole('influencer')}
+                className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                  !isEntrepreneur
+                    ? 'bg-[#5C2483] text-white shadow-xs'
+                    : 'text-[#52525B] hover:text-[#1E1E24]'
+                }`}
+              >
+                <Video size={14} strokeWidth={1.8} />
+                <span>Soy Creador</span>
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Right: Portal shortcut / Ingresar + Primary CTA (Desktop) / Hamburger (Mobile) */}
-        <div className="flex items-center gap-3 shrink-0">
+        <div className="flex items-center gap-2.5 shrink-0">
           {activePortalPath ? (
-            <button
-              type="button"
-              onClick={() => navigate(activePortalPath)}
-              className="hidden lg:inline-flex items-center gap-1.5 text-xs font-extrabold text-[#1E1E24] bg-[#F7F7F9] hover:bg-[#EFEFF4] border border-[#E5E7EB] px-3.5 py-2 rounded-full cursor-pointer"
-            >
-              <LayoutDashboard size={13} className={activePortalPath === '/negocio' ? 'text-[#ED1E79]' : 'text-[#5C2483]'} />
-              <span>Mi Panel</span>
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => navigate(activePortalPath)}
+                className="hidden lg:inline-flex items-center gap-1.5 text-xs font-extrabold text-[#1E1E24] bg-[#F7F7F9] hover:bg-[#EFEFF4] border border-[#E5E7EB] px-3.5 py-2 rounded-full cursor-pointer"
+              >
+                <LayoutDashboard size={13} className={activePortalPath === '/negocio' ? 'text-[#ED1E79]' : 'text-[#5C2483]'} />
+                <span>Mi Panel</span>
+              </button>
+              <button
+                type="button"
+                onClick={signOutSession}
+                aria-label="Cerrar sesión"
+                title="Cerrar sesión"
+                className="hidden lg:inline-flex items-center gap-1 text-xs font-bold text-[#71717A] hover:text-rose-600 px-2 py-2 cursor-pointer"
+              >
+                <LogOut size={13} />
+                <span>Salir</span>
+              </button>
+            </>
           ) : (
             onOpenAdmin && (
               <button
@@ -203,17 +230,30 @@ export default function Header({ role, setRole, onLaunchCampaign, onOpenAdmin }:
             </Button>
 
             {activePortalPath ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileOpen(false);
-                  navigate(activePortalPath);
-                }}
-                className="min-h-[44px] w-full rounded-full bg-[#F7F7F9] border border-[#E5E7EB] text-xs font-extrabold text-[#1E1E24] inline-flex items-center justify-center gap-2 cursor-pointer"
-              >
-                <LayoutDashboard size={14} className={activePortalPath === '/negocio' ? 'text-[#ED1E79]' : 'text-[#5C2483]'} />
-                <span>Entrar a Mi Panel</span>
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileOpen(false);
+                    navigate(activePortalPath);
+                  }}
+                  className="min-h-[44px] w-full rounded-full bg-[#F7F7F9] border border-[#E5E7EB] text-xs font-extrabold text-[#1E1E24] inline-flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <LayoutDashboard size={14} className={activePortalPath === '/negocio' ? 'text-[#ED1E79]' : 'text-[#5C2483]'} />
+                  <span>Entrar a Mi Panel</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileOpen(false);
+                    signOutSession();
+                  }}
+                  className="min-h-[44px] w-full rounded-full border border-rose-200 text-xs font-bold text-rose-600 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <LogOut size={14} />
+                  <span>Cerrar sesión</span>
+                </button>
+              </>
             ) : (
               onOpenAdmin && (
                 <button

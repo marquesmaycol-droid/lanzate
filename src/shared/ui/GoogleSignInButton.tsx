@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, LogOut } from 'lucide-react';
-import { useAppStore } from '@entities/store';
+import { UserRole, useAppStore } from '@entities/store';
 import {
   GoogleAuthUser,
   OAuthIntent,
@@ -10,6 +10,7 @@ import {
 interface GoogleSignInButtonProps {
   label?: string;
   intent?: OAuthIntent;
+  role?: UserRole;
   onBeforeRedirect?: () => void;
   onSuccess?: (user: GoogleAuthUser) => void;
 }
@@ -22,10 +23,12 @@ interface GoogleSignInButtonProps {
 export default function GoogleSignInButton({
   label = 'Continuar con Google',
   intent = 'auth-modal',
+  role: propRole,
   onBeforeRedirect,
   onSuccess,
 }: GoogleSignInButtonProps) {
-  const role = useAppStore((s) => s.role);
+  const storeRole = useAppStore((s) => s.role);
+  const effectiveRole = propRole ?? storeRole;
   const googleUser = useAppStore((s) => s.googleUser);
   const setGoogleUser = useAppStore((s) => s.setGoogleUser);
   const oauthError = useAppStore((s) => s.oauthError);
@@ -53,7 +56,7 @@ export default function GoogleSignInButton({
     setOAuthError(null);
     onBeforeRedirect?.();
     setAuthTransitioning(true);
-    const started = startGoogleOAuth(intent, role);
+    const started = startGoogleOAuth(intent, effectiveRole);
     if (!started) {
       setAuthTransitioning(false);
       setNotice(true);

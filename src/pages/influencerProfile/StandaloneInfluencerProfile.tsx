@@ -607,9 +607,13 @@ export default function StandaloneInfluencerProfile({
                 onClick: () => navigate('/'),
               },
             ]}
-            primaryLabel={role === 'entrepreneur' ? 'Lanzar campaña' : 'Mi Panel'}
+            primaryLabel={businessAccount ? 'Mi Panel' : role === 'entrepreneur' ? 'Lanzar campaña' : 'Mi Panel'}
             onPrimaryClick={() =>
-              role === 'entrepreneur' ? navigate('/create-campaign') : navigate('/creador')
+              businessAccount
+                ? navigate('/negocio')
+                : role === 'entrepreneur'
+                  ? navigate('/create-campaign')
+                  : navigate('/creador')
             }
           />
         </div>

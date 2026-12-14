@@ -1,5 +1,5 @@
-import { useState, useEffect, useMemo, useCallback, useRef, FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState, useEffect, useMemo, useRef, FormEvent } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Compass,
   Briefcase,
@@ -9,26 +9,24 @@ import {
   CheckCircle2,
   Clock,
   ArrowRight,
-  Mail,
   Video,
   Lock,
   ExternalLink,
   ShieldCheck,
   Send,
-  Eye,
-  EyeOff,
   Camera,
   Upload,
   Trash2,
   Wallet,
   Link2,
+  AlertCircle,
+  RefreshCw,
 } from 'lucide-react';
 import { useAppStore } from '@entities/store';
 import PortalHeader, { PortalTabItem } from '@widgets/navigation/PortalHeader';
 import DynamicDock from '@widgets/navigation/DynamicDock';
-import GoogleSignInButton from '@shared/ui/GoogleSignInButton';
 import InfluencerRegisterForm from '@features/influencers/InfluencerRegisterForm';
-import ForgotPasswordBox from '@features/auth/ForgotPasswordBox';
+import UnifiedLoginPanel from '@features/auth/UnifiedLoginPanel';
 import BrandLogo from '@shared/ui/BrandLogo';
 import PortfolioVideoPlayer from '@shared/ui/PortfolioVideoPlayer';
 import AccountPrivacyCard from '@shared/ui/AccountPrivacyCard';
@@ -73,10 +71,6 @@ const OBJECTIVE_LABELS: Record<string, string> = {
   local: 'Visitas al local físico',
 };
 
-function normalizePhone(val?: string): string {
-  return (val || '').replace(/\D/g, '').slice(-9);
-}
-
 const CREATOR_TABS: PortalTabItem<CreatorTab>[] = [
   { id: 'oportunidades', label: 'Ofertas', icon: Compass },
   { id: 'trabajos', label: 'Trabajos y Cobros', icon: Briefcase },
@@ -85,12 +79,13 @@ const CREATOR_TABS: PortalTabItem<CreatorTab>[] = [
 
 export default function CreatorPortal() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const {
     creatorAccount,
     setCreatorAccount,
-    businessAccount,
     signOutSession,
     setAuthTransitioning,
+    setAuthNotice,
   } = useAppStore();
 
   const [activeTab, setActiveTab] = useState<CreatorTab>('oportunidades');
@@ -98,6 +93,8 @@ export default function CreatorPortal() {
   const [collaborations, setCollaborations] = useState<CollaborationItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [hydrated, setHydrated] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
   const [filterMode, setFilterMode] = useState<'recommended' | 'all'>('all');
   const [isRegisterOpen, setIsRegisterOpen] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -159,83 +156,67 @@ export default function CreatorPortal() {
 
   const liveBioCheck = useMemo(() => validateAntiContactText(bioDraft), [bioDraft]);
 
-  // Inline login state when entering /creador directly
-  const [loginIdentifier, setLoginIdentifier] = useState('');
-  const [loginPassword, setLoginPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [forgotMode, setForgotMode] = useState(false);
-  const [loginError, setLoginError] = useState<string | null>(null);
-  const [checkingLogin, setCheckingLogin] = useState(false);
-  const [googleWelcome, setGoogleWelcome] = useState<{ name: string; email: string } | null>(null);
-  const lastGoogleLookupRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!creatorAccount && searchParams.get('register') === '1') {
+      setIsRegisterOpen(true);
+      setSearchParams({}, { replace: true });
+    }
+  }, [creatorAccount, searchParams, setSearchParams]);
 
-  const handleGoogleLookup = useCallback(
-    async (user: { name: string; email: string; accessToken?: string }) => {
-      const emailKey = (user.email || '').trim().toLowerCase();
-      if (!emailKey || lastGoogleLookupRef.current === emailKey) return;
-      lastGoogleLookupRef.current = emailKey;
-
-      setCheckingLogin(true);
-      setLoginError(null);
-      setAuthTransitioning(true);
-      let foundAccount = false;
-
-      try {
-        const res = await fetchWithTimeout('/api/auth/lookup', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            role: 'influencer',
-            email: emailKey,
-            oauthAccessToken: user.accessToken,
-          }),
-        });
-        const json = await res.json();
-        const match = json?.data || null;
-        if (match) {
-          foundAccount = true;
-          setCreatorAccount({ ...match, email: user.email, token: json.token });
-        } else {
-          setGoogleWelcome({ name: user.name, email: user.email });
-        }
-      } catch (err: any) {
-        setLoginError(
-          err?.name === 'AbortError'
-            ? 'La conexión tardó demasiado. Intenta nuevamente.'
-            : 'No pudimos consultar tu perfil. Intenta con tu correo electrónico o WhatsApp.'
-        );
-      } finally {
-        setCheckingLogin(false);
-        if (!foundAccount) {
-          setAuthTransitioning(false);
-        }
-      }
-    },
-    [setAuthTransitioning, setCreatorAccount]
-  );
+  const creatorId = creatorAccount?.id;
+  const creatorToken = creatorAccount?.token;
 
   useEffect(() => {
-    if (!creatorAccount) {
+    if (!creatorId || !creatorToken) {
       setHydrated(false);
+      setAuthTransitioning(false);
       return;
     }
     let active = true;
     setLoading(true);
-    setAuthTransitioning(true);
+    setLoadError(null);
+
     Promise.all([
-      fetchWithTimeout('/api/campaigns').then((r) => r.json()).catch(() => ({ data: [] })),
-      creatorAccount.token
-        ? fetchWithTimeout(`/api/collaborations?creatorId=${encodeURIComponent(creatorAccount.id)}`, {
-            headers: { Authorization: `Bearer ${creatorAccount.token}` },
-          })
-            .then((r) => r.json())
-            .catch(() => ({ data: [] }))
-        : Promise.resolve({ data: [] }),
+      fetchWithTimeout('/api/campaigns')
+        .then((r) => r.json())
+        .catch(() => ({ data: [] })),
+      fetchWithTimeout(`/api/collaborations?creatorId=${encodeURIComponent(creatorId)}`, {
+        headers: { Authorization: `Bearer ${creatorToken}` },
+      }).then(async (r) => ({ status: r.status, ok: r.ok, json: await r.json().catch(() => ({})) })),
+      fetchWithTimeout('/api/auth/lookup', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${creatorToken}`,
+        },
+        body: JSON.stringify({ role: 'influencer' }),
+      }).then(async (r) => ({ status: r.status, ok: r.ok, json: await r.json().catch(() => ({})) })),
     ])
-      .then(([campJson, colJson]) => {
+      .then(([campJson, colRes, lookupRes]) => {
         if (!active) return;
+
+        if (colRes.status === 401 || lookupRes.status === 401) {
+          setAuthNotice('Tu sesión expiró por seguridad. Vuelve a iniciar sesión.');
+          signOutSession();
+          return;
+        }
+
         setCampaigns(Array.isArray(campJson?.data) ? campJson.data : []);
-        setCollaborations(Array.isArray(colJson?.data) ? colJson.data : []);
+        if (colRes.ok && colRes.json?.success && Array.isArray(colRes.json.data)) {
+          setCollaborations(colRes.json.data);
+        }
+
+        if (lookupRes.ok && lookupRes.json?.success && lookupRes.json.data) {
+          setCreatorAccount({
+            ...lookupRes.json.data,
+            token: lookupRes.json.token || creatorToken,
+          });
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setLoadError('Problema de conexión al actualizar tu panel. Tu sesión sigue activa.');
+        }
       })
       .finally(() => {
         if (active) {
@@ -248,7 +229,7 @@ export default function CreatorPortal() {
     return () => {
       active = false;
     };
-  }, [creatorAccount, setAuthTransitioning]);
+  }, [creatorId, creatorToken, reloadTick, setAuthNotice, setAuthTransitioning, setCreatorAccount, signOutSession]);
 
   const rankedCampaigns = useMemo(() => {
     if (!creatorAccount) return [];
@@ -585,233 +566,34 @@ export default function CreatorPortal() {
     }
   };
 
-  const handleQuickLogin = async (e: FormEvent) => {
-    e.preventDefault();
-    const rawId = loginIdentifier.trim();
-    const isEmail = rawId.includes('@') && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawId);
-    const phoneKey = !rawId.startsWith('@') ? normalizePhone(rawId) : '';
-
-    if (!isEmail && phoneKey.length < 6) {
-      setLoginError('Ingresa un correo electrónico válido o número de WhatsApp.');
-      return;
-    }
-    if (!loginPassword.trim()) {
-      setLoginError('Ingresa tu contraseña para entrar a tu panel.');
-      return;
-    }
-
-    setCheckingLogin(true);
-    setLoginError(null);
-    setAuthTransitioning(true);
-    let foundAccount = false;
-
-    try {
-      const res = await fetchWithTimeout('/api/auth/lookup', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          role: 'influencer',
-          identifier: rawId,
-          password: loginPassword,
-        }),
-      });
-      const json = await res.json();
-      if (!res.ok || !json?.success) {
-        setLoginError(json?.error || 'Credenciales incorrectas.');
-        return;
-      }
-      const match = json?.data || null;
-
-      if (!match) {
-        setLoginError('No encontramos un perfil con ese correo o WhatsApp todavía.');
-      } else {
-        foundAccount = true;
-        setCreatorAccount({
-          ...match,
-          token: json.token,
-          ...(isEmail ? { email: rawId.toLowerCase() } : { whatsapp: rawId }),
-        });
-      }
-    } catch (err: any) {
-      setLoginError(
-        err?.name === 'AbortError'
-          ? 'La conexión tardó demasiado. Intenta nuevamente.'
-          : 'No pudimos conectar con el servidor. Intenta nuevamente.'
-      );
-    } finally {
-      setCheckingLogin(false);
-      if (!foundAccount) {
-        setAuthTransitioning(false);
-      }
-    }
-  };
-
   // Portal Gate if no Creator Session
   if (!creatorAccount) {
     return (
       <div className="min-h-screen bg-[#FAFBFD] flex flex-col items-center justify-center p-4 sm:p-5 font-sans">
-        <div className="w-full max-w-md bg-white border border-[#E5E7EB] rounded-3xl p-5 sm:p-7 shadow-sm">
-          <div className="flex items-center justify-between mb-4">
+        <div className="w-full max-w-md bg-white border border-[#E5E7EB] rounded-3xl p-6 sm:p-8 shadow-sm space-y-4">
+          <div className="flex items-center justify-between">
             <BrandLogo size="sm" />
             <span className="text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-[#F5EFFA] text-[#5C2483]">
               Portal Creadores
             </span>
           </div>
 
-          <h1 className="text-xl sm:text-2xl font-black text-[#1E1E24] tracking-tight mb-1">
-            Ingresa a tu Panel de Creador
-          </h1>
-          <p className="text-xs sm:text-sm text-[#52525B] mb-4">
-            Postula a marcas de tu ciudad y revisa tus cobros protegidos.
-          </p>
-
-          {/* Visible register CTA above the fold */}
-          <div className="mb-4 px-3.5 py-2.5 rounded-2xl bg-[#F5EFFA] border border-[#5C2483]/25 flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-[#1E1E24]">
-              ¿Aún no tienes cuenta?
-            </span>
-            <button
-              type="button"
-              onClick={() => setIsRegisterOpen(true)}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#5C2483] text-white text-xs font-bold shrink-0 cursor-pointer hover:bg-[#4A1C6B]"
-            >
-              <span>Registrarme gratis</span>
-              <ArrowRight size={13} />
-            </button>
+          <div>
+            <h1 className="text-xl sm:text-2xl font-black text-[#1E1E24] tracking-tight mb-1">
+              Ingresa a tu Panel de Creador
+            </h1>
+            <p className="text-xs sm:text-sm text-[#52525B]">
+              Postula a marcas de tu ciudad y revisa tus cobros protegidos.
+            </p>
           </div>
 
-          {businessAccount && (
-            <div className="mb-4 p-3 rounded-2xl bg-[#FDF2F7] border border-[#ED1E79]/20 flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-xs font-bold text-[#ED1E79]">Sesión activa como Marca</p>
-                <p className="text-[11px] text-[#52525B] truncate">{businessAccount.brandName}</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => navigate('/negocio')}
-                className="px-3 py-1.5 rounded-full bg-[#ED1E79] text-white text-xs font-bold shrink-0 cursor-pointer"
-              >
-                Ir a mi Panel de Marca
-              </button>
-            </div>
-          )}
-
-          <div className="space-y-3">
-            <GoogleSignInButton
-              intent="creator-portal"
-              label="Entrar con Google"
-              onSuccess={handleGoogleLookup}
-            />
-
-            {googleWelcome && (
-              <div className="p-3.5 rounded-2xl bg-[#F5EFFA] border border-[#5C2483]/25 space-y-2">
-                <p className="text-xs font-extrabold text-[#1E1E24]">
-                  ¡Hola, {googleWelcome.name}!
-                </p>
-                <p className="text-[11px] text-[#52525B]">
-                  Aún no tienes perfil creado con <strong>{googleWelcome.email}</strong>. Regístrate en 1 minuto (tu nombre y correo ya quedan listos).
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setIsRegisterOpen(true)}
-                  className="w-full min-h-[40px] py-2 rounded-full bg-[#5C2483] text-white text-xs font-bold cursor-pointer"
-                >
-                  Completar mi perfil gratis
-                </button>
-              </div>
-            )}
-
-            {forgotMode ? (
-              <ForgotPasswordBox
-                role="influencer"
-                onBack={() => {
-                  setForgotMode(false);
-                  setLoginError(null);
-                }}
-              />
-            ) : (
-            <form onSubmit={handleQuickLogin} className="space-y-3">
-              <div>
-                <label htmlFor="creator-login-identifier" className="block text-xs font-bold text-[#1E1E24] mb-1">
-                  Correo electrónico o WhatsApp
-                </label>
-                <div className="relative">
-                  <Mail size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#71717A]" />
-                  <input
-                    id="creator-login-identifier"
-                    name="identifier"
-                    type="text"
-                    autoComplete="username"
-                    value={loginIdentifier}
-                    onChange={(e) => setLoginIdentifier(e.target.value)}
-                    placeholder="tu@correo.com o 984 123 456"
-                    className="w-full pl-10 pr-4 py-2.5 rounded-2xl border border-[#E5E7EB] bg-[#F7F7F9] text-sm text-[#1E1E24] focus:outline-none focus:ring-2 focus:ring-[#5C2483]/20 focus:border-[#5C2483]"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between gap-2 mb-1">
-                  <label htmlFor="creator-login-password" className="block text-xs font-bold text-[#1E1E24]">
-                    Contraseña
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setLoginError(null);
-                      setForgotMode(true);
-                    }}
-                    className="text-[11px] font-bold text-[#5C2483] hover:underline cursor-pointer"
-                  >
-                    ¿Olvidaste tu contraseña?
-                  </button>
-                </div>
-                <div className="relative">
-                  <Lock size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#71717A]" />
-                  <input
-                    id="creator-login-password"
-                    name="password"
-                    type={showPassword ? 'text' : 'password'}
-                    autoComplete="current-password"
-                    value={loginPassword}
-                    onChange={(e) => setLoginPassword(e.target.value)}
-                    placeholder="Tu contraseña"
-                    className="w-full pl-10 pr-11 py-2.5 rounded-2xl border border-[#E5E7EB] bg-[#F7F7F9] text-sm text-[#1E1E24] focus:outline-none focus:ring-2 focus:ring-[#5C2483]/20 focus:border-[#5C2483]"
-                  />
-                  <button
-                    type="button"
-                    aria-label={showPassword ? 'Ocultar contraseña' : 'Ver contraseña'}
-                    onClick={() => setShowPassword((v) => !v)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full flex items-center justify-center text-[#71717A] hover:text-[#1E1E24] cursor-pointer"
-                  >
-                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                  </button>
-                </div>
-              </div>
-
-              {loginError && <p className="text-xs font-semibold text-rose-600">{loginError}</p>}
-
-              <button
-                type="submit"
-                disabled={checkingLogin}
-                className="w-full min-h-[44px] py-2.5 rounded-full bg-[#5C2483] hover:bg-[#4A1C6B] text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
-              >
-                <span>{checkingLogin ? 'Ingresando...' : 'Entrar a mi panel'}</span>
-                <ArrowRight size={15} />
-              </button>
-            </form>
-            )}
-          </div>
-
-          <div className="mt-4 pt-3 border-t border-[#E5E7EB] text-center">
-            <button
-              type="button"
-              onClick={() => navigate('/')}
-              className="text-xs font-bold text-[#52525B] hover:text-[#1E1E24] py-1 cursor-pointer"
-            >
-              Volver al inicio
-            </button>
-          </div>
+          <UnifiedLoginPanel
+            initialRole="influencer"
+            lockRoleSelector
+            oauthIntent="creator-portal"
+            onRequestRegister={() => setIsRegisterOpen(true)}
+            showHomeLink
+          />
         </div>
 
         <InfluencerRegisterForm
@@ -820,10 +602,6 @@ export default function CreatorPortal() {
         />
       </div>
     );
-  }
-
-  if (!hydrated) {
-    return null;
   }
 
   return (
@@ -846,6 +624,29 @@ export default function CreatorPortal() {
       />
 
       <main className="container-custom px-4 sm:px-6 py-6 space-y-5">
+        {loadError && (
+          <div className="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-xs font-bold text-amber-900 flex flex-wrap items-center justify-between gap-3">
+            <span className="inline-flex items-center gap-2">
+              <AlertCircle size={15} className="shrink-0 text-amber-700" />
+              {loadError}
+            </span>
+            <button
+              type="button"
+              onClick={() => setReloadTick((t) => t + 1)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-amber-300 text-amber-900 hover:bg-amber-100 cursor-pointer"
+            >
+              <RefreshCw size={12} />
+              <span>Reintentar</span>
+            </button>
+          </div>
+        )}
+
+        {!hydrated && loading && (
+          <div className="rounded-2xl bg-white border border-[#E5E7EB] p-6 text-xs font-semibold text-[#52525B] flex items-center gap-2.5">
+            <RefreshCw size={15} className="animate-spin text-[#5C2483]" />
+            <span>Sincronizando tu Panel de Creador...</span>
+          </div>
+        )}
         {actionNotice && (
           <div className="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-xs font-bold text-emerald-800 flex items-center justify-between gap-3">
             <span className="inline-flex items-center gap-2">

@@ -81,6 +81,9 @@ interface AppState {
   oauthError: string | null;
   setOAuthError: (msg: string | null) => void;
 
+  authNotice: string | null;
+  setAuthNotice: (msg: string | null) => void;
+
   authTransitioning: boolean;
   setAuthTransitioning: (active: boolean) => void;
 
@@ -104,9 +107,28 @@ interface AppState {
   setActiveTabId: (id: string) => void;
 }
 
+const rawStoredBusiness = readStoredJson<BusinessAccount>(BUSINESS_STORAGE_KEY);
+const rawStoredCreator = readStoredJson<CreatorAccount>(CREATOR_STORAGE_KEY);
+
+const initialBusiness = rawStoredBusiness?.token ? rawStoredBusiness : null;
+const initialCreator = !initialBusiness && rawStoredCreator?.token && rawStoredCreator?.id
+  ? rawStoredCreator
+  : null;
+
+if (rawStoredBusiness && !initialBusiness) writeStoredJson(BUSINESS_STORAGE_KEY, null);
+if (rawStoredCreator && !initialCreator) writeStoredJson(CREATOR_STORAGE_KEY, null);
+
+const initialRole: UserRole = initialCreator ? 'influencer' : 'entrepreneur';
+
 export const useAppStore = create<AppState>((set) => ({
-  role: 'entrepreneur',
-  setRole: (role) => set({ role }),
+  role: initialRole,
+  setRole: (role) =>
+    set((state) => {
+      // Strictly lock role while an authenticated session is active
+      if (state.businessAccount) return { role: 'entrepreneur' };
+      if (state.creatorAccount) return { role: 'influencer' };
+      return { role };
+    }),
 
   isFormOpen: false,
   setIsFormOpen: (isOpen) => set({ isFormOpen: isOpen }),
@@ -123,24 +145,37 @@ export const useAppStore = create<AppState>((set) => ({
   oauthError: null,
   setOAuthError: (msg) => set({ oauthError: msg }),
 
+  authNotice: null,
+  setAuthNotice: (msg) => set({ authNotice: msg }),
+
   authTransitioning: hasPendingOAuthCallback(),
   setAuthTransitioning: (active) => set({ authTransitioning: active }),
 
-  businessAccount: readStoredJson<BusinessAccount>(BUSINESS_STORAGE_KEY),
+  businessAccount: initialBusiness,
   setBusinessAccount: (account) => {
     writeStoredJson(BUSINESS_STORAGE_KEY, account);
+    if (account) {
+      writeStoredJson(CREATOR_STORAGE_KEY, null);
+    }
     set({
       businessAccount: account,
-      ...(account ? { role: 'entrepreneur' as UserRole } : {}),
+      ...(account
+        ? { creatorAccount: null, role: 'entrepreneur' as UserRole, authNotice: null }
+        : {}),
     });
   },
 
-  creatorAccount: readStoredJson<CreatorAccount>(CREATOR_STORAGE_KEY),
+  creatorAccount: initialCreator,
   setCreatorAccount: (account) => {
     writeStoredJson(CREATOR_STORAGE_KEY, account);
+    if (account) {
+      writeStoredJson(BUSINESS_STORAGE_KEY, null);
+    }
     set({
       creatorAccount: account,
-      ...(account ? { role: 'influencer' as UserRole } : {}),
+      ...(account
+        ? { businessAccount: null, role: 'influencer' as UserRole, authNotice: null }
+        : {}),
     });
   },
 
@@ -163,6 +198,7 @@ export const useAppStore = create<AppState>((set) => ({
       googleUser: null,
       campaignData: null,
       authTransitioning: false,
+      oauthError: null,
     });
   },
 

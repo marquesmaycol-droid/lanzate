@@ -2,14 +2,18 @@ import React, { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Lock, Eye, EyeOff, ArrowRight, CheckCircle2, Building2, Video } from 'lucide-react';
 import BrandLogo from '@shared/ui/BrandLogo';
+import { useAppStore } from '@entities/store';
 import { clearStoredRecoveryToken, getStoredRecoveryToken } from '@shared/lib/supabaseAuth';
 
 export default function ResetPassword() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const businessAccount = useAppStore((s) => s.businessAccount);
+  const creatorAccount = useAppStore((s) => s.creatorAccount);
+  const lockedRole = businessAccount ? 'entrepreneur' : creatorAccount ? 'influencer' : null;
   const queryRole = searchParams.get('role');
   const initialRole: 'entrepreneur' | 'influencer' =
-    queryRole === 'influencer' || queryRole === 'creator' ? 'influencer' : 'entrepreneur';
+    lockedRole ?? (queryRole === 'influencer' || queryRole === 'creator' ? 'influencer' : 'entrepreneur');
 
   const resetToken = searchParams.get('token') || '';
   const oauthRecoveryToken = getStoredRecoveryToken();
@@ -103,28 +107,30 @@ export default function ResetPassword() {
               </p>
             </div>
 
-            <div className="flex bg-[#F7F7F9] p-1 rounded-full border border-[#E5E7EB]">
-              <button
-                type="button"
-                onClick={() => setRole('entrepreneur')}
-                className={`flex-1 py-2 rounded-full text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
-                  role === 'entrepreneur' ? 'bg-[#ED1E79] text-white shadow-xs' : 'text-[#52525B]'
-                }`}
-              >
-                <Building2 size={14} />
-                <span>Soy Negocio</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setRole('influencer')}
-                className={`flex-1 py-2 rounded-full text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
-                  role === 'influencer' ? 'bg-[#5C2483] text-white shadow-xs' : 'text-[#52525B]'
-                }`}
-              >
-                <Video size={14} />
-                <span>Soy Creador</span>
-              </button>
-            </div>
+            {!lockedRole && (
+              <div className="flex bg-[#F7F7F9] p-1 rounded-full border border-[#E5E7EB]">
+                <button
+                  type="button"
+                  onClick={() => setRole('entrepreneur')}
+                  className={`flex-1 py-2 rounded-full text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
+                    role === 'entrepreneur' ? 'bg-[#ED1E79] text-white shadow-xs' : 'text-[#52525B]'
+                  }`}
+                >
+                  <Building2 size={14} />
+                  <span>Soy Marca</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRole('influencer')}
+                  className={`flex-1 py-2 rounded-full text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
+                    role === 'influencer' ? 'bg-[#5C2483] text-white shadow-xs' : 'text-[#52525B]'
+                  }`}
+                >
+                  <Video size={14} />
+                  <span>Soy Creador</span>
+                </button>
+              </div>
+            )}
 
             {!hasValidLink && (
               <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-800 font-semibold">

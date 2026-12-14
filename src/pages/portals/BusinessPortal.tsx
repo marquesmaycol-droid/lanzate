@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback, useRef, FormEvent } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Briefcase,
@@ -11,19 +11,17 @@ import {
   CheckCircle2,
   Lock,
   Sparkles,
-  Mail,
   Building2,
   ExternalLink,
   Video,
   MessageSquare,
-  Eye,
-  EyeOff,
+  AlertCircle,
+  RefreshCw,
 } from 'lucide-react';
 import { useAppStore } from '@entities/store';
 import PortalHeader, { PortalTabItem } from '@widgets/navigation/PortalHeader';
 import DynamicDock from '@widgets/navigation/DynamicDock';
-import GoogleSignInButton from '@shared/ui/GoogleSignInButton';
-import ForgotPasswordBox from '@features/auth/ForgotPasswordBox';
+import UnifiedLoginPanel from '@features/auth/UnifiedLoginPanel';
 import BrandLogo from '@shared/ui/BrandLogo';
 import AccountPrivacyCard from '@shared/ui/AccountPrivacyCard';
 import { BRAND_CONFIG } from '@shared/config/brand';
@@ -53,10 +51,6 @@ interface CollaborationItem {
   paymentReference?: string;
 }
 
-function normalizePhone(val?: string): string {
-  return (val || '').replace(/\D/g, '').slice(-9);
-}
-
 const BUSINESS_TABS: PortalTabItem<BusinessTab>[] = [
   { id: 'campanas', label: 'Campañas', icon: Briefcase },
   { id: 'explorar', label: 'Creadores', icon: Users },
@@ -69,9 +63,9 @@ export default function BusinessPortal() {
   const {
     businessAccount,
     setBusinessAccount,
-    creatorAccount,
     signOutSession,
     setAuthTransitioning,
+    setAuthNotice,
   } = useAppStore();
 
   const paramTab = searchParams.get('tab');
@@ -83,22 +77,14 @@ export default function BusinessPortal() {
   const [collaborations, setCollaborations] = useState<CollaborationItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [hydrated, setHydrated] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [feedbackInputs, setFeedbackInputs] = useState<Record<string, string>>({});
   const [paymentInputs, setPaymentInputs] = useState<Record<string, string>>({});
   const [actionNotice, setActionNotice] = useState<string | null>(null);
   const [creatorSearch, setCreatorSearch] = useState('');
   const [showAllCreators, setShowAllCreators] = useState(false);
-
-  // Quick inline login when entering /negocio directly without session
-  const [loginIdentifier, setLoginIdentifier] = useState('');
-  const [loginPassword, setLoginPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [forgotMode, setForgotMode] = useState(false);
-  const [loginError, setLoginError] = useState<string | null>(null);
-  const [checkingLogin, setCheckingLogin] = useState(false);
-  const [googleWelcome, setGoogleWelcome] = useState<{ name: string; email: string } | null>(null);
-  const lastGoogleLookupRef = useRef<string | null>(null);
 
   useEffect(() => {
     const tab = searchParams.get('tab');
@@ -109,120 +95,86 @@ export default function BusinessPortal() {
     }
   }, [searchParams]);
 
-  const handleGoogleLookup = useCallback(
-    async (user: { name: string; email: string; accessToken?: string }) => {
-      const emailKey = (user.email || '').trim().toLowerCase();
-      if (!emailKey || lastGoogleLookupRef.current === emailKey) return;
-      lastGoogleLookupRef.current = emailKey;
-
-      setCheckingLogin(true);
-      setLoginError(null);
-      setAuthTransitioning(true);
-      let foundAccount = false;
-
-      try {
-        const res = await fetchWithTimeout('/api/auth/lookup', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            role: 'entrepreneur',
-            email: emailKey,
-            oauthAccessToken: user.accessToken,
-          }),
-        });
-        const json = await res.json();
-        const matches = Array.isArray(json?.data) ? json.data : [];
-        if (matches.length > 0) {
-          const match = matches[0];
-          foundAccount = true;
-          setBusinessAccount({
-            brandName: match.brand_name || match.title || user.name,
-            whatsapp: '',
-            email: user.email,
-            latestCampaignId: match.id,
-            token: json.token,
-          });
-        } else {
-          setGoogleWelcome({ name: user.name, email: user.email });
-        }
-      } catch (err: any) {
-        setLoginError(
-          err?.name === 'AbortError'
-            ? 'La conexión tardó demasiado. Intenta nuevamente.'
-            : 'No pudimos consultar tus campañas. Intenta con tu correo electrónico o WhatsApp.'
-        );
-      } finally {
-        setCheckingLogin(false);
-        if (!foundAccount) {
-          setAuthTransitioning(false);
-        }
-      }
-    },
-    [setAuthTransitioning, setBusinessAccount]
-  );
-
   const selectTab = (tab: BusinessTab) => {
     setActiveTab(tab);
     setSearchParams(tab === 'campanas' ? {} : { tab }, { replace: true });
   };
 
+  const businessToken = businessAccount?.token;
+  const businessCampaignId = businessAccount?.latestCampaignId;
+
   useEffect(() => {
-    if (!businessAccount) {
+    if (!businessToken) {
       setHydrated(false);
+      setAuthTransitioning(false);
       return;
     }
     let active = true;
     setLoading(true);
-    setAuthTransitioning(true);
+    setLoadError(null);
 
     Promise.all([
       fetchWithTimeout('/api/auth/lookup', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          ...(businessAccount.token ? { Authorization: `Bearer ${businessAccount.token}` } : {}),
+          Authorization: `Bearer ${businessToken}`,
         },
-        body: JSON.stringify({
-          role: 'entrepreneur',
-          whatsapp: businessAccount.whatsapp,
-          email: businessAccount.email,
-          campaignId: businessAccount.latestCampaignId,
-        }),
-      })
-        .then((r) => r.json())
-        .catch(() => ({ data: [] })),
+        body: JSON.stringify({ role: 'entrepreneur' }),
+      }).then(async (r) => ({ status: r.status, ok: r.ok, json: await r.json().catch(() => ({})) })),
       fetchWithTimeout('/api/creators', {
-        headers: businessAccount.token
-          ? { Authorization: `Bearer ${businessAccount.token}` }
-          : undefined,
+        headers: { Authorization: `Bearer ${businessToken}` },
       })
         .then((r) => r.json())
         .catch(() => ({ data: [] })),
     ])
-      .then(async ([campJson, creatorJson]) => {
+      .then(async ([lookupRes, creatorJson]) => {
         if (!active) return;
-        const mine = Array.isArray(campJson?.data) ? campJson.data : [];
-        setCampaigns(mine);
-        setCreators(Array.isArray(creatorJson?.data) ? creatorJson.data : []);
 
-        const ids = mine.map((c: any) => c.id).filter(Boolean);
-        if (ids.length > 0 && businessAccount.token) {
-          try {
-            const colRes = await fetchWithTimeout(
-              `/api/collaborations?campaignIds=${encodeURIComponent(ids.join(','))}`,
-              {
-                headers: {
-                  Authorization: `Bearer ${businessAccount.token}`,
-                },
-              }
-            );
-            const colJson = await colRes.json();
-            if (active && colJson?.success && Array.isArray(colJson.data)) {
-              setCollaborations(colJson.data);
-            }
-          } catch {
-            // Keep empty collaborations if table not created yet
+        if (lookupRes.status === 401) {
+          setAuthNotice('Tu sesión expiró por seguridad. Vuelve a iniciar sesión.');
+          signOutSession();
+          return;
+        }
+
+        if (!lookupRes.ok || !lookupRes.json?.success) {
+          setLoadError(lookupRes.json?.error || 'No pudimos sincronizar tus campañas.');
+        } else {
+          const mine = Array.isArray(lookupRes.json?.data) ? lookupRes.json.data : [];
+          setCampaigns(mine);
+
+          if (lookupRes.json?.token && lookupRes.json.token !== businessToken && businessAccount) {
+            setBusinessAccount({
+              ...businessAccount,
+              token: lookupRes.json.token,
+              latestCampaignId: mine[0]?.id || businessAccount.latestCampaignId,
+            });
           }
+
+          const ids = mine.map((c: any) => c.id).filter(Boolean);
+          if (ids.length > 0) {
+            try {
+              const colRes = await fetchWithTimeout(
+                `/api/collaborations?campaignIds=${encodeURIComponent(ids.join(','))}`,
+                {
+                  headers: { Authorization: `Bearer ${businessToken}` },
+                }
+              );
+              const colJson = await colRes.json();
+              if (active && colJson?.success && Array.isArray(colJson.data)) {
+                setCollaborations(colJson.data);
+              }
+            } catch {
+              // Keep existing collaborations on transient failure
+            }
+          }
+        }
+
+        setCreators(Array.isArray(creatorJson?.data) ? creatorJson.data : []);
+      })
+      .catch(() => {
+        if (active) {
+          setLoadError('Problema de conexión al cargar tu panel. Tus datos de sesión siguen activos.');
         }
       })
       .finally(() => {
@@ -236,7 +188,7 @@ export default function BusinessPortal() {
     return () => {
       active = false;
     };
-  }, [businessAccount, setAuthTransitioning]);
+  }, [businessToken, businessCampaignId, reloadTick, setAuthNotice, setAuthTransitioning, setBusinessAccount, signOutSession]);
 
   const activeCampaign = campaigns[0] || null;
   const totalBudget = useMemo(
@@ -358,241 +310,36 @@ export default function BusinessPortal() {
     }
   };
 
-  const handleQuickLogin = async (e: FormEvent) => {
-    e.preventDefault();
-    const rawId = loginIdentifier.trim();
-    const isEmail = rawId.includes('@') && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawId);
-    const phoneKey = !rawId.startsWith('@') ? normalizePhone(rawId) : '';
-    if (!isEmail && phoneKey.length < 6) {
-      setLoginError('Ingresa un correo electrónico válido o el número de WhatsApp de tu negocio.');
-      return;
-    }
-    if (!loginPassword.trim()) {
-      setLoginError('Ingresa tu contraseña para entrar a tu panel.');
-      return;
-    }
-
-    setCheckingLogin(true);
-    setLoginError(null);
-    setAuthTransitioning(true);
-    let foundAccount = false;
-
-    try {
-      const res = await fetchWithTimeout('/api/auth/lookup', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          role: 'entrepreneur',
-          identifier: rawId,
-          password: loginPassword,
-        }),
-      });
-      const json = await res.json();
-      if (!res.ok || !json?.success) {
-        setLoginError(json?.error || 'Credenciales incorrectas.');
-        return;
-      }
-      const matches = Array.isArray(json?.data) ? json.data : [];
-      if (matches.length === 0) {
-        setLoginError('No encontramos campañas registradas con ese correo o WhatsApp.');
-      } else {
-        const first = matches[0];
-        foundAccount = true;
-        setBusinessAccount({
-          brandName: first.brand_name || first.title || 'Mi Marca',
-          whatsapp: isEmail ? '' : rawId,
-          email: isEmail ? rawId.toLowerCase() : undefined,
-          latestCampaignId: first.id,
-          token: json.token,
-        });
-      }
-    } catch (err: any) {
-      setLoginError(
-        err?.name === 'AbortError'
-          ? 'La conexión tardó demasiado. Intenta nuevamente.'
-          : 'No pudimos conectar con el servidor. Intenta nuevamente.'
-      );
-    } finally {
-      setCheckingLogin(false);
-      if (!foundAccount) {
-        setAuthTransitioning(false);
-      }
-    }
-  };
-
   // Portal Gate if no Business Session
   if (!businessAccount) {
     return (
       <div className="min-h-screen bg-[#FAFBFD] flex flex-col items-center justify-center p-4 sm:p-5 font-sans">
-        <div className="w-full max-w-md bg-white border border-[#E5E7EB] rounded-3xl p-5 sm:p-7 shadow-sm">
-          <div className="flex items-center justify-between mb-4">
+        <div className="w-full max-w-md bg-white border border-[#E5E7EB] rounded-3xl p-6 sm:p-8 shadow-sm space-y-4">
+          <div className="flex items-center justify-between">
             <BrandLogo size="sm" />
             <span className="text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-[#FDF2F7] text-[#ED1E79]">
-              Portal Negocios
+              Portal Marcas
             </span>
           </div>
 
-          <h1 className="text-xl sm:text-2xl font-black text-[#1E1E24] tracking-tight mb-1">
-            Ingresa a tu Panel de Marca
-          </h1>
-          <p className="text-xs sm:text-sm text-[#52525B] mb-4">
-            Gestiona tus campañas, elige creadores ideales y aprueba tus videos.
-          </p>
-
-          {/* Visible register CTA above the fold */}
-          <div className="mb-4 px-3.5 py-2.5 rounded-2xl bg-[#FDF2F7] border border-[#ED1E79]/25 flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-[#1E1E24]">
-              ¿Aún no tienes cuenta?
-            </span>
-            <button
-              type="button"
-              onClick={() => navigate('/create-campaign')}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#ED1E79] text-white text-xs font-bold shrink-0 cursor-pointer hover:bg-[#D41669]"
-            >
-              <span>Crear campaña</span>
-              <ArrowRight size={13} />
-            </button>
+          <div>
+            <h1 className="text-xl sm:text-2xl font-black text-[#1E1E24] tracking-tight mb-1">
+              Ingresa a tu Panel de Marca
+            </h1>
+            <p className="text-xs sm:text-sm text-[#52525B]">
+              Gestiona tus campañas, elige creadores ideales y aprueba tus videos.
+            </p>
           </div>
 
-          {creatorAccount && (
-            <div className="mb-4 p-3 rounded-2xl bg-[#F5EFFA] border border-[#5C2483]/20 flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-xs font-bold text-[#5C2483]">Sesión activa como Creador</p>
-                <p className="text-[11px] text-[#52525B] truncate">@{creatorAccount.handle}</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => navigate('/creador')}
-                className="px-3 py-1.5 rounded-full bg-[#5C2483] text-white text-xs font-bold shrink-0 cursor-pointer"
-              >
-                Ir a mi Panel de Creador
-              </button>
-            </div>
-          )}
-
-          <div className="space-y-3">
-            <GoogleSignInButton
-              intent="business-portal"
-              label="Entrar con Google"
-              onSuccess={handleGoogleLookup}
-            />
-
-            {googleWelcome && (
-              <div className="p-3.5 rounded-2xl bg-[#FDF2F7] border border-[#ED1E79]/25 space-y-2">
-                <p className="text-xs font-extrabold text-[#1E1E24]">
-                  ¡Hola, {googleWelcome.name}!
-                </p>
-                <p className="text-[11px] text-[#52525B]">
-                  Aún no encontramos campañas con <strong>{googleWelcome.email}</strong>. Crea tu primera campaña en 2 minutos o busca abajo con tu correo o WhatsApp.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => navigate('/create-campaign')}
-                  className="w-full min-h-[40px] py-2 rounded-full bg-[#ED1E79] text-white text-xs font-bold cursor-pointer"
-                >
-                  Crear mi primera campaña ahora
-                </button>
-              </div>
-            )}
-
-            {forgotMode ? (
-              <ForgotPasswordBox
-                role="entrepreneur"
-                onBack={() => {
-                  setForgotMode(false);
-                  setLoginError(null);
-                }}
-              />
-            ) : (
-            <form onSubmit={handleQuickLogin} className="space-y-3">
-              <div>
-                <label htmlFor="business-login-identifier" className="block text-xs font-bold text-[#1E1E24] mb-1">
-                  Correo electrónico o WhatsApp
-                </label>
-                <div className="relative">
-                  <Mail size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#71717A]" />
-                  <input
-                    id="business-login-identifier"
-                    name="identifier"
-                    type="text"
-                    autoComplete="username"
-                    value={loginIdentifier}
-                    onChange={(e) => setLoginIdentifier(e.target.value)}
-                    placeholder="hola@tunegocio.com o 984 123 456"
-                    className="w-full pl-10 pr-4 py-2.5 rounded-2xl border border-[#E5E7EB] bg-[#F7F7F9] text-sm text-[#1E1E24] focus:outline-none focus:ring-2 focus:ring-[#ED1E79]/20 focus:border-[#ED1E79]"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between gap-2 mb-1">
-                  <label htmlFor="business-login-password" className="block text-xs font-bold text-[#1E1E24]">
-                    Contraseña
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setLoginError(null);
-                      setForgotMode(true);
-                    }}
-                    className="text-[11px] font-bold text-[#ED1E79] hover:underline cursor-pointer"
-                  >
-                    ¿Olvidaste tu contraseña?
-                  </button>
-                </div>
-                <div className="relative">
-                  <Lock size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#71717A]" />
-                  <input
-                    id="business-login-password"
-                    name="password"
-                    type={showPassword ? 'text' : 'password'}
-                    autoComplete="current-password"
-                    value={loginPassword}
-                    onChange={(e) => setLoginPassword(e.target.value)}
-                    placeholder="Tu contraseña"
-                    className="w-full pl-10 pr-11 py-2.5 rounded-2xl border border-[#E5E7EB] bg-[#F7F7F9] text-sm text-[#1E1E24] focus:outline-none focus:ring-2 focus:ring-[#ED1E79]/20 focus:border-[#ED1E79]"
-                  />
-                  <button
-                    type="button"
-                    aria-label={showPassword ? 'Ocultar contraseña' : 'Ver contraseña'}
-                    onClick={() => setShowPassword((v) => !v)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full flex items-center justify-center text-[#71717A] hover:text-[#1E1E24] cursor-pointer"
-                  >
-                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                  </button>
-                </div>
-              </div>
-
-              {loginError && <p className="text-xs font-semibold text-rose-600">{loginError}</p>}
-
-              <button
-                type="submit"
-                disabled={checkingLogin}
-                className="w-full min-h-[44px] py-2.5 rounded-full bg-[#ED1E79] hover:bg-[#D41669] text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
-              >
-                <span>{checkingLogin ? 'Ingresando...' : 'Entrar a mi panel'}</span>
-                <ArrowRight size={15} />
-              </button>
-            </form>
-            )}
-          </div>
-
-          <div className="mt-4 pt-3 border-t border-[#E5E7EB] text-center">
-            <button
-              type="button"
-              onClick={() => navigate('/')}
-              className="text-xs font-bold text-[#52525B] hover:text-[#1E1E24] py-1 cursor-pointer"
-            >
-              Volver al inicio
-            </button>
-          </div>
+          <UnifiedLoginPanel
+            initialRole="entrepreneur"
+            lockRoleSelector
+            oauthIntent="business-portal"
+            showHomeLink
+          />
         </div>
       </div>
     );
-  }
-
-  if (!hydrated) {
-    return null;
   }
 
   return (
@@ -615,6 +362,29 @@ export default function BusinessPortal() {
       />
 
       <main className="container-custom px-4 sm:px-6 py-6 space-y-5">
+        {loadError && (
+          <div className="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-xs font-bold text-amber-900 flex flex-wrap items-center justify-between gap-3">
+            <span className="inline-flex items-center gap-2">
+              <AlertCircle size={15} className="shrink-0 text-amber-700" />
+              {loadError}
+            </span>
+            <button
+              type="button"
+              onClick={() => setReloadTick((t) => t + 1)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-amber-300 text-amber-900 hover:bg-amber-100 cursor-pointer"
+            >
+              <RefreshCw size={12} />
+              <span>Reintentar</span>
+            </button>
+          </div>
+        )}
+
+        {!hydrated && loading && (
+          <div className="rounded-2xl bg-white border border-[#E5E7EB] p-6 text-xs font-semibold text-[#52525B] flex items-center gap-2.5">
+            <RefreshCw size={15} className="animate-spin text-[#ED1E79]" />
+            <span>Sincronizando tu Panel de Marca...</span>
+          </div>
+        )}
         {actionNotice && (
           <div className="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-xs font-bold text-emerald-800 flex items-center justify-between gap-3">
             <span className="inline-flex items-center gap-2">

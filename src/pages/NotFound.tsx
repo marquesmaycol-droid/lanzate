@@ -1,9 +1,12 @@
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight, Compass, Rocket } from 'lucide-react';
 import BrandLogo from '@shared/ui/BrandLogo';
+import { useAppStore } from '@entities/store';
 
 export default function NotFound() {
   const navigate = useNavigate();
+  const businessAccount = useAppStore((s) => s.businessAccount);
+  const creatorAccount = useAppStore((s) => s.creatorAccount);
 
   return (
     <div className="min-h-screen bg-[#FAFBFD] flex flex-col items-center justify-center p-5 font-sans text-center">
@@ -34,24 +37,44 @@ export default function NotFound() {
             <ArrowRight size={15} />
           </button>
 
-          <div className="grid grid-cols-2 gap-2.5">
+          {businessAccount ? (
             <button
               type="button"
-              onClick={() => navigate('/create-campaign')}
-              className="min-h-[44px] px-3 py-2 rounded-full bg-[#FDF2F7] text-[#ED1E79] border border-[#ED1E79]/25 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              onClick={() => navigate('/negocio')}
+              className="w-full min-h-[44px] px-3 py-2.5 rounded-full bg-[#FDF2F7] text-[#ED1E79] border border-[#ED1E79]/25 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <Rocket size={13} />
-              <span>Crear campaña</span>
+              <span>Ir a mi Panel de Marca</span>
             </button>
+          ) : creatorAccount ? (
             <button
               type="button"
               onClick={() => navigate('/creador')}
-              className="min-h-[44px] px-3 py-2 rounded-full bg-[#F5EFFA] text-[#5C2483] border border-[#5C2483]/25 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              className="w-full min-h-[44px] px-3 py-2.5 rounded-full bg-[#F5EFFA] text-[#5C2483] border border-[#5C2483]/25 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <Compass size={13} />
-              <span>Soy Creador</span>
+              <span>Ir a mi Panel de Creador</span>
             </button>
-          </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => navigate('/create-campaign')}
+                className="min-h-[44px] px-3 py-2 rounded-full bg-[#FDF2F7] text-[#ED1E79] border border-[#ED1E79]/25 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Rocket size={13} />
+                <span>Crear campaña</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('/creador')}
+                className="min-h-[44px] px-3 py-2 rounded-full bg-[#F5EFFA] text-[#5C2483] border border-[#5C2483]/25 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Compass size={13} />
+                <span>Soy Creador</span>
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>
