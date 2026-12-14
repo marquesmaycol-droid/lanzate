@@ -316,4 +316,99 @@ export const collaborationsRepository = {
     memoryDB.save();
     return db.proposals[idx];
   },
+
+  async cleanupForDeletedCreator(creatorId: string): Promise<{ blockedByActiveEscrow: boolean }> {
+    const items = await this.listByCreatorId(creatorId);
+    const hasActiveEscrow = items.some(
+      (c) => (c.escrowStatus === 'verified' || c.escrowStatus === 'reserved') && c.status !== 'approved'
+    );
+    if (hasActiveEscrow) {
+      return { blockedByActiveEscrow: true };
+    }
+
+    const now = new Date().toISOString();
+    if (getSupabaseConfig()) {
+      await supabaseFetch<any[]>(
+        `collaborations?creator_id=eq.${encodeURIComponent(creatorId)}&escrow_status=in.(pending,pending_payment)`,
+        { method: 'DELETE' }
+      );
+      await supabaseFetch<any[]>(
+        `collaborations?creator_id=eq.${encodeURIComponent(creatorId)}`,
+        {
+          method: 'PATCH',
+          body: JSON.stringify({
+            creator_name: 'Creador eliminado',
+            creator_handle: 'eliminado',
+            updated_at: now,
+          }),
+        }
+      );
+      return { blockedByActiveEscrow: false };
+    }
+
+    const db = memoryDB.get();
+    if (Array.isArray(db.proposals)) {
+      db.proposals = db.proposals
+        .filter(
+          (p: CollaborationRecord) =>
+            !(p.creatorId === creatorId && (p.escrowStatus === 'pending' || p.escrowStatus === 'pending_payment'))
+        )
+        .map((p: CollaborationRecord) =>
+          p.creatorId === creatorId
+            ? { ...p, creatorName: 'Creador eliminado', creatorHandle: 'eliminado', updatedAt: now }
+            : p
+        );
+      memoryDB.save();
+    }
+    return { blockedByActiveEscrow: false };
+  },
+
+  async cleanupForDeletedCampaigns(campaignIds: string[]): Promise<{ blockedByActiveEscrow: boolean }> {
+    if (campaignIds.length === 0) return { blockedByActiveEscrow: false };
+    const items = await this.listByCampaignIds(campaignIds);
+    const hasActiveEscrow = items.some(
+      (c) => (c.escrowStatus === 'verified' || c.escrowStatus === 'reserved') && c.status !== 'approved'
+    );
+    if (hasActiveEscrow) {
+      return { blockedByActiveEscrow: true };
+    }
+
+    const now = new Date().toISOString();
+    if (getSupabaseConfig()) {
+      const inList = campaignIds.map((id) => encodeURIComponent(id)).join(',');
+      await supabaseFetch<any[]>(
+        `collaborations?campaign_id=in.(${inList})&escrow_status=in.(pending,pending_payment)`,
+        { method: 'DELETE' }
+      );
+      await supabaseFetch<any[]>(
+        `collaborations?campaign_id=in.(${inList})`,
+        {
+          method: 'PATCH',
+          body: JSON.stringify({
+            brand_name: 'Marca eliminada',
+            campaign_title: 'Campaña eliminada',
+            updated_at: now,
+          }),
+        }
+      );
+      return { blockedByActiveEscrow: false };
+    }
+
+    const db = memoryDB.get();
+    if (Array.isArray(db.proposals)) {
+      const idSet = new Set(campaignIds);
+      db.proposals = db.proposals
+        .filter(
+          (p: CollaborationRecord) =>
+            !(idSet.has(p.campaignId) && (p.escrowStatus === 'pending' || p.escrowStatus === 'pending_payment'))
+        )
+        .map((p: CollaborationRecord) =>
+          idSet.has(p.campaignId)
+            ? { ...p, brandName: 'Marca eliminada', campaignTitle: 'Campaña eliminada', updatedAt: now }
+            : p
+        );
+      memoryDB.save();
+    }
+    return { blockedByActiveEscrow: false };
+  },
 };

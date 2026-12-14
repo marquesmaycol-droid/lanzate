@@ -12,6 +12,9 @@ const MatchResults = lazy(() => import('@pages/MatchResults'));
 const StandaloneInfluencerProfile = lazy(() => import('@pages/influencerProfile/StandaloneInfluencerProfile'));
 const AdminLeads = lazy(() => import('@pages/AdminLeads'));
 const ResetPassword = lazy(() => import('@pages/ResetPassword'));
+const PrivacyPolicy = lazy(() => import('@pages/legal/PrivacyPolicy'));
+const TermsOfUse = lazy(() => import('@pages/legal/TermsOfUse'));
+const ClaimsBook = lazy(() => import('@pages/legal/ClaimsBook'));
 const NotFound = lazy(() => import('@pages/NotFound'));
 
 function OAuthCallbackHandler() {
@@ -129,6 +132,12 @@ export default function App() {
           <Route path="/campaign/:id/match" element={<MatchResults />} />
           <Route path="/creator/:id" element={<StandaloneInfluencerProfile />} />
           <Route path="/admin" element={<AdminLeads />} />
+          <Route path="/privacidad" element={<PrivacyPolicy />} />
+          <Route path="/privacy" element={<Navigate to="/privacidad" replace />} />
+          <Route path="/terminos" element={<TermsOfUse />} />
+          <Route path="/terms" element={<Navigate to="/terminos" replace />} />
+          <Route path="/libro-reclamaciones" element={<ClaimsBook />} />
+          <Route path="/reclamaciones" element={<Navigate to="/libro-reclamaciones" replace />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </Suspense>

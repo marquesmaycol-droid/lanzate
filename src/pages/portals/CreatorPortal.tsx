@@ -31,6 +31,7 @@ import InfluencerRegisterForm from '@features/influencers/InfluencerRegisterForm
 import ForgotPasswordBox from '@features/auth/ForgotPasswordBox';
 import BrandLogo from '@shared/ui/BrandLogo';
 import PortfolioVideoPlayer from '@shared/ui/PortfolioVideoPlayer';
+import AccountPrivacyCard from '@shared/ui/AccountPrivacyCard';
 import { fetchWithTimeout } from '@shared/lib/fetchWithTimeout';
 import {
   MAX_AVATAR_BYTES,
@@ -1613,6 +1614,16 @@ export default function CreatorPortal() {
                 {savingProfile ? 'Guardando...' : 'Guardar perfil y portafolio'}
               </button>
             </form>
+
+            <AccountPrivacyCard
+              role="influencer"
+              endpoint={`/api/creators/${encodeURIComponent(creatorAccount.id)}`}
+              token={creatorAccount.token}
+              onDeleted={() => {
+                signOutSession();
+                navigate('/');
+              }}
+            />
           </div>
         )}
       </main>

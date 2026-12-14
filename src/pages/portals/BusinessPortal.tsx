@@ -25,6 +25,7 @@ import DynamicDock from '@widgets/navigation/DynamicDock';
 import GoogleSignInButton from '@shared/ui/GoogleSignInButton';
 import ForgotPasswordBox from '@features/auth/ForgotPasswordBox';
 import BrandLogo from '@shared/ui/BrandLogo';
+import AccountPrivacyCard from '@shared/ui/AccountPrivacyCard';
 import { BRAND_CONFIG } from '@shared/config/brand';
 import { fetchWithTimeout } from '@shared/lib/fetchWithTimeout';
 
@@ -765,6 +766,16 @@ export default function BusinessPortal() {
                 })}
               </div>
             )}
+
+            <AccountPrivacyCard
+              role="entrepreneur"
+              endpoint="/api/campaigns/account"
+              token={businessAccount.token}
+              onDeleted={() => {
+                signOutSession();
+                navigate('/');
+              }}
+            />
           </div>
         )}
 

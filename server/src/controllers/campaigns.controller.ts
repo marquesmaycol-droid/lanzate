@@ -2,19 +2,19 @@ import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { AuthRequest } from '../middleware/auth.middleware.js';
 import { leadsRepository, sanitizeCampaignPublic, sanitizeCreatorPublic, sanitizeCreatorUnlockedForBrand } from '../repositories/leads.repository.js';
+import { collaborationsRepository } from '../repositories/collaborations.repository.js';
 import { getUnlockedCreatorIdsForRequest } from './creators.controller.js';
 import { notificationService } from '../services/notification.service.js';
 import { getMatchesForCampaign } from '../services/matchingEngine.js';
 import { hashPassword } from '../lib/password.js';
+import { getJwtSecret } from '../lib/secrets.js';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'secret';
-
-function getAuthenticatedBusinessSession(req: Request): { id?: string; role?: string; email?: string } | null {
+function getAuthenticatedBusinessSession(req: Request): { id?: string; role?: string; email?: string; whatsapp?: string } | null {
   const authHeader = req.headers.authorization;
   const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
   if (!token) return null;
   try {
-    const decoded = jwt.verify(token, JWT_SECRET) as { id?: string; role?: string; email?: string };
+    const decoded = jwt.verify(token, getJwtSecret()) as { id?: string; role?: string; email?: string; whatsapp?: string };
     return decoded?.role === 'entrepreneur' ? decoded : null;
   } catch {
     return null;
@@ -90,6 +90,12 @@ export const createCampaign = async (req: AuthRequest, res: Response, next: Next
           error: 'Crea una contraseña de al menos 6 caracteres para proteger tu cuenta.',
         });
       }
+      if (body.acceptedTerms !== true || body.acceptedPrivacy !== true) {
+        return res.status(400).json({
+          success: false,
+          error: 'Debes aceptar los Términos y Condiciones y la Política de Privacidad para continuar.',
+        });
+      }
       passwordHashToStore = hashPassword(rawPassword);
     } else if (existingSession.id) {
       const existingCampaign = await leadsRepository.getCampaignById(existingSession.id);
@@ -98,11 +104,15 @@ export const createCampaign = async (req: AuthRequest, res: Response, next: Next
       }
     }
 
-    const { password: _plain, ...cleanBody } = body;
+    const { password: _plain, acceptedTerms: _at, acceptedPrivacy: _ap, legalVersion, ...cleanBody } = body;
+    const nowIso = new Date().toISOString();
     const newCamp = await leadsRepository.saveCampaign({
       ...cleanBody,
       contact_email: normalizedEmail,
       brand_id: brandId,
+      acceptedTermsAt: nowIso,
+      acceptedPrivacyAt: nowIso,
+      legalVersion: typeof legalVersion === 'string' && legalVersion.trim() ? legalVersion.trim() : '2026-12-14-v1',
       ...(passwordHashToStore ? { password_hash: passwordHashToStore } : {}),
     });
 
@@ -115,7 +125,7 @@ export const createCampaign = async (req: AuthRequest, res: Response, next: Next
         whatsapp: newCamp.contact_whatsapp,
         email: newCamp.contact_email,
       },
-      JWT_SECRET,
+      getJwtSecret(),
       { expiresIn: '14d' }
     );
 
@@ -149,6 +159,44 @@ export const getCampaignMatches = async (req: Request, res: Response, next: Next
     const matches = getMatchesForCampaign(mergedCampaign, sanitized);
 
     res.json({ success: true, data: matches });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const deleteBusinessAccount = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    const user = req.user;
+    if (!user || user.role !== 'entrepreneur') {
+      return res.status(403).json({ success: false, error: 'Solo la cuenta de negocio propietaria puede eliminarse.' });
+    }
+
+    const owned = await leadsRepository.lookupBusinessCampaigns({
+      campaignId: user.id,
+      whatsapp: user.whatsapp,
+      email: user.email,
+    });
+    const ids = owned.map((c: any) => c.id).filter(Boolean);
+
+    const colCleanup = await collaborationsRepository.cleanupForDeletedCampaigns(ids);
+    if (colCleanup.blockedByActiveEscrow) {
+      return res.status(409).json({
+        success: false,
+        error:
+          'Tienes una colaboración con pago en garantía activo. Finaliza o coordina la liberación/reembolso antes de eliminar tu cuenta.',
+      });
+    }
+
+    await leadsRepository.deleteBusinessAccount({
+      campaignId: user.id,
+      whatsapp: user.whatsapp,
+      email: user.email,
+    });
+
+    return res.json({
+      success: true,
+      message: 'Tu cuenta de negocio y campañas asociadas fueron eliminadas conforme a tus derechos ARCO.',
+    });
   } catch (err) {
     next(err);
   }

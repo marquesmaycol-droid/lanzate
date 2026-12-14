@@ -607,7 +607,16 @@ export default function AuthModal({
             </div>
 
             {/* Footer Links */}
-            <div className="mt-4 pt-3 border-t border-[#F1F1F4] flex items-center justify-end text-xs">
+            <div className="mt-4 pt-3 border-t border-[#F1F1F4] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#71717A]">
+              <div className="flex items-center gap-2.5">
+                <a href="/terminos" target="_blank" rel="noreferrer" className="hover:text-[#1E1E24] underline">
+                  Términos
+                </a>
+                <span>·</span>
+                <a href="/privacidad" target="_blank" rel="noreferrer" className="hover:text-[#1E1E24] underline">
+                  Privacidad
+                </a>
+              </div>
               <button
                 type="button"
                 onClick={() => {

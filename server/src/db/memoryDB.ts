@@ -6,7 +6,14 @@ const dataPath = process.env.VERCEL
   ? path.join('/tmp', 'b2b-data.json')
   : path.join(process.cwd(), 'b2b-data.json');
 
-let db = { users: [], profiles: [], campaigns: [], proposals: [], reviews: [] };
+let db: Record<string, any> = {
+  users: [],
+  profiles: [],
+  campaigns: [],
+  proposals: [],
+  reviews: [],
+  legal_claims: [],
+};
 
 try {
   if (fs.existsSync(dataPath)) {

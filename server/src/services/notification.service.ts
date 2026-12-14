@@ -49,6 +49,18 @@ async function sendTelegramMessage(text: string): Promise<void> {
   }
 }
 
+function sanitizeForNotification(record: Record<string, any>): Record<string, any> {
+  const {
+    password_hash: _ph,
+    payoutAccount: _pa,
+    payout_account: _pa2,
+    payoutMethod: _pm,
+    payout_method: _pm2,
+    ...safe
+  } = record || {};
+  return safe;
+}
+
 export const notificationService = {
   notifyNewCreator(creator: Record<string, any>): void {
     const platforms = Array.isArray(creator.platforms) ? creator.platforms.join(', ') : '-';
@@ -58,10 +70,9 @@ export const notificationService = {
       `Region: ${creator.location || '-'} | Nicho: ${creator.specialty || '-'}`,
       `Plataformas: ${platforms} | Seguidores: ${creator.followers || '-'}`,
       `Tarifa: ${creator.priceRange || '-'}`,
-      `WhatsApp: ${creator.whatsapp || '-'} | Email: ${creator.email || '-'}`,
     ].join('\n');
 
-    void postWebhook('creator.registered', creator);
+    void postWebhook('creator.registered', sanitizeForNotification(creator));
     void sendTelegramMessage(message);
   },
 
@@ -75,10 +86,27 @@ export const notificationService = {
       `Rubro: ${campaign.product_service || campaign.category || '-'} | Region: ${campaign.region || '-'}`,
       `Objetivo: ${campaign.objective || '-'} | Presupuesto: S/ ${campaign.estimated_budget ?? '-'}`,
       `Plataformas: ${platforms}`,
-      `WhatsApp: ${campaign.contact_whatsapp || '-'} | Email: ${campaign.contact_email || '-'}`,
     ].join('\n');
 
-    void postWebhook('campaign.created', campaign);
+    void postWebhook('campaign.created', sanitizeForNotification(campaign));
+    void sendTelegramMessage(message);
+  },
+
+  notifyNewLegalClaim(claim: Record<string, any>): void {
+    const message = [
+      'Nuevo Registro - Libro de Reclamaciones',
+      `Codigo: ${claim.claimCode || '-'} (${String(claim.claimType || 'reclamo').toUpperCase()})`,
+      `Servicio: ${claim.serviceDescription || '-'}`,
+      `Fecha: ${claim.createdAt || '-'}`,
+    ].join('\n');
+
+    void postWebhook('legal.claim_created', {
+      id: claim.id,
+      claimCode: claim.claimCode,
+      claimType: claim.claimType,
+      serviceDescription: claim.serviceDescription,
+      createdAt: claim.createdAt,
+    });
     void sendTelegramMessage(message);
   },
 };

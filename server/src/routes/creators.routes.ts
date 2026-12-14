@@ -1,6 +1,7 @@
 import express, { Router } from 'express';
 import {
   createUploadSignedUrl,
+  deleteCreatorAccount,
   deleteUnsavedMedia,
   getCreatorById,
   listCreators,
@@ -25,6 +26,7 @@ router.put(
   uploadLocalMedia
 );
 router.put('/:id', requireAuth, updateCreator);
+router.delete('/:id', requireAuth, deleteCreatorAccount);
 router.get('/:id', getCreatorById);
 
 export default router;

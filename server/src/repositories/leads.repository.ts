@@ -30,6 +30,9 @@ export interface CreatorLeadInput {
   matchScore?: number;
   matchReason?: string[];
   isVerifiedUser?: boolean;
+  acceptedTermsAt?: string;
+  acceptedPrivacyAt?: string;
+  legalVersion?: string;
 }
 
 export interface CampaignLeadInput {
@@ -47,6 +50,9 @@ export interface CampaignLeadInput {
   password_hash?: string;
   notes?: string;
   brand_id?: string;
+  acceptedTermsAt?: string;
+  acceptedPrivacyAt?: string;
+  legalVersion?: string;
 }
 
 function getSupabaseConfig(): { url: string; key: string } | null {
@@ -122,6 +128,9 @@ function fromCreatorRow(row: any): any {
     engagement: row.engagement,
     rating: row.rating,
     leadStatus: row.lead_status ?? row.leadStatus,
+    acceptedTermsAt: row.accepted_terms_at ?? row.acceptedTermsAt,
+    acceptedPrivacyAt: row.accepted_privacy_at ?? row.acceptedPrivacyAt,
+    legalVersion: row.legal_version ?? row.legalVersion,
     createdAt: row.created_at ?? row.createdAt,
   };
 }
@@ -143,6 +152,9 @@ function fromCampaignRow(row: any): any {
     password_hash: row.password_hash || undefined,
     notes: row.notes,
     leadStatus: row.lead_status,
+    acceptedTermsAt: row.accepted_terms_at ?? row.acceptedTermsAt,
+    acceptedPrivacyAt: row.accepted_privacy_at ?? row.acceptedPrivacyAt,
+    legalVersion: row.legal_version ?? row.legalVersion,
     createdAt: row.created_at,
   };
 }
@@ -384,6 +396,9 @@ export const leadsRepository = {
         price_min: input.priceMin ?? null,
         price_max: input.priceMax ?? null,
         lead_status: 'pending_manual',
+        accepted_terms_at: input.acceptedTermsAt || now,
+        accepted_privacy_at: input.acceptedPrivacyAt || now,
+        legal_version: input.legalVersion || '2026-12-14-v1',
         created_at: now,
       };
 
@@ -463,6 +478,9 @@ export const leadsRepository = {
         password_hash: input.password_hash || null,
         notes: input.notes || null,
         lead_status: 'pending_manual',
+        accepted_terms_at: input.acceptedTermsAt || now,
+        accepted_privacy_at: input.acceptedPrivacyAt || now,
+        legal_version: input.legalVersion || '2026-12-14-v1',
         created_at: now,
       };
 
@@ -562,6 +580,51 @@ export const leadsRepository = {
     });
     if (updated) memoryDB.save();
     return updated;
+  },
+
+  async deleteCreator(id: string): Promise<boolean> {
+    if (getSupabaseConfig()) {
+      await supabaseFetch<any[]>(`creator_leads?id=eq.${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+      });
+      return true;
+    }
+
+    const db = memoryDB.get();
+    if (!Array.isArray(db.profiles)) return false;
+    const prevLen = db.profiles.length;
+    db.profiles = db.profiles.filter((p: any) => p.id !== id);
+    if (db.profiles.length !== prevLen) {
+      memoryDB.save();
+      return true;
+    }
+    return false;
+  },
+
+  async deleteBusinessAccount(params: {
+    campaignId?: string;
+    email?: string;
+    whatsapp?: string;
+  }): Promise<{ deletedCampaignIds: string[] }> {
+    const owned = await this.lookupBusinessCampaigns(params);
+    const ids = owned.map((c: any) => c.id).filter(Boolean);
+    if (ids.length === 0) return { deletedCampaignIds: [] };
+
+    if (getSupabaseConfig()) {
+      const inList = ids.map((id) => encodeURIComponent(id)).join(',');
+      await supabaseFetch<any[]>(`campaign_leads?id=in.(${inList})`, {
+        method: 'DELETE',
+      });
+      return { deletedCampaignIds: ids };
+    }
+
+    const db = memoryDB.get();
+    if (Array.isArray(db.campaigns)) {
+      const idSet = new Set(ids);
+      db.campaigns = db.campaigns.filter((c: any) => !idSet.has(c.id));
+      memoryDB.save();
+    }
+    return { deletedCampaignIds: ids };
   },
 
   async getAllLeads() {

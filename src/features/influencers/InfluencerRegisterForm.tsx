@@ -16,6 +16,8 @@ import {
 } from 'lucide-react';
 import Button from '@shared/ui/Button';
 import GoogleSignInButton from '@shared/ui/GoogleSignInButton';
+import LegalConsentCheckbox from '@shared/ui/LegalConsentCheckbox';
+import { LEGAL_CONFIG } from '@shared/config/legal';
 import { CreatorAccount, useAppStore } from '@entities/store';
 
 interface InfluencerRegisterFormProps {
@@ -74,6 +76,7 @@ export default function InfluencerRegisterForm({
   const [duplicateCreator, setDuplicateCreator] = useState<any | null>(null);
   const [duplicateGoogleOwned, setDuplicateGoogleOwned] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [acceptedLegal, setAcceptedLegal] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   const [formData, setFormData] = useState({
@@ -99,6 +102,7 @@ export default function InfluencerRegisterForm({
     setDuplicateCreator(null);
     setDuplicateGoogleOwned(false);
     setShowPassword(false);
+    setAcceptedLegal(false);
     setSubmitError(null);
     if (initialCreator) {
       setFormData({
@@ -195,6 +199,9 @@ export default function InfluencerRegisterForm({
     if (!isEditMode && formData.password.trim().length < 6) {
       next.password = 'Crea una contraseña de al menos 6 caracteres.';
     }
+    if (!isEditMode && !acceptedLegal) {
+      next.acceptedLegal = 'Debes aceptar los Términos y la Política de Privacidad para registrarte.';
+    }
     setErrors(next);
     return Object.keys(next).length === 0;
   };
@@ -266,6 +273,13 @@ export default function InfluencerRegisterForm({
           creator: {
             ...newCreatorProfile,
             ...(formData.password.trim() ? { password: formData.password.trim() } : {}),
+            ...(!isEditMode
+              ? {
+                  acceptedTerms: acceptedLegal,
+                  acceptedPrivacy: acceptedLegal,
+                  legalVersion: LEGAL_CONFIG.legalVersion,
+                }
+              : {}),
           },
         }),
       });
@@ -286,18 +300,6 @@ export default function InfluencerRegisterForm({
 
       if (json?.data) {
         savedCreator = { ...newCreatorProfile, ...json.data };
-      }
-
-      try {
-        const existing = localStorage.getItem('lanzate_registered_influencers');
-        const list = existing ? JSON.parse(existing) : [];
-        const filtered = Array.isArray(list)
-          ? list.filter((c: any) => c.id !== savedCreator.id)
-          : [];
-        filtered.unshift(savedCreator);
-        localStorage.setItem('lanzate_registered_influencers', JSON.stringify(filtered));
-      } catch {
-        // Ignore storage errors
       }
 
       setCreatorAccount({
@@ -698,6 +700,21 @@ export default function InfluencerRegisterForm({
                           <ArrowRight size={14} />
                         </button>
                       </div>
+                    )}
+
+                    {!isEditMode && (
+                      <LegalConsentCheckbox
+                        id="creator-register-legal-consent"
+                        checked={acceptedLegal}
+                        onChange={(checked) => {
+                          setAcceptedLegal(checked);
+                          if (checked && errors.acceptedLegal) {
+                            setErrors((prev) => ({ ...prev, acceptedLegal: '' }));
+                          }
+                        }}
+                        accent="creator"
+                        error={errors.acceptedLegal}
+                      />
                     )}
 
                     {submitError && (

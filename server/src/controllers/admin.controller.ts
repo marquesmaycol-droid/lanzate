@@ -1,18 +1,19 @@
 import { Request, Response, NextFunction } from 'express';
 import { leadsRepository } from '../repositories/leads.repository.js';
 import { collaborationsRepository } from '../repositories/collaborations.repository.js';
+import { legalRepository } from '../repositories/legal.repository.js';
+import { isAdminKeyMatch } from '../lib/secrets.js';
 
 function isAuthorized(req: Request): boolean {
-  const expected = process.env.ADMIN_KEY?.trim() || 'lanzate-admin-dev';
-  const provided =
-    (req.headers['x-admin-key'] as string | undefined)?.trim() ||
-    (typeof req.query.key === 'string' ? req.query.key.trim() : '');
-  return provided === expected;
+  const provided = req.headers['x-admin-key'] as string | undefined;
+  return isAdminKeyMatch(provided);
 }
 
 function escapeCsv(value: unknown): string {
   const raw = Array.isArray(value) ? value.join('; ') : String(value ?? '');
-  return `"${raw.replace(/"/g, '""')}"`;
+  // Mitigate CSV Formula Injection when opened in Excel / Google Sheets
+  const neutralized = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  return `"${neutralized.replace(/"/g, '""')}"`;
 }
 
 function toCsv(rows: Record<string, any>[], columns: string[]): string {
@@ -27,18 +28,21 @@ export const getAdminLeads = async (req: Request, res: Response, next: NextFunct
       return res.status(401).json({ success: false, error: 'Clave de administrador inválida' });
     }
 
-    const [data, collaborations] = await Promise.all([
+    const [data, collaborations, legalClaims] = await Promise.all([
       leadsRepository.getAllLeads(),
       collaborationsRepository.listAll(),
+      legalRepository.listClaims().catch(() => []),
     ]);
     res.json({
       success: true,
       data: {
         ...data,
         collaborations,
+        legalClaims,
         totals: {
           ...data.totals,
           collaborations: collaborations.length,
+          legalClaims: legalClaims.length,
         },
       },
     });

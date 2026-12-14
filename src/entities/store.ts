@@ -150,6 +150,10 @@ export const useAppStore = create<AppState>((set) => ({
     storeGoogleUser(null);
     try {
       localStorage.removeItem('token');
+      localStorage.removeItem('lanzate_registered_influencers');
+      localStorage.removeItem('lanzate_favorites');
+      sessionStorage.removeItem('lanzate_campaign_draft');
+      sessionStorage.removeItem('lanzate_admin_key');
     } catch {
       // Ignore storage errors
     }

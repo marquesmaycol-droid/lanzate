@@ -9,8 +9,8 @@ import { collaborationsRepository } from '../repositories/collaborations.reposit
 import { notificationService } from '../services/notification.service.js';
 import { hashPassword } from '../lib/password.js';
 import { validateAntiContactText } from '../lib/privacy.js';
+import { getJwtSecret } from '../lib/secrets.js';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'secret';
 const STORAGE_BUCKET = 'creator-portfolios';
 const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
 const MAX_VIDEO_BYTES = 10 * 1024 * 1024;
@@ -134,7 +134,7 @@ export async function getUnlockedCreatorIdsForRequest(req: Request): Promise<Set
   if (!token) return unlocked;
 
   try {
-    const decoded = jwt.verify(token, JWT_SECRET) as {
+    const decoded = jwt.verify(token, getJwtSecret()) as {
       id?: string;
       role?: string;
       email?: string;
@@ -232,6 +232,13 @@ export const registerCreator = async (req: Request, res: Response, next: NextFun
       });
     }
 
+    if (payload.acceptedTerms !== true || payload.acceptedPrivacy !== true) {
+      return res.status(400).json({
+        success: false,
+        error: 'Debes aceptar los Términos y Condiciones y la Política de Privacidad para registrarte.',
+      });
+    }
+
     const existing = await leadsRepository.findDuplicateCreator({
       handle: payload.handle,
       whatsapp: payload.whatsapp,
@@ -247,17 +254,21 @@ export const registerCreator = async (req: Request, res: Response, next: NextFun
       });
     }
 
-    const { password: _plain, ...restPayload } = payload;
+    const { password: _plain, acceptedTerms: _at, acceptedPrivacy: _ap, legalVersion, ...restPayload } = payload;
+    const nowIso = new Date().toISOString();
     const saved = await leadsRepository.saveCreator({
       ...restPayload,
       email: normalizedEmail,
       password_hash: hashPassword(rawPassword),
+      acceptedTermsAt: nowIso,
+      acceptedPrivacyAt: nowIso,
+      legalVersion: typeof legalVersion === 'string' && legalVersion.trim() ? legalVersion.trim() : '2026-12-14-v1',
     });
     notificationService.notifyNewCreator(saved);
 
     const token = jwt.sign(
       { id: saved.id, role: 'influencer', email: saved.email },
-      JWT_SECRET,
+      getJwtSecret(),
       { expiresIn: '14d' }
     );
 
@@ -609,6 +620,47 @@ export const deleteUnsavedMedia = async (req: AuthRequest, res: Response, next: 
     }
 
     return res.json({ success: true, deleted: unsavedOnly.length });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const deleteCreatorAccount = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    const id = req.params.id;
+    const authErr = getOwnershipError(req, id);
+    if (authErr) {
+      return res.status(authErr.status).json({ success: false, error: authErr.error });
+    }
+
+    const existing = await leadsRepository.getCreatorById(id);
+    if (!existing) {
+      return res.status(404).json({ success: false, error: 'Creador no encontrado.' });
+    }
+
+    const colCleanup = await collaborationsRepository.cleanupForDeletedCreator(id);
+    if (colCleanup.blockedByActiveEscrow) {
+      return res.status(409).json({
+        success: false,
+        error:
+          'Tienes una colaboración con pago en garantía activo. Finaliza la entrega o coordina el cierre con soporte antes de eliminar tu cuenta.',
+      });
+    }
+
+    const mediaUrls = [
+      existing.avatarUrl,
+      ...(Array.isArray(existing.portfolioVideos) ? existing.portfolioVideos : []),
+    ].filter((u): u is string => typeof u === 'string' && Boolean(u.trim()));
+
+    if (mediaUrls.length > 0) {
+      await deleteCreatorStorageFiles(id, mediaUrls);
+    }
+
+    await leadsRepository.deleteCreator(id);
+    return res.json({
+      success: true,
+      message: 'Tu cuenta, perfil y archivos multimedia han sido eliminados conforme a tus derechos ARCO.',
+    });
   } catch (err) {
     next(err);
   }

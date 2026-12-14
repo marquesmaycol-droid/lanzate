@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
+import { getJwtSecret } from '../lib/secrets.js';
 
 export interface AuthRequest extends Request {
   user?: {
@@ -15,7 +16,7 @@ export const requireAuth = (req: AuthRequest, res: Response, next: NextFunction)
   if (!token) return res.status(401).json({ success: false, error: 'Token no provisto' });
 
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'secret') as {
+    const decoded = jwt.verify(token, getJwtSecret()) as {
       id: string;
       role: string;
       email?: string;

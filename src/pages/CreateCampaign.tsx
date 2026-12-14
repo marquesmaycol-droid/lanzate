@@ -11,6 +11,8 @@ import CtaButton from '../components/campaigns/wizard/CtaButton';
 import PlatformChip from '../components/campaigns/wizard/PlatformChip';
 import BudgetSlider from '../components/campaigns/wizard/BudgetSlider';
 import GoogleSignInButton from '@shared/ui/GoogleSignInButton';
+import LegalConsentCheckbox from '@shared/ui/LegalConsentCheckbox';
+import { LEGAL_CONFIG } from '@shared/config/legal';
 import { useAppStore } from '@entities/store';
 
 export default function CreateCampaign() {
@@ -49,6 +51,7 @@ export default function CreateCampaign() {
   const [notes, setNotes] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [acceptedLegal, setAcceptedLegal] = useState(false);
   const [duplicateNotice, setDuplicateNotice] = useState(false);
   const [existingGoogleBrand, setExistingGoogleBrand] = useState<{
     id: string;
@@ -180,7 +183,7 @@ export default function CreateCampaign() {
     brandName.trim().length >= 2 &&
     whatsappDigits.length >= 9 &&
     isEmailValid &&
-    (!needsAccountPassword || password.trim().length >= 6);
+    (!needsAccountPassword || (password.trim().length >= 6 && acceptedLegal));
 
   const handleNext = () => {
     if (step === 1 && isStep1Valid) setStep(2);
@@ -219,7 +222,14 @@ export default function CreateCampaign() {
       contact_whatsapp: normalizedWhatsapp,
       contact_email: contactEmail.trim(),
       notes: notes.trim(),
-      ...(!businessAccount ? { password: password.trim() } : {}),
+      ...(!businessAccount
+        ? {
+            password: password.trim(),
+            acceptedTerms: acceptedLegal,
+            acceptedPrivacy: acceptedLegal,
+            legalVersion: LEGAL_CONFIG.legalVersion,
+          }
+        : {}),
     };
 
     try {
@@ -557,6 +567,26 @@ export default function CreateCampaign() {
           </div>
         )}
 
+        {needsAccountPassword ? (
+          <LegalConsentCheckbox
+            id="business-register-legal-consent"
+            checked={acceptedLegal}
+            onChange={setAcceptedLegal}
+            accent="business"
+          />
+        ) : (
+          <p className="text-[11px] text-[#71717A] leading-relaxed">
+            Al enviar esta campaña confirmas el cumplimiento de nuestros{' '}
+            <a href="/terminos" target="_blank" rel="noreferrer" className="font-bold text-[#ED1E79] underline">
+              Términos y Condiciones
+            </a>{' '}
+            y{' '}
+            <a href="/privacidad" target="_blank" rel="noreferrer" className="font-bold text-[#ED1E79] underline">
+              Política de Privacidad
+            </a>.
+          </p>
+        )}
+
         {submitError && (
           <div role="alert" className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 space-y-2">
             <p className="text-xs sm:text-sm text-rose-700 font-semibold">{submitError}</p>
@@ -583,7 +613,7 @@ export default function CreateCampaign() {
         {!isStep3Valid && (
           <p className="text-[11px] font-medium text-[#71717A] text-center">
             {needsAccountPassword
-              ? 'Ingresa tu marca, WhatsApp (9 dígitos), correo electrónico y contraseña de mínimo 6 caracteres.'
+              ? 'Completa marca, WhatsApp (9 dígitos), correo, contraseña (mín. 6) y acepta Términos y Privacidad.'
               : 'Ingresa el nombre de tu marca, WhatsApp (9 dígitos) y un correo electrónico válido.'}
           </p>
         )}

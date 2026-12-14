@@ -1,7 +1,8 @@
-import { Lock } from 'lucide-react';
+import { Lock, BookOpen } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import BrandLogo from '@shared/ui/BrandLogo';
 import { BRAND_CONFIG } from '@shared/config/brand';
+import { LEGAL_CONFIG } from '@shared/config/legal';
 
 interface FooterProps {
   onOpenAdmin?: () => void;
@@ -31,23 +32,33 @@ export default function Footer({ onOpenAdmin }: FooterProps) {
           </div>
 
           <div>
-            <h4 className="font-bold text-xs uppercase tracking-wider text-[#1E1E24] mb-3">Contacto</h4>
+            <h4 className="font-bold text-xs uppercase tracking-wider text-[#1E1E24] mb-3">Contacto y Legal</h4>
             <div className="flex flex-col gap-2.5 text-xs text-[#52525B]">
               <a href={BRAND_CONFIG.whatsappUrl} target="_blank" rel="noreferrer" className="hover:text-[#1E1E24] transition-colors font-semibold">
                 WhatsApp ({BRAND_CONFIG.whatsappDisplay})
               </a>
-              <a href="#about-section" className="hover:text-[#1E1E24] transition-colors">
-                Cómo protegemos tu pago
+              <a href={`mailto:${LEGAL_CONFIG.privacyEmail}`} className="hover:text-[#1E1E24] transition-colors">
+                Privacidad ARCO ({LEGAL_CONFIG.privacyEmail})
               </a>
+              <Link
+                to="/libro-reclamaciones"
+                className="inline-flex items-center gap-1.5 font-bold text-[#5C2483] hover:underline"
+              >
+                <BookOpen size={13} />
+                <span>Libro de Reclamaciones</span>
+              </Link>
             </div>
           </div>
         </div>
 
         <div className="pt-6 border-t border-[#E5E7EB] flex flex-col sm:flex-row justify-between items-center gap-3 text-xs text-[#71717A]">
-          <p>© {new Date().getFullYear()} Lánzate Perú. Todos los derechos reservados.</p>
-          <div className="flex items-center gap-5">
-            <a href="#about-section" className="hover:text-[#1E1E24]">Términos</a>
-            <a href="#about-section" className="hover:text-[#1E1E24]">Privacidad</a>
+          <p>
+            © {new Date().getFullYear()} {LEGAL_CONFIG.operatorName} · {LEGAL_CONFIG.fiscalAddress}. Todos los derechos reservados.
+          </p>
+          <div className="flex flex-wrap items-center gap-5">
+            <Link to="/terminos" className="hover:text-[#1E1E24] transition-colors">Términos</Link>
+            <Link to="/privacidad" className="hover:text-[#1E1E24] transition-colors">Privacidad</Link>
+            <Link to="/libro-reclamaciones" className="hover:text-[#1E1E24] transition-colors">Reclamaciones</Link>
             <Link to="/admin" className="hover:text-[#5C2483] transition-colors inline-flex items-center gap-1">
               <Lock size={11} strokeWidth={1.75} />
               <span>Equipo</span>

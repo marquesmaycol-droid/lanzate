@@ -3,23 +3,10 @@ import jwt from 'jsonwebtoken';
 import { memoryDB } from '../db/memoryDB.js';
 import { leadsRepository, sanitizeCampaignPublic, sanitizeCreatorSelf } from '../repositories/leads.repository.js';
 import { hashPassword, verifyPassword } from '../lib/password.js';
-
-const JWT_SECRET = process.env.JWT_SECRET || 'secret';
+import { getJwtSecret } from '../lib/secrets.js';
 
 function signAccountToken(payload: { id: string; role: 'entrepreneur' | 'influencer'; whatsapp?: string; email?: string }): string {
-  return jwt.sign(payload, JWT_SECRET, { expiresIn: '14d' });
-}
-
-function decodeJwtEmail(token: string): string | null {
-  try {
-    const part = token.split('.')[1];
-    if (!part) return null;
-    const base64 = part.replace(/-/g, '+').replace(/_/g, '/');
-    const decoded = JSON.parse(Buffer.from(base64, 'base64').toString('utf8'));
-    return typeof decoded?.email === 'string' ? decoded.email.trim().toLowerCase() : null;
-  } catch {
-    return null;
-  }
+  return jwt.sign(payload, getJwtSecret(), { expiresIn: '14d' });
 }
 
 async function resolveVerifiedOAuthEmail(accessToken?: string): Promise<string | null> {
@@ -27,25 +14,23 @@ async function resolveVerifiedOAuthEmail(accessToken?: string): Promise<string |
   const supaUrl = (process.env.SUPABASE_URL?.trim() || process.env.VITE_SUPABASE_URL?.trim() || '').replace(/\/+$/, '');
   const anonKey = (process.env.VITE_SUPABASE_ANON_KEY?.trim() || process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() || '');
 
-  if (supaUrl && anonKey) {
-    try {
-      const res = await fetch(`${supaUrl}/auth/v1/user`, {
-        headers: {
-          apikey: anonKey,
-          Authorization: `Bearer ${accessToken}`,
-        },
-      });
-      if (res.ok) {
-        const data = await res.json();
-        return typeof data?.email === 'string' ? data.email.trim().toLowerCase() : null;
-      }
-      return null;
-    } catch {
-      // Fallback to JWT claim check on transient network issues
-    }
+  if (!supaUrl || !anonKey) {
+    return null;
   }
 
-  return decodeJwtEmail(accessToken);
+  try {
+    const res = await fetch(`${supaUrl}/auth/v1/user`, {
+      headers: {
+        apikey: anonKey,
+        Authorization: `Bearer ${accessToken}`,
+      },
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return typeof data?.email === 'string' ? data.email.trim().toLowerCase() : null;
+  } catch {
+    return null;
+  }
 }
 
 async function verifyOAuthEmail(accessToken?: string, expectedEmail?: string): Promise<boolean> {
@@ -54,12 +39,19 @@ async function verifyOAuthEmail(accessToken?: string, expectedEmail?: string): P
   return Boolean(verifiedEmail && verifiedEmail === expectedEmail.trim().toLowerCase());
 }
 
-function verifyBearerSession(req: Request): { id?: string; role?: string } | null {
+function verifyBearerSession(
+  req: Request
+): { id?: string; role?: string; email?: string; whatsapp?: string } | null {
   const authHeader = req.headers.authorization;
   const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
   if (!token) return null;
   try {
-    return jwt.verify(token, JWT_SECRET) as { id?: string; role?: string };
+    return jwt.verify(token, getJwtSecret()) as {
+      id?: string;
+      role?: string;
+      email?: string;
+      whatsapp?: string;
+    };
   } catch {
     return null;
   }
@@ -72,7 +64,7 @@ export const login = async (req: Request, res: Response) => {
   const user = db.users.find((u: any) => u.email === email && u.password_hash === password);
   if (!user) return res.status(401).json({ success: false, error: 'Credenciales inválidas' });
 
-  const token = jwt.sign({ id: user.id, role: user.role }, JWT_SECRET, { expiresIn: '7d' });
+  const token = jwt.sign({ id: user.id, role: user.role }, getJwtSecret(), { expiresIn: '7d' });
   res.json({ success: true, data: { user, token } });
 };
 
@@ -128,8 +120,7 @@ export const lookupAccount = async (req: Request, res: Response, next: NextFunct
     const hasGoogleAuth = Boolean(email && oauthAccessToken && (await verifyOAuthEmail(oauthAccessToken, email)));
 
     if (normalizedRole === 'entrepreneur') {
-      const hasValidSession =
-        (session && session.role === 'entrepreneur') || Boolean(campaignId);
+      const hasValidSession = Boolean(session && session.role === 'entrepreneur' && session.id);
 
       let parsedManual: { email?: string; whatsapp?: string } | null = null;
       if (!hasGoogleAuth && !hasValidSession) {
@@ -148,11 +139,20 @@ export const lookupAccount = async (req: Request, res: Response, next: NextFunct
         }
       }
 
-      const campaigns = await leadsRepository.lookupBusinessCampaigns({
-        whatsapp: parsedManual?.whatsapp ?? whatsapp,
-        email: parsedManual?.email ?? email,
-        campaignId,
-      });
+      const campaigns = await leadsRepository.lookupBusinessCampaigns(
+        hasValidSession
+          ? {
+              campaignId: session!.id,
+              whatsapp: session!.whatsapp,
+              email: session!.email,
+            }
+          : hasGoogleAuth
+            ? { email: String(email || '').trim().toLowerCase() }
+            : {
+                whatsapp: parsedManual?.whatsapp ?? whatsapp,
+                email: parsedManual?.email ?? email,
+              }
+      );
 
       if (campaigns.length === 0) {
         return res.json({ success: true, data: [] });
@@ -192,7 +192,7 @@ export const lookupAccount = async (req: Request, res: Response, next: NextFunct
     }
 
     if (normalizedRole === 'influencer') {
-      const hasValidSession = session && session.role === 'influencer';
+      const hasValidSession = Boolean(session && session.role === 'influencer' && session.id);
 
       let parsedManual: { email?: string; whatsapp?: string } | null = null;
       if (!hasGoogleAuth && !hasValidSession) {
@@ -211,11 +211,16 @@ export const lookupAccount = async (req: Request, res: Response, next: NextFunct
         }
       }
 
-      const creator = await leadsRepository.lookupCreatorAccount({
-        whatsapp: parsedManual?.whatsapp ?? whatsapp,
-        email: parsedManual?.email ?? email,
-        id,
-      });
+      const creator = await leadsRepository.lookupCreatorAccount(
+        hasValidSession
+          ? { id: session!.id }
+          : hasGoogleAuth
+            ? { email: String(email || '').trim().toLowerCase() }
+            : {
+                whatsapp: parsedManual?.whatsapp ?? whatsapp,
+                email: parsedManual?.email ?? email,
+              }
+      );
 
       if (!creator) {
         return res.json({ success: true, data: null });
@@ -319,7 +324,7 @@ export const forgotPassword = async (req: Request, res: Response, next: NextFunc
     if (accountExists && process.env.NODE_ENV !== 'production') {
       const resetToken = jwt.sign(
         { purpose: 'password_reset', role: normalizedRole, email: emailKey },
-        JWT_SECRET,
+        getJwtSecret(),
         { expiresIn: '20m' }
       );
       devResetUrl = `/reset-password?token=${encodeURIComponent(resetToken)}&role=${normalizedRole}`;
@@ -360,7 +365,7 @@ export const resetPassword = async (req: Request, res: Response, next: NextFunct
       verifiedEmail = await resolveVerifiedOAuthEmail(oauthAccessToken.trim());
     } else if (typeof resetToken === 'string' && resetToken.trim()) {
       try {
-        const decoded = jwt.verify(resetToken.trim(), JWT_SECRET) as {
+        const decoded = jwt.verify(resetToken.trim(), getJwtSecret()) as {
           purpose?: string;
           role?: string;
           email?: string;
