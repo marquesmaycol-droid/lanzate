@@ -12,8 +12,10 @@ import { validateAntiContactText } from '../lib/privacy.js';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'secret';
 const STORAGE_BUCKET = 'creator-portfolios';
-const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
-const MAX_VIDEO_BYTES = 25 * 1024 * 1024;
+const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
+const MAX_VIDEO_BYTES = 10 * 1024 * 1024;
+const MAX_POSTER_BYTES = 512 * 1024;
+const MAX_PORTFOLIO_VIDEOS = 2;
 const LOCAL_MEDIA_DIR = path.join(os.tmpdir(), 'lanzate-creator-media');
 
 const MIME_TO_EXT: Record<string, string> = {
@@ -34,14 +36,94 @@ function getOwnershipError(req: AuthRequest, id: string): { status: number; erro
   return null;
 }
 
-function isSafeMediaUrl(url: string): boolean {
-  if (!url) return true;
+function isSingleSafeMediaUrl(url: string): boolean {
+  if (!url) return false;
   if (url.startsWith('/api/creators/media/')) return true;
   try {
     const parsed = new URL(url);
     return parsed.protocol === 'https:';
   } catch {
     return false;
+  }
+}
+
+function isSafeMediaUrl(url: string): boolean {
+  if (!url) return true;
+  const hashIdx = url.indexOf('#');
+  if (hashIdx === -1) {
+    return isSingleSafeMediaUrl(url);
+  }
+  const base = url.slice(0, hashIdx);
+  if (!isSingleSafeMediaUrl(base)) return false;
+  const params = new URLSearchParams(url.slice(hashIdx + 1));
+  const poster = params.get('p')?.trim();
+  if (poster && !isSingleSafeMediaUrl(poster)) return false;
+  return true;
+}
+
+function expandMediaAndPosterUrls(rawUrls: Array<string | undefined | null>): string[] {
+  const out: string[] = [];
+  for (const raw of rawUrls) {
+    const clean = typeof raw === 'string' ? raw.trim() : '';
+    if (!clean) continue;
+    const hashIdx = clean.indexOf('#');
+    if (hashIdx === -1) {
+      out.push(clean);
+      continue;
+    }
+    const base = clean.slice(0, hashIdx).trim();
+    if (base) out.push(base);
+    const params = new URLSearchParams(clean.slice(hashIdx + 1));
+    const poster = params.get('p')?.trim();
+    if (poster) out.push(poster);
+  }
+  return Array.from(new Set(out));
+}
+
+async function deleteCreatorStorageFiles(creatorId: string, rawUrls: string[]): Promise<void> {
+  const candidates = expandMediaAndPosterUrls(rawUrls);
+  if (candidates.length === 0) return;
+
+  const supaUrl = (process.env.SUPABASE_URL?.trim() || process.env.VITE_SUPABASE_URL?.trim() || '').replace(
+    /\/+$/,
+    ''
+  );
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  const publicPrefix = supaUrl ? `${supaUrl}/storage/v1/object/public/${STORAGE_BUCKET}/` : '';
+
+  const tasks: Promise<unknown>[] = [];
+
+  for (const url of candidates) {
+    if (url.startsWith('/api/creators/media/')) {
+      const encodedName = url.slice('/api/creators/media/'.length).split('?')[0];
+      const safeFile = path.basename(decodeURIComponent(encodedName));
+      if (safeFile && safeFile.startsWith(`${creatorId}-`)) {
+        const fullPath = path.resolve(LOCAL_MEDIA_DIR, safeFile);
+        if (fullPath.startsWith(path.resolve(LOCAL_MEDIA_DIR)) && fs.existsSync(fullPath)) {
+          tasks.push(fs.promises.unlink(fullPath).catch(() => undefined));
+        }
+      }
+      continue;
+    }
+
+    if (publicPrefix && serviceKey && url.startsWith(publicPrefix)) {
+      const objectPath = decodeURIComponent(url.slice(publicPrefix.length).split('?')[0]);
+      if (objectPath.startsWith(`${creatorId}/`) && !objectPath.includes('..')) {
+        tasks.push(
+          fetch(`${supaUrl}/storage/v1/object/${STORAGE_BUCKET}/${objectPath}`, {
+            method: 'DELETE',
+            headers: {
+              apikey: serviceKey,
+              Authorization: `Bearer ${serviceKey}`,
+            },
+          }).catch(() => undefined)
+        );
+      }
+    }
+  }
+
+  if (tasks.length > 0) {
+    await Promise.allSettled(tasks);
   }
 }
 
@@ -198,6 +280,11 @@ export const updateCreator = async (req: AuthRequest, res: Response, next: NextF
       return res.status(authErr.status).json({ success: false, error: authErr.error });
     }
 
+    const existing = await leadsRepository.getCreatorById(id);
+    if (!existing) {
+      return res.status(404).json({ success: false, error: 'Creador no encontrado.' });
+    }
+
     if (payload.bio !== undefined) {
       const bioText = String(payload.bio || '').trim();
       if (bioText.length > 240) {
@@ -263,10 +350,23 @@ export const updateCreator = async (req: AuthRequest, res: Response, next: NextF
     }
 
     if (payload.portfolioVideos !== undefined) {
-      if (!Array.isArray(payload.portfolioVideos) || payload.portfolioVideos.length > 3) {
+      if (!Array.isArray(payload.portfolioVideos)) {
         return res.status(400).json({
           success: false,
-          error: 'Puedes guardar máximo 3 videos en tu portafolio.',
+          error: `Puedes guardar máximo ${MAX_PORTFOLIO_VIDEOS} videos en tu portafolio.`,
+        });
+      }
+      const existingVideos = Array.isArray(existing.portfolioVideos) ? existing.portfolioVideos : [];
+      const existingVideoSet = new Set(existingVideos);
+      const hasAddedNewVideo = payload.portfolioVideos.some((u: unknown) => !existingVideoSet.has(String(u || '')));
+      const allowedMax = hasAddedNewVideo
+        ? MAX_PORTFOLIO_VIDEOS
+        : Math.max(MAX_PORTFOLIO_VIDEOS, existingVideos.length);
+
+      if (payload.portfolioVideos.length > allowedMax) {
+        return res.status(400).json({
+          success: false,
+          error: `Puedes guardar máximo ${MAX_PORTFOLIO_VIDEOS} videos en tu portafolio.`,
         });
       }
       const invalidVideo = payload.portfolioVideos.some(
@@ -293,6 +393,27 @@ export const updateCreator = async (req: AuthRequest, res: Response, next: NextF
       return res.status(404).json({ success: false, error: 'Creador no encontrado.' });
     }
 
+    const removedUrls: string[] = [];
+    if (payload.avatarUrl !== undefined && existing.avatarUrl) {
+      const nextAvatar = String(payload.avatarUrl || '').trim();
+      if (existing.avatarUrl !== nextAvatar) {
+        removedUrls.push(existing.avatarUrl);
+      }
+    }
+    if (payload.portfolioVideos !== undefined && Array.isArray(existing.portfolioVideos)) {
+      const nextExpanded = new Set(expandMediaAndPosterUrls(payload.portfolioVideos));
+      for (const oldUrl of existing.portfolioVideos) {
+        for (const candidate of expandMediaAndPosterUrls([oldUrl])) {
+          if (!nextExpanded.has(candidate)) {
+            removedUrls.push(candidate);
+          }
+        }
+      }
+    }
+    if (removedUrls.length > 0) {
+      void deleteCreatorStorageFiles(id, removedUrls);
+    }
+
     res.json({ success: true, data: updated });
   } catch (err) {
     next(err);
@@ -307,8 +428,13 @@ export const createUploadSignedUrl = async (req: AuthRequest, res: Response, nex
       return res.status(authErr.status).json({ success: false, error: authErr.error });
     }
 
+    const existing = await leadsRepository.getCreatorById(id);
+    if (!existing) {
+      return res.status(404).json({ success: false, error: 'Creador no encontrado.' });
+    }
+
     const { kind, contentType, sizeBytes } = req.body || {};
-    if (kind !== 'avatar' && kind !== 'video') {
+    if (kind !== 'avatar' && kind !== 'video' && kind !== 'poster') {
       return res.status(400).json({ success: false, error: 'Tipo de archivo inválido.' });
     }
 
@@ -316,27 +442,34 @@ export const createUploadSignedUrl = async (req: AuthRequest, res: Response, nex
     const ext = MIME_TO_EXT[mime];
     if (
       !ext ||
-      (kind === 'avatar' && !mime.startsWith('image/')) ||
+      ((kind === 'avatar' || kind === 'poster') && !mime.startsWith('image/')) ||
       (kind === 'video' && !mime.startsWith('video/'))
     ) {
       return res.status(400).json({
         success: false,
         error:
-          kind === 'avatar'
-            ? 'Formato no permitido. Usa JPG, PNG o WebP.'
-            : 'Formato no permitido. Sube video MP4 o WebM sin marca de agua.',
+          kind === 'video'
+            ? 'Formato no permitido. Sube video MP4 o WebM sin marca de agua.'
+            : 'Formato no permitido. Usa JPG, PNG o WebP.',
       });
     }
 
     const size = Number(sizeBytes || 0);
-    const maxBytes = kind === 'avatar' ? MAX_AVATAR_BYTES : MAX_VIDEO_BYTES;
+    const maxBytes =
+      kind === 'avatar'
+        ? MAX_AVATAR_BYTES
+        : kind === 'poster'
+          ? MAX_POSTER_BYTES
+          : MAX_VIDEO_BYTES;
     if (!Number.isFinite(size) || size <= 0 || size > maxBytes) {
       return res.status(400).json({
         success: false,
         error:
           kind === 'avatar'
-            ? 'La foto debe pesar máximo 5 MB.'
-            : 'El video debe pesar máximo 25 MB.',
+            ? 'La foto debe pesar máximo 2 MB.'
+            : kind === 'poster'
+              ? 'La miniatura supera el tamaño permitido.'
+              : 'El video debe pesar máximo 10 MB.',
       });
     }
 
@@ -414,6 +547,11 @@ export const uploadLocalMedia = async (req: AuthRequest, res: Response, next: Ne
       return res.status(authErr.status).json({ success: false, error: authErr.error });
     }
 
+    const existing = await leadsRepository.getCreatorById(id);
+    if (!existing) {
+      return res.status(404).json({ success: false, error: 'Creador no encontrado.' });
+    }
+
     const safeFile = path.basename(req.params.fileName || '');
     if (!safeFile || !safeFile.startsWith(`${id}-`) || !Buffer.isBuffer(req.body)) {
       return res.status(400).json({ success: false, error: 'Archivo inválido.' });
@@ -439,4 +577,39 @@ export const serveLocalMedia = (req: Request, res: Response) => {
     return res.status(404).end();
   }
   return res.sendFile(fullPath);
+};
+
+export const deleteUnsavedMedia = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    const id = req.params.id;
+    const authErr = getOwnershipError(req, id);
+    if (authErr) {
+      return res.status(authErr.status).json({ success: false, error: authErr.error });
+    }
+
+    const rawUrls = Array.isArray(req.body?.urls) ? req.body.urls : [];
+    const requested = expandMediaAndPosterUrls(
+      rawUrls.filter((u: unknown): u is string => typeof u === 'string' && isSafeMediaUrl(u))
+    );
+    if (requested.length === 0) {
+      return res.json({ success: true, deleted: 0 });
+    }
+
+    const existing = await leadsRepository.getCreatorById(id);
+    const protectedSet = new Set(
+      expandMediaAndPosterUrls([
+        existing?.avatarUrl,
+        ...(Array.isArray(existing?.portfolioVideos) ? existing.portfolioVideos : []),
+      ])
+    );
+
+    const unsavedOnly = requested.filter((u) => !protectedSet.has(u));
+    if (unsavedOnly.length > 0) {
+      await deleteCreatorStorageFiles(id, unsavedOnly);
+    }
+
+    return res.json({ success: true, deleted: unsavedOnly.length });
+  } catch (err) {
+    next(err);
+  }
 };

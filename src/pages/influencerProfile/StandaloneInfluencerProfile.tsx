@@ -4,6 +4,7 @@ import { useAppStore } from '@entities/store';
 import { ArrowLeft, X, Check, Star, Plus, MapPin, UserX, Lock, Video, ExternalLink } from 'lucide-react';
 import AppHeader from '@widgets/navigation/AppHeader';
 import DynamicDock from '@widgets/navigation/DynamicDock';
+import PortfolioVideoPlayer from '@shared/ui/PortfolioVideoPlayer';
 import { BRAND_CONFIG } from '@shared/config/brand';
 
 export default function StandaloneInfluencerProfile({
@@ -507,18 +508,15 @@ export default function StandaloneInfluencerProfile({
                 </div>
 
                 {Array.isArray(profile.portfolioVideos) && profile.portfolioVideos.length > 0 ? (
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                     {profile.portfolioVideos.map((videoUrl: string, idx: number) => (
                       <div
                         key={`${videoUrl}-${idx}`}
-                        className="rounded-2xl overflow-hidden border border-[#E5E7EB] bg-black aspect-[9/16]"
+                        className="rounded-2xl overflow-hidden border border-[#E5E7EB] bg-black"
                       >
-                        <video
-                          src={videoUrl}
-                          controls
-                          playsInline
-                          preload="metadata"
-                          className="w-full h-full object-cover"
+                        <PortfolioVideoPlayer
+                          url={videoUrl}
+                          title={`Muestra ${idx + 1} de ${profile.headline || 'creador'}`}
                         />
                       </div>
                     ))}

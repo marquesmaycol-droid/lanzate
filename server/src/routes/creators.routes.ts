@@ -1,6 +1,7 @@
 import express, { Router } from 'express';
 import {
   createUploadSignedUrl,
+  deleteUnsavedMedia,
   getCreatorById,
   listCreators,
   registerCreator,
@@ -16,10 +17,11 @@ router.get('/', listCreators);
 router.post('/register', registerCreator);
 router.get('/media/:fileName', serveLocalMedia);
 router.post('/:id/upload-url', requireAuth, createUploadSignedUrl);
+router.delete('/:id/media', requireAuth, deleteUnsavedMedia);
 router.put(
   '/:id/local-media/:fileName',
   requireAuth,
-  express.raw({ type: ['video/*', 'image/*', 'application/octet-stream'], limit: '26mb' }),
+  express.raw({ type: ['video/*', 'image/*', 'application/octet-stream'], limit: '12mb' }),
   uploadLocalMedia
 );
 router.put('/:id', requireAuth, updateCreator);

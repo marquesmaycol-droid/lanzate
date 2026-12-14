@@ -30,7 +30,20 @@ import GoogleSignInButton from '@shared/ui/GoogleSignInButton';
 import InfluencerRegisterForm from '@features/influencers/InfluencerRegisterForm';
 import ForgotPasswordBox from '@features/auth/ForgotPasswordBox';
 import BrandLogo from '@shared/ui/BrandLogo';
+import PortfolioVideoPlayer from '@shared/ui/PortfolioVideoPlayer';
 import { fetchWithTimeout } from '@shared/lib/fetchWithTimeout';
+import {
+  MAX_AVATAR_BYTES,
+  MAX_AVATAR_MB,
+  MAX_PORTFOLIO_VIDEOS,
+  MAX_VIDEO_BYTES,
+  MAX_VIDEO_MB,
+  MAX_VIDEO_SECONDS,
+  MAX_VIDEO_SECONDS_GRACE,
+  appendPosterToVideoUrl,
+  compressAvatarImage,
+  extractVideoMetadataAndPoster,
+} from '@shared/lib/media';
 import { buildDisplayAlias, validateAntiContactText } from '@shared/lib/privacy';
 
 type CreatorTab = 'oportunidades' | 'trabajos' | 'perfil';
@@ -104,6 +117,7 @@ export default function CreatorPortal() {
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileNotice, setProfileNotice] = useState<string | null>(null);
   const [profileError, setProfileError] = useState<string | null>(null);
+  const sessionUploadedUrlsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     if (!creatorAccount) return;
@@ -355,22 +369,77 @@ export default function CreatorPortal() {
     }
   };
 
-  const measureVideoDuration = (file: File): Promise<number> =>
-    new Promise((resolve) => {
-      const videoEl = document.createElement('video');
-      const objectUrl = URL.createObjectURL(file);
-      videoEl.preload = 'metadata';
-      videoEl.onloadedmetadata = () => {
-        const dur = Number.isFinite(videoEl.duration) ? videoEl.duration : 0;
-        URL.revokeObjectURL(objectUrl);
-        resolve(dur);
-      };
-      videoEl.onerror = () => {
-        URL.revokeObjectURL(objectUrl);
-        resolve(0);
-      };
-      videoEl.src = objectUrl;
+  const cleanupUnsavedMedia = async (urls: string[]) => {
+    if (!creatorAccount?.token) return;
+    const unsaved = urls.filter((u) => sessionUploadedUrlsRef.current.has(u));
+    if (unsaved.length === 0) return;
+
+    unsaved.forEach((u) => sessionUploadedUrlsRef.current.delete(u));
+    try {
+      await fetch(`/api/creators/${encodeURIComponent(creatorAccount.id)}/media`, {
+        method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${creatorAccount.token}`,
+        },
+        body: JSON.stringify({ urls: unsaved }),
+      });
+    } catch {
+      // Non-blocking cleanup for unsaved session uploads
+    }
+  };
+
+  const uploadSingleMediaFile = async (
+    kind: 'avatar' | 'video' | 'poster',
+    file: File
+  ): Promise<{ ok: true; publicUrl: string } | { ok: false; error: string }> => {
+    if (!creatorAccount?.token) {
+      return { ok: false, error: 'Vuelve a iniciar sesión para autorizar la subida segura de archivos.' };
+    }
+
+    const signRes = await fetch(
+      `/api/creators/${encodeURIComponent(creatorAccount.id)}/upload-url`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${creatorAccount.token}`,
+        },
+        body: JSON.stringify({
+          kind,
+          fileName: file.name,
+          contentType: file.type,
+          sizeBytes: file.size,
+        }),
+      }
+    );
+    const signJson = await signRes.json();
+    if (!signRes.ok || !signJson?.success || !signJson.data) {
+      return { ok: false, error: signJson?.error || 'No se pudo autorizar la subida.' };
+    }
+
+    const { mode, signedUrl, publicUrl } = signJson.data;
+    const uploadHeaders: Record<string, string> = {
+      'Content-Type': file.type,
+    };
+    if (mode === 'local') {
+      uploadHeaders['Authorization'] = `Bearer ${creatorAccount.token}`;
+    } else {
+      uploadHeaders['x-upsert'] = 'true';
+    }
+
+    const putRes = await fetch(signedUrl, {
+      method: 'PUT',
+      headers: uploadHeaders,
+      body: file,
     });
+
+    if (!putRes.ok) {
+      return { ok: false, error: 'Falló la subida del archivo. Intenta nuevamente.' };
+    }
+
+    return { ok: true, publicUrl };
+  };
 
   const handleUploadMedia = async (kind: 'avatar' | 'video', file?: File | null) => {
     if (!file || !creatorAccount) return;
@@ -382,85 +451,69 @@ export default function CreatorPortal() {
       return;
     }
 
+    let fileToUpload = file;
+    let posterFile: File | null = null;
+
     if (kind === 'avatar') {
       if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
         setProfileError('Sube una foto JPG, PNG o WebP.');
         return;
       }
-      if (file.size > 5 * 1024 * 1024) {
-        setProfileError('La foto debe pesar máximo 5 MB.');
+      fileToUpload = await compressAvatarImage(file);
+      if (fileToUpload.size > MAX_AVATAR_BYTES) {
+        setProfileError(`La foto debe pesar máximo ${MAX_AVATAR_MB} MB.`);
         return;
       }
     } else {
-      if (videosDraft.length >= 3) {
-        setProfileError('Ya tienes el máximo de 3 videos en tu portafolio.');
+      if (videosDraft.length >= MAX_PORTFOLIO_VIDEOS) {
+        setProfileError(
+          `Ya tienes el máximo de ${MAX_PORTFOLIO_VIDEOS} videos en tu portafolio. Quita uno si deseas reemplazarlo.`
+        );
         return;
       }
       if (!['video/mp4', 'video/webm'].includes(file.type)) {
         setProfileError('El video debe estar en formato MP4 o WebM sin marca de agua.');
         return;
       }
-      if (file.size > 25 * 1024 * 1024) {
-        setProfileError('El video no puede superar los 25 MB.');
+      if (file.size > MAX_VIDEO_BYTES) {
+        setProfileError(`El video no puede superar los ${MAX_VIDEO_MB} MB.`);
         return;
       }
-      const duration = await measureVideoDuration(file);
-      if (duration > 65) {
-        setProfileError('Sube clips cortos de máximo 60 segundos para mostrar tu estilo.');
+      const metadata = await extractVideoMetadataAndPoster(file);
+      if (metadata.duration > MAX_VIDEO_SECONDS_GRACE) {
+        setProfileError(
+          `Sube clips cortos de máximo ${MAX_VIDEO_SECONDS} segundos para mostrar tu estilo sin consumir espacio extra.`
+        );
         return;
       }
+      posterFile = metadata.posterFile;
     }
 
     setUploadingKind(kind);
     try {
-      const signRes = await fetch(
-        `/api/creators/${encodeURIComponent(creatorAccount.id)}/upload-url`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${creatorAccount.token}`,
-          },
-          body: JSON.stringify({
-            kind,
-            fileName: file.name,
-            contentType: file.type,
-            sizeBytes: file.size,
-          }),
-        }
-      );
-      const signJson = await signRes.json();
-      if (!signRes.ok || !signJson?.success || !signJson.data) {
-        setProfileError(signJson?.error || 'No se pudo autorizar la subida.');
-        return;
-      }
-
-      const { mode, signedUrl, publicUrl } = signJson.data;
-      const uploadHeaders: Record<string, string> = {
-        'Content-Type': file.type,
-      };
-      if (mode === 'local') {
-        uploadHeaders['Authorization'] = `Bearer ${creatorAccount.token}`;
-      } else {
-        uploadHeaders['x-upsert'] = 'true';
-      }
-
-      const putRes = await fetch(signedUrl, {
-        method: 'PUT',
-        headers: uploadHeaders,
-        body: file,
-      });
-
-      if (!putRes.ok) {
-        setProfileError('Falló la subida del archivo. Intenta nuevamente.');
+      const mainUpload = await uploadSingleMediaFile(kind, fileToUpload);
+      if ('error' in mainUpload) {
+        setProfileError(mainUpload.error);
         return;
       }
 
       if (kind === 'avatar') {
-        setAvatarDraft(publicUrl);
-        setProfileNotice('Foto cargada. Presiona "Guardar perfil y portafolio" para publicar.');
+        if (avatarDraft && sessionUploadedUrlsRef.current.has(avatarDraft)) {
+          void cleanupUnsavedMedia([avatarDraft]);
+        }
+        sessionUploadedUrlsRef.current.add(mainUpload.publicUrl);
+        setAvatarDraft(mainUpload.publicUrl);
+        setProfileNotice('Foto optimizada y cargada. Presiona "Guardar perfil y portafolio" para publicar.');
       } else {
-        setVideosDraft((prev) => [...prev, publicUrl].slice(0, 3));
+        let finalVideoUrl = mainUpload.publicUrl;
+        if (posterFile) {
+          const posterUpload = await uploadSingleMediaFile('poster', posterFile);
+          if (posterUpload.ok) {
+            finalVideoUrl = appendPosterToVideoUrl(mainUpload.publicUrl, posterUpload.publicUrl);
+          }
+        }
+        sessionUploadedUrlsRef.current.add(finalVideoUrl);
+        setVideosDraft((prev) => [...prev, finalVideoUrl]);
         setProfileNotice('Video subido al portafolio. Recuerda guardar tus cambios.');
       }
     } catch {
@@ -517,6 +570,7 @@ export default function CreatorPortal() {
         return;
       }
 
+      sessionUploadedUrlsRef.current.clear();
       setCreatorAccount({
         ...creatorAccount,
         ...json.data,
@@ -1383,7 +1437,7 @@ export default function CreatorPortal() {
                       />
                     </label>
                     <p className="text-[11px] text-[#71717A]">
-                      Las marcas la ven difuminada hasta que Lánzate valida su pago (máx. 5 MB).
+                      Las marcas la ven difuminada hasta que Lánzate valida su pago (máx. {MAX_AVATAR_MB} MB · optimizada automáticamente).
                     </p>
                   </div>
                 </div>
@@ -1422,13 +1476,13 @@ export default function CreatorPortal() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <label className="block text-xs font-bold text-[#1E1E24]">
-                      3. Tus videos de muestra ({videosDraft.length}/3)
+                      3. Tus videos de muestra ({videosDraft.length}/{MAX_PORTFOLIO_VIDEOS})
                     </label>
                     <p className="text-[11px] text-[#71717A]">
-                      Sube de 1 a 3 videos MP4 o WebM sin marca de agua (máx. 60s y 25 MB). Se reproducen solo dentro de Lánzate.
+                      Sube hasta {MAX_PORTFOLIO_VIDEOS} videos MP4 o WebM sin marca de agua (máx. {MAX_VIDEO_SECONDS}s y {MAX_VIDEO_MB} MB). Solo se descargan al dar Play en Lánzate.
                     </p>
                   </div>
-                  {videosDraft.length < 3 && (
+                  {videosDraft.length < MAX_PORTFOLIO_VIDEOS && (
                     <label className="inline-flex items-center gap-2 min-h-[40px] px-4 py-2 rounded-full bg-[#5C2483] text-white text-xs font-bold hover:bg-[#4A1C6B] cursor-pointer">
                       <Upload size={14} />
                       <span>{uploadingKind === 'video' ? 'Subiendo video...' : 'Subir video MP4'}</span>
@@ -1447,24 +1501,21 @@ export default function CreatorPortal() {
                 </div>
 
                 {videosDraft.length > 0 && (
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                     {videosDraft.map((url, idx) => (
                       <div
                         key={`${url}-${idx}`}
                         className="rounded-2xl overflow-hidden border border-[#E5E7EB] bg-black relative group"
                       >
-                        <video
-                          src={url}
-                          controls
-                          playsInline
-                          preload="metadata"
-                          className="w-full aspect-[9/16] object-cover"
-                        />
+                        <PortfolioVideoPlayer url={url} title={`Tu muestra ${idx + 1}`} />
                         <button
                           type="button"
-                          onClick={() => setVideosDraft((prev) => prev.filter((_, i) => i !== idx))}
+                          onClick={() => {
+                            setVideosDraft((prev) => prev.filter((_, i) => i !== idx));
+                            void cleanupUnsavedMedia([url]);
+                          }}
                           aria-label="Eliminar video"
-                          className="absolute top-2 right-2 px-2.5 py-1 rounded-full bg-black/75 text-white text-[11px] font-bold inline-flex items-center gap-1 hover:bg-rose-600 cursor-pointer"
+                          className="absolute top-2 right-2 z-20 px-2.5 py-1 rounded-full bg-black/75 text-white text-[11px] font-bold inline-flex items-center gap-1 hover:bg-rose-600 cursor-pointer"
                         >
                           <Trash2 size={11} />
                           <span>Quitar</span>

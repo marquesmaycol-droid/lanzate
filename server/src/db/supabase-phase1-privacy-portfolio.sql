@@ -17,7 +17,7 @@ VALUES (
   'creator-portfolios',
   'creator-portfolios',
   true,
-  26214400,
+  10485760,
   ARRAY['video/mp4', 'video/webm', 'image/jpeg', 'image/png', 'image/webp']
 )
 ON CONFLICT (id) DO UPDATE SET
