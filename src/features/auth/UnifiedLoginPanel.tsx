@@ -13,6 +13,7 @@ import {
 import { UserRole, useAppStore } from '@entities/store';
 import GoogleSignInButton from '@shared/ui/GoogleSignInButton';
 import ForgotPasswordBox from '@features/auth/ForgotPasswordBox';
+import LegalDocumentModal, { LegalDocKind } from '@shared/ui/LegalDocumentModal';
 import { fetchWithTimeout } from '@shared/lib/fetchWithTimeout';
 import { OAuthIntent } from '@shared/lib/supabaseAuth';
 
@@ -55,6 +56,7 @@ export default function UnifiedLoginPanel({
   const [error, setError] = useState<string | null>(null);
   const [wrongRoleTarget, setWrongRoleTarget] = useState<UserRole | null>(null);
   const [googleWelcome, setGoogleWelcome] = useState<{ name: string; email: string } | null>(null);
+  const [legalDocModal, setLegalDocModal] = useState<LegalDocKind | null>(null);
   const lastGoogleLookupRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -513,17 +515,26 @@ export default function UnifiedLoginPanel({
             {isBrand ? 'Crear campaña como Marca' : 'Registrarme gratis como Creador'}
           </button>
         </p>
-        <div className="flex items-center justify-center gap-3 text-[11px] text-[#71717A]">
-          <a href="/terminos" target="_blank" rel="noreferrer" className="hover:text-[#1E1E24] underline">
+        <p className="text-[11px] text-[#71717A] leading-snug">
+          Al continuar, aceptas nuestros{' '}
+          <button
+            type="button"
+            onClick={() => setLegalDocModal('terms')}
+            className="hover:text-[#1E1E24] underline font-semibold cursor-pointer"
+          >
             Términos
-          </a>
-          <span>·</span>
-          <a href="/privacidad" target="_blank" rel="noreferrer" className="hover:text-[#1E1E24] underline">
-            Privacidad
-          </a>
+          </button>{' '}
+          y{' '}
+          <button
+            type="button"
+            onClick={() => setLegalDocModal('privacy')}
+            className="hover:text-[#1E1E24] underline font-semibold cursor-pointer"
+          >
+            Política de Privacidad
+          </button>
           {showHomeLink && (
             <>
-              <span>·</span>
+              {' · '}
               <button
                 type="button"
                 onClick={() => navigate('/')}
@@ -533,8 +544,14 @@ export default function UnifiedLoginPanel({
               </button>
             </>
           )}
-        </div>
+        </p>
       </div>
+
+      <LegalDocumentModal
+        isOpen={legalDocModal !== null}
+        initialDoc={legalDocModal ?? 'terms'}
+        onClose={() => setLegalDocModal(null)}
+      />
     </div>
   );
 }

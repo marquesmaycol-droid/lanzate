@@ -15,24 +15,27 @@ const SECTIONS: LegalSectionLink[] = [
   { id: 'menores', label: '9. Menores de Edad y Seguridad' },
 ];
 
-export default function PrivacyPolicy() {
+export function PrivacyPolicyContent({ compact = false }: { compact?: boolean }) {
   return (
-    <LegalLayout
-      badge="Centro de Privacidad"
-      title="Política de Privacidad"
-      subtitle={`Cómo ${LEGAL_CONFIG.brandName} recopila, protege, utiliza y elimina tus datos personales conforme a la Ley N° 29733 (Perú) y estándares internacionales de privacidad por diseño.`}
-      sections={SECTIONS}
+    <div
+      className={
+        compact
+          ? 'space-y-4 [&_h2]:text-xs [&_h2]:font-extrabold [&_h3]:text-[11px] [&_p]:text-[11px] [&_p]:leading-relaxed [&_li]:text-[11px] [&_li]:leading-relaxed [&_td]:text-[11px] [&_td]:px-2.5 [&_td]:py-2 [&_th]:text-[10px] [&_th]:px-2.5 [&_th]:py-2'
+          : 'space-y-8'
+      }
     >
       {/* Resumen estilo Meta / Tinder */}
       <section
         id="resumen"
-        className="scroll-mt-28 rounded-2xl bg-[#F5EFFA] border border-[#5C2483]/15 p-5 space-y-4"
+        className={`scroll-mt-28 rounded-2xl bg-[#F5EFFA] border border-[#5C2483]/15 ${
+          compact ? 'p-3.5 space-y-2.5' : 'p-5 space-y-4'
+        }`}
       >
         <h2 className="text-base font-black text-[#5C2483] flex items-center gap-2">
-          <Shield size={18} />
+          <Shield size={compact ? 14 : 18} />
           <span>Lo esencial en 60 segundos</span>
         </h2>
-        <div className="grid sm:grid-cols-2 gap-3 text-xs text-[#1E1E24]">
+        <div className="grid sm:grid-cols-2 gap-2.5 text-xs text-[#1E1E24]">
           <div className="bg-white/90 rounded-xl p-3.5 border border-[#5C2483]/10 space-y-1">
             <p className="font-extrabold flex items-center gap-1.5">
               <EyeOff size={14} className="text-[#5C2483]" />
@@ -275,6 +278,19 @@ export default function PrivacyPolicy() {
           <span>Vigencia desde: {LEGAL_CONFIG.lastUpdatedDisplay} · Versión {LEGAL_CONFIG.legalVersion}</span>
         </div>
       </section>
+    </div>
+  );
+}
+
+export default function PrivacyPolicy() {
+  return (
+    <LegalLayout
+      badge="Centro de Privacidad"
+      title="Política de Privacidad"
+      subtitle={`Cómo ${LEGAL_CONFIG.brandName} recopila, protege, utiliza y elimina tus datos personales conforme a la Ley N° 29733 (Perú) y estándares internacionales de privacidad por diseño.`}
+      sections={SECTIONS}
+    >
+      <PrivacyPolicyContent />
     </LegalLayout>
   );
 }

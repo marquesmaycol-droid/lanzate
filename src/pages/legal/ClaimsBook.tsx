@@ -1,6 +1,7 @@
 import { useState, FormEvent } from 'react';
 import { BookOpen, CheckCircle2, Printer, AlertCircle } from 'lucide-react';
 import LegalLayout, { LegalSectionLink } from './LegalLayout';
+import LegalDocumentModal from '@shared/ui/LegalDocumentModal';
 import { LEGAL_CONFIG } from '@shared/config/legal';
 
 const SECTIONS: LegalSectionLink[] = [
@@ -39,6 +40,7 @@ export default function ClaimsBook() {
   const [detail, setDetail] = useState('');
   const [consumerRequest, setConsumerRequest] = useState('');
   const [confirmedTruth, setConfirmedTruth] = useState(false);
+  const [privacyModalOpen, setPrivacyModalOpen] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -360,7 +362,7 @@ export default function ClaimsBook() {
             </div>
 
             <div className="rounded-2xl border border-[#E5E7EB] bg-[#FAFAFC] p-3.5">
-              <label htmlFor="claim-truth" className="flex items-start gap-2.5 cursor-pointer text-xs text-[#3F3F46]">
+              <label htmlFor="claim-truth" className="flex items-start gap-2.5 cursor-pointer text-[11px] sm:text-xs text-[#3F3F46]">
                 <input
                   id="claim-truth"
                   type="checkbox"
@@ -370,12 +372,26 @@ export default function ClaimsBook() {
                 />
                 <span>
                   Declaro que la información consignada es veraz y autorizo que {LEGAL_CONFIG.brandName} me notifique la respuesta al correo electrónico indicado conforme a la{' '}
-                  <a href="/privacidad" target="_blank" rel="noreferrer" className="font-bold text-[#5C2483] underline">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      setPrivacyModalOpen(true);
+                    }}
+                    className="font-bold text-[#5C2483] underline cursor-pointer"
+                  >
                     Política de Privacidad
-                  </a>.
+                  </button>.
                 </span>
               </label>
             </div>
+
+            <LegalDocumentModal
+              isOpen={privacyModalOpen}
+              initialDoc="privacy"
+              onClose={() => setPrivacyModalOpen(false)}
+              onAccept={() => setConfirmedTruth(true)}
+            />
 
             {error && (
               <div role="alert" className="flex items-center gap-2 text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-2xl px-4 py-3">

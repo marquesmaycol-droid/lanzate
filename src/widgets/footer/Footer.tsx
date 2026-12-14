@@ -1,6 +1,8 @@
+import { useState } from 'react';
 import { Lock, BookOpen } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import BrandLogo from '@shared/ui/BrandLogo';
+import LegalDocumentModal, { LegalDocKind } from '@shared/ui/LegalDocumentModal';
 import { BRAND_CONFIG } from '@shared/config/brand';
 import { LEGAL_CONFIG } from '@shared/config/legal';
 
@@ -9,6 +11,8 @@ interface FooterProps {
 }
 
 export default function Footer({ onOpenAdmin }: FooterProps) {
+  const [legalModalDoc, setLegalModalDoc] = useState<LegalDocKind | null>(null);
+
   return (
     <footer className="bg-white pt-12 pb-40 lg:pb-8 border-t border-[#E5E7EB]">
       <div className="container-custom px-6">
@@ -56,8 +60,20 @@ export default function Footer({ onOpenAdmin }: FooterProps) {
             © {new Date().getFullYear()} {LEGAL_CONFIG.operatorName} · {LEGAL_CONFIG.fiscalAddress}. Todos los derechos reservados.
           </p>
           <div className="flex flex-wrap items-center gap-5">
-            <Link to="/terminos" className="hover:text-[#1E1E24] transition-colors">Términos</Link>
-            <Link to="/privacidad" className="hover:text-[#1E1E24] transition-colors">Privacidad</Link>
+            <button
+              type="button"
+              onClick={() => setLegalModalDoc('terms')}
+              className="hover:text-[#1E1E24] transition-colors cursor-pointer"
+            >
+              Términos
+            </button>
+            <button
+              type="button"
+              onClick={() => setLegalModalDoc('privacy')}
+              className="hover:text-[#1E1E24] transition-colors cursor-pointer"
+            >
+              Privacidad
+            </button>
             <Link to="/libro-reclamaciones" className="hover:text-[#1E1E24] transition-colors">Reclamaciones</Link>
             <Link to="/admin" className="hover:text-[#5C2483] transition-colors inline-flex items-center gap-1">
               <Lock size={11} strokeWidth={1.75} />
@@ -75,6 +91,12 @@ export default function Footer({ onOpenAdmin }: FooterProps) {
           </div>
         </div>
       </div>
+
+      <LegalDocumentModal
+        isOpen={legalModalDoc !== null}
+        initialDoc={legalModalDoc ?? 'terms'}
+        onClose={() => setLegalModalDoc(null)}
+      />
     </footer>
   );
 }

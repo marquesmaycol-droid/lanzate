@@ -12,6 +12,7 @@ import PlatformChip from '../components/campaigns/wizard/PlatformChip';
 import BudgetSlider from '../components/campaigns/wizard/BudgetSlider';
 import GoogleSignInButton from '@shared/ui/GoogleSignInButton';
 import LegalConsentCheckbox from '@shared/ui/LegalConsentCheckbox';
+import LegalDocumentModal, { LegalDocKind } from '@shared/ui/LegalDocumentModal';
 import { LEGAL_CONFIG } from '@shared/config/legal';
 import { useAppStore } from '@entities/store';
 
@@ -52,6 +53,7 @@ export default function CreateCampaign() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [acceptedLegal, setAcceptedLegal] = useState(false);
+  const [legalDocModal, setLegalDocModal] = useState<LegalDocKind | null>(null);
   const [duplicateNotice, setDuplicateNotice] = useState(false);
   const [existingGoogleBrand, setExistingGoogleBrand] = useState<{
     id: string;
@@ -576,16 +578,30 @@ export default function CreateCampaign() {
           />
         ) : (
           <p className="text-[11px] text-[#71717A] leading-relaxed">
-            Al enviar esta campaña confirmas el cumplimiento de nuestros{' '}
-            <a href="/terminos" target="_blank" rel="noreferrer" className="font-bold text-[#ED1E79] underline">
+            Al enviar esta campaña confirmas nuestros{' '}
+            <button
+              type="button"
+              onClick={() => setLegalDocModal('terms')}
+              className="font-bold text-[#ED1E79] underline cursor-pointer"
+            >
               Términos y Condiciones
-            </a>{' '}
+            </button>{' '}
             y{' '}
-            <a href="/privacidad" target="_blank" rel="noreferrer" className="font-bold text-[#ED1E79] underline">
+            <button
+              type="button"
+              onClick={() => setLegalDocModal('privacy')}
+              className="font-bold text-[#ED1E79] underline cursor-pointer"
+            >
               Política de Privacidad
-            </a>.
+            </button>.
           </p>
         )}
+
+        <LegalDocumentModal
+          isOpen={legalDocModal !== null}
+          initialDoc={legalDocModal ?? 'terms'}
+          onClose={() => setLegalDocModal(null)}
+        />
 
         {submitError && (
           <div role="alert" className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 space-y-2">

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ShieldCheck, Trash2, AlertTriangle } from 'lucide-react';
+import LegalDocumentModal, { LegalDocKind } from '@shared/ui/LegalDocumentModal';
 import { LEGAL_CONFIG } from '@shared/config/legal';
 
 interface AccountPrivacyCardProps {
@@ -19,6 +20,7 @@ export default function AccountPrivacyCard({
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [legalModalDoc, setLegalModalDoc] = useState<LegalDocKind | null>(null);
 
   const handleDelete = async () => {
     if (!token || deleting) {
@@ -61,12 +63,20 @@ export default function AccountPrivacyCard({
         </div>
 
         <div className="flex flex-wrap items-center gap-3 text-xs font-bold">
-          <Link to="/privacidad" className="text-[#5C2483] hover:underline">
+          <button
+            type="button"
+            onClick={() => setLegalModalDoc('privacy')}
+            className="text-[#5C2483] hover:underline cursor-pointer"
+          >
             Privacidad
-          </Link>
-          <Link to="/terminos" className="text-[#5C2483] hover:underline">
+          </button>
+          <button
+            type="button"
+            onClick={() => setLegalModalDoc('terms')}
+            className="text-[#5C2483] hover:underline cursor-pointer"
+          >
             Términos
-          </Link>
+          </button>
           <Link to="/libro-reclamaciones" className="text-[#52525B] hover:underline">
             Libro de Reclamaciones
           </Link>
@@ -128,6 +138,12 @@ export default function AccountPrivacyCard({
           </div>
         </div>
       )}
+
+      <LegalDocumentModal
+        isOpen={legalModalDoc !== null}
+        initialDoc={legalModalDoc ?? 'privacy'}
+        onClose={() => setLegalModalDoc(null)}
+      />
     </div>
   );
 }

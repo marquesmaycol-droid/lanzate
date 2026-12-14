@@ -15,16 +15,21 @@ const SECTIONS: LegalSectionLink[] = [
   { id: 'jurisdiccion', label: '10. Ley Aplicable y Controversias' },
 ];
 
-export default function TermsOfUse() {
+export function TermsOfUseContent({ compact = false }: { compact?: boolean }) {
   return (
-    <LegalLayout
-      badge="Condiciones del Servicio"
-      title="Términos y Condiciones de Uso"
-      subtitle={`Reglas contractuales que rigen el uso del marketplace B2B ${LEGAL_CONFIG.brandName}, el sistema de pago en garantía (Escrow), la protección de identidad y los derechos sobre el contenido en Perú.`}
-      sections={SECTIONS}
+    <div
+      className={
+        compact
+          ? 'space-y-4 [&_h2]:text-xs [&_h2]:font-extrabold [&_p]:text-[11px] [&_p]:leading-relaxed [&_li]:text-[11px] [&_li]:leading-relaxed'
+          : 'space-y-8'
+      }
     >
       {/* Destacado inicial */}
-      <section className="rounded-2xl bg-[#FDF2F7] border border-[#ED1E79]/20 p-5 space-y-2.5">
+      <section
+        className={`rounded-2xl bg-[#FDF2F7] border border-[#ED1E79]/20 ${
+          compact ? 'p-3.5 space-y-1.5' : 'p-5 space-y-2.5'
+        }`}
+      >
         <p className="text-xs font-black uppercase tracking-wider text-[#ED1E79] flex items-center gap-1.5">
           <Scale size={14} />
           <span>Resumen contractual clave</span>
@@ -181,6 +186,19 @@ export default function TermsOfUse() {
           </a>. Cualquier controversia no resuelta amigablemente se someterá a los jueces y tribunales competentes de Lima Metropolitana, sin perjuicio de las competencias administrativas de {LEGAL_CONFIG.indecopiAuthority}.
         </p>
       </section>
+    </div>
+  );
+}
+
+export default function TermsOfUse() {
+  return (
+    <LegalLayout
+      badge="Condiciones del Servicio"
+      title="Términos y Condiciones de Uso"
+      subtitle={`Reglas contractuales que rigen el uso del marketplace B2B ${LEGAL_CONFIG.brandName}, el sistema de pago en garantía (Escrow), la protección de identidad y los derechos sobre el contenido en Perú.`}
+      sections={SECTIONS}
+    >
+      <TermsOfUseContent />
     </LegalLayout>
   );
 }
