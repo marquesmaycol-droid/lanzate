@@ -20,16 +20,13 @@ export function TermsOfUseContent({ compact = false }: { compact?: boolean }) {
     <div
       className={
         compact
-          ? 'space-y-4 [&_h2]:text-xs [&_h2]:font-extrabold [&_p]:text-[11px] [&_p]:leading-relaxed [&_li]:text-[11px] [&_li]:leading-relaxed'
+          ? 'space-y-2.5 text-justify [&_h2]:text-[10.5px] [&_h2]:font-bold [&_h2]:uppercase [&_h2]:tracking-tight [&_h2]:text-[#27272A] [&_h2_svg]:hidden [&_p]:text-[10px] [&_p]:leading-[1.38] [&_p]:text-[#52525B] [&_li]:text-[10px] [&_li]:leading-[1.38] [&_li]:text-[#52525B] [&_ul]:space-y-1'
           : 'space-y-8'
       }
     >
-      {/* Destacado inicial */}
-      <section
-        className={`rounded-2xl bg-[#FDF2F7] border border-[#ED1E79]/20 ${
-          compact ? 'p-3.5 space-y-1.5' : 'p-5 space-y-2.5'
-        }`}
-      >
+      {/* Destacado inicial (solo en vista completa) */}
+      {!compact && (
+      <section className="rounded-2xl bg-[#FDF2F7] border border-[#ED1E79]/20 p-5 space-y-2.5">
         <p className="text-xs font-black uppercase tracking-wider text-[#ED1E79] flex items-center gap-1.5">
           <Scale size={14} />
           <span>Resumen contractual clave</span>
@@ -38,6 +35,7 @@ export function TermsOfUseContent({ compact = false }: { compact?: boolean }) {
           Al registrarte como <strong>Marca/Negocio</strong> o <strong>Creador de Contenido</strong>, aceptas que {LEGAL_CONFIG.brandName} actúa como plataforma tecnológica de intermediación y custodia de pagos en garantía (Escrow). No está permitido intercambiar datos de contacto externo antes de la verificación del pago ni eludir las comisiones o controles de la plataforma.
         </p>
       </section>
+      )}
 
       {/* 1 */}
       <section id="aceptacion" className="scroll-mt-28 space-y-3">

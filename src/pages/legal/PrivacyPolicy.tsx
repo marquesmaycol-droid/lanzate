@@ -20,19 +20,18 @@ export function PrivacyPolicyContent({ compact = false }: { compact?: boolean })
     <div
       className={
         compact
-          ? 'space-y-4 [&_h2]:text-xs [&_h2]:font-extrabold [&_h3]:text-[11px] [&_p]:text-[11px] [&_p]:leading-relaxed [&_li]:text-[11px] [&_li]:leading-relaxed [&_td]:text-[11px] [&_td]:px-2.5 [&_td]:py-2 [&_th]:text-[10px] [&_th]:px-2.5 [&_th]:py-2'
+          ? 'space-y-2.5 text-justify [&_h2]:text-[10.5px] [&_h2]:font-bold [&_h2]:uppercase [&_h2]:tracking-tight [&_h2]:text-[#27272A] [&_h3]:text-[10px] [&_h3]:font-bold [&_p]:text-[10px] [&_p]:leading-[1.38] [&_p]:text-[#52525B] [&_li]:text-[10px] [&_li]:leading-[1.38] [&_li]:text-[#52525B] [&_ul]:space-y-1'
           : 'space-y-8'
       }
     >
-      {/* Resumen estilo Meta / Tinder */}
+      {/* Resumen estilo Meta / Tinder (solo en vista completa) */}
+      {!compact && (
       <section
         id="resumen"
-        className={`scroll-mt-28 rounded-2xl bg-[#F5EFFA] border border-[#5C2483]/15 ${
-          compact ? 'p-3.5 space-y-2.5' : 'p-5 space-y-4'
-        }`}
+        className="scroll-mt-28 rounded-2xl bg-[#F5EFFA] border border-[#5C2483]/15 p-5 space-y-4"
       >
         <h2 className="text-base font-black text-[#5C2483] flex items-center gap-2">
-          <Shield size={compact ? 14 : 18} />
+          <Shield size={18} />
           <span>Lo esencial en 60 segundos</span>
         </h2>
         <div className="grid sm:grid-cols-2 gap-2.5 text-xs text-[#1E1E24]">
@@ -75,6 +74,7 @@ export function PrivacyPolicyContent({ compact = false }: { compact?: boolean })
           </div>
         </div>
       </section>
+      )}
 
       {/* 1 */}
       <section id="responsable" className="scroll-mt-28 space-y-3">
@@ -170,6 +170,11 @@ export function PrivacyPolicyContent({ compact = false }: { compact?: boolean })
         <p className="text-sm text-[#3F3F46] leading-relaxed">
           Para operar el servicio en la nube, tus datos personales son alojados o procesados por encargados de tratamiento ubicados fuera del Perú (principalmente Estados Unidos y la Unión Europea), constituyendo flujo transfronterizo de datos informado bajo el artículo 15 de la Ley N° 29733:
         </p>
+        {compact ? (
+          <p>
+            Encargados y ubicación: (i) Supabase Inc. (EE. UU. / Cloud): base de datos PostgreSQL, autenticación Google OAuth, recuperación de clave y Storage de fotos/videos; (ii) Vercel Inc. (EE. UU. / CDN Global): alojamiento web y APIs serverless HTTPS/TLS; (iii) Google LLC (EE. UU. / Global): autenticación OAuth 2.0 y Google Fonts; (iv) Canales operativos (Telegram / Webhook interno): alertas operativas internas sin contraseñas ni cuentas bancarias completas.
+          </p>
+        ) : (
         <div className="overflow-x-auto border border-[#E5E7EB] rounded-2xl">
           <table className="w-full text-left text-xs sm:text-sm">
             <thead className="bg-[#F7F7F9] text-[#52525B] uppercase text-[11px]">
@@ -203,6 +208,7 @@ export function PrivacyPolicyContent({ compact = false }: { compact?: boolean })
             </tbody>
           </table>
         </div>
+        )}
       </section>
 
       {/* 6 */}
